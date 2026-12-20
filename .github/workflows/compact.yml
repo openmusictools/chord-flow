@@ -1,0 +1,33 @@
+name: Compact Windows installer
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  compact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Package standalone build with NSIS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y nsis
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          gh release download "v$version-preview.1" -p Chord-Flow-Standalone-WebView2-required.zip -p SHA256SUMS.txt
+          grep '  Chord-Flow-Standalone-WebView2-required.zip$' SHA256SUMS.txt | sha256sum -c -
+          unzip Chord-Flow-Standalone-WebView2-required.zip app.exe
+          stat -c '%n %s' app.exe
+          mkdir downloads
+          makensis -NOCD "-DVERSION=$version" packaging/compact.nsi
+          stat -c '%n %s' downloads/*.exe
+          7z x downloads/*.exe -overify
+          cmp app.exe 'verify/Chord Flow.exe'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-Compact
+          path: downloads/*.exe
+          if-no-files-found: error
