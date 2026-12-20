@@ -1,0 +1,48 @@
+import React,{useEffect,useState,type RefObject} from 'react'
+import type {Segment} from './music'
+
+export function Transport({player,rows,index,seek}:{player:RefObject<HTMLAudioElement|null>,rows:Segment[],index:number,seek:(t:number)=>void}){
+ const [a,start]=useState<number>(),[b,end]=useState<number>()
+ function jump(t:number){
+   const p=player.current!
+   p.currentTime=Math.min(p.duration||0,Math.max(0,t))
+   seek(p.currentTime)
+ }
+ useEffect(()=>{
+   const p=player.current!
+   let frame=0
+   function tick(){
+     if(a!=null&&b!=null&&p.currentTime>=b)jump(a)
+     seek(p.currentTime)
+     if(!p.paused)frame=requestAnimationFrame(tick)
+   }
+   function play(){cancelAnimationFrame(frame);tick()}
+   function key(e:KeyboardEvent){
+     if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog')||
+       (e.target as HTMLElement).closest('input,select,textarea,audio,button'))return
+     if(e.code==='Space')p.paused?void p.play():p.pause()
+     else if(e.key==='ArrowRight')jump(p.currentTime+5)
+     else if(e.key==='ArrowLeft')jump(p.currentTime-5)
+     else if(e.code==='KeyM')p.muted=!p.muted
+     else return
+     e.preventDefault()
+   }
+   if(!p.paused)play()
+   p.addEventListener('play',play)
+   document.addEventListener('keydown',key)
+   return ()=>{cancelAnimationFrame(frame);p.removeEventListener('play',play);document.removeEventListener('keydown',key)}
+ },[a,b])
+ return <nav dir="ltr" aria-label="ניווט ולולאה">
+ <button disabled={index<=0} onClick={()=>jump(rows[index-1][0])}>הקודם</button>
+ <button onClick={()=>jump(player.current!.currentTime-5)}>−5s</button>
+ <button onClick={()=>jump(player.current!.currentTime+5)}>+5s</button>
+ <button disabled={!rows[index+1]} onClick={()=>jump(rows[index+1][0])}>הבא</button>
+ <button onClick={()=>{start(player.current!.currentTime);end(undefined)}}>A {a?.toFixed(2)}</button>
+ <button disabled={a==null} onClick={()=>{
+   const t=player.current!.currentTime
+   if(a!=null&&t>a+0.1){end(t);jump(a)}
+   else alert('יש לקבוע את סוף הלולאה אחרי ההתחלה')
+ }}>B {b?.toFixed(2)}</button>
+ {a!=null&&<button onClick={()=>{start(undefined);end(undefined)}}>ניקוי לולאה</button>}
+ </nav>
+}

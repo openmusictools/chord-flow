@@ -23,4 +23,14 @@ with sync_playwright() as p:
   t.frame_locator('iframe').locator('#chord-name').wait_for()
   expect(t.frame_locator('iframe').locator('#chord-name')).to_have_text('Am')
   print(t.frame_locator('iframe').locator('#chord-name').inner_text())
+ t.screenshot(path="/tmp/flow.png")
+ t.get_by_text("הקודם",exact=True).click()
+ t.get_by_text("A",exact=True).click()
+ t.get_by_text("+5s",exact=True).click()
+ t.get_by_text("B",exact=True).click()
+ assert t.locator("audio").evaluate("p=>p.currentTime")<0.1
+ t.get_by_text("ניקוי לולאה").click()
+ t.locator("select").select_option("lab")
+ with t.expect_download() as d: t.get_by_text("ייצוא",exact=True).click()
+ assert d.value.path().read_text().endswith("Am\n")
  assert len(workers)==1

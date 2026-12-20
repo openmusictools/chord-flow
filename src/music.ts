@@ -1,10 +1,11 @@
 export type Segment=[number,number,string]
 const notes='C C# D D# E F F# G G# A A# B'.split(' ')
+const pitch=(root:string)=>notes.indexOf(({Db:'C#',Eb:'D#',Gb:'F#',Ab:'G#',Bb:'A#'} as Record<string,string>)[root]??root)
 export function label(raw:string,offset=0,simple=false){
  if(raw==='N') return '—'
  const [base,bass]=raw.split('/')
  const [root,quality='']=base.split(':')
- const i=notes.indexOf(root)
+ const i=pitch(root)
  if(i<0)return raw
  const suffix=quality.replace(/^maj$/,'').replace(/^min/,'m').replace('hdim7','m7b5').replace('sus4(b7)','7sus4')
  const step=({'b7':10,'2':2,'3':4,'b3':3,'5':7} as Record<string,number>)[bass]
@@ -15,7 +16,7 @@ export function estimate(rows:Segment[],offset:number){
  const bins=notes.map(()=>0)
  for(const [start,end,c] of rows){
  const [root,q]=c.split(':')
- const i=notes.indexOf(root)
+ const i=pitch(root)
  if(i<0)continue
  for(const n of [0,q?.startsWith('min')?3:4,7]) bins[(i+n)%12]+=end-start
  }

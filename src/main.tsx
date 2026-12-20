@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client'
 import {lookup,cacheCount,clearCache} from './cache.js'
 import {label,estimate,type Segment} from './music'
 import './style.css'
+import {Transport} from './Transport'
+import {serialize} from './export'
 
 function Lab({chord,full}:{chord:string,full:boolean}){
  const initial=useRef(chord)
@@ -74,10 +76,11 @@ function App(){
  }catch(e){msg(signal.aborted?'הניתוח בוטל':'הניתוח נכשל · '+String(e))}
  finally{job.current=null;worker.current?.terminate();worker.current=null;loading(false)}
  }
+ const [format,choose]=useState('json')
  function save(){
  const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([JSON.stringify({file:file?.name,rows,shift},null,2)]))
- link.download=file?.name+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ link.href=URL.createObjectURL(new Blob([serialize(format,file!.name,rows,shift,simple)]))
+ link.download=file?.name+'.'+format;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
  }
  return <main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
  <header><strong dir="ltr">≋ Chord Flow</strong><button onClick={()=>show(true)}>מילון אקורדים</button>
@@ -93,13 +96,15 @@ function App(){
  <button onClick={()=>transpose(0)} dir="ltr">{shift}</button>
  <button disabled={shift>=12} onClick={()=>transpose(shift+1)}>+</button>
  <button onClick={()=>toggle(!simple)}>{simple?'פשוט':'מלא'}</button>
- <button onClick={save}>ייצוא JSON</button></nav>
- {shift!==0&&<p>הטרנספוזיציה משנה את התצוגה בלבד</p>}
+ <select aria-label="פורמט ייצוא" value={format} onChange={e=>choose(e.target.value)}>{['json','csv','txt','lab'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select>
+ <button onClick={save}>ייצוא</button></nav>
+ {shift!==0&&<p>הטרנספוזיציה משנה את התצוגה והייצוא בלבד</p>}
  <article dir="ltr">{display(index-1)}<strong>{current}</strong>{display(index+1)}</article>
- <div className="track" dir="ltr">{rows.map(([a,b],i)=><button key={a} id={index===i?'current':undefined} style={{minWidth:Math.max(76,(b-a)*32)}} onClick={()=>{player.current!.currentTime=a+0.0001;seek(a+0.0001);if(pin)lock(display(i))}}>{display(i)}<br/><small>{a.toFixed(2)}s</small></button>)}</div>
+ <div className="track" dir="ltr">{rows.map(([a,b],i)=><button key={a} id={index===i?'current':undefined} style={{minWidth:Math.max(76,(b-a)*32)}} onClick={()=>{player.current!.currentTime=a+0.0001;seek(a+0.0001)}}>{display(i)}<br/><small>{a.toFixed(2)}s</small></button>)}</div>
  <p>ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
  <aside><button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>
  {(pin||current)!=='—'&&<Lab chord={pin||current} full={false}/>}</aside></div>}</>}
+ {!!rows.length&&<Transport {...{player,rows,index,seek}}/>}
  <audio controls hidden={!file} ref={player} onTimeUpdate={e=>seek(e.currentTarget.currentTime)}/>
  {full&&<dialog open><button onClick={()=>show(false)}>סגירה ×</button><Lab chord="" full/></dialog>}
  </main>
