@@ -37,6 +37,7 @@ jobs:
           }
           check_password PASS
           if test -n "$KEY_PASS"; then check_password KEY_PASS; fi
+          PASS=$(printf %s "$PASS" | tr -d "[:space:]")
           test "$PASS" = "$KEY_PASS"
           keytool -exportcert -alias "$ALIAS" -storetype PKCS12 -keystore signing.p12 -storepass:env PASS -file certificate.der
           echo 'd0e23ac8c1d512a655cb75ba940956ff080b0746964a64cabcf357366819c30e  certificate.der' | sha256sum -c -
