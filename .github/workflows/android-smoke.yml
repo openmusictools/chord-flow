@@ -1,0 +1,48 @@
+name: Android released APK smoke test
+on:
+  workflow_dispatch:
+    inputs:
+      api:
+        description: Android emulator API level
+        type: choice
+        options: ['35', '30', '34']
+        default: '35'
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Inspect published APK and enable KVM for the runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir report
+          gh release download v0.2.0-preview.1 -p '*.apk'
+          mv Chord-Flow-Android-arm64-debug.apk app.apk
+          echo '56c1668c0882bc5db86e31ec07d5f29f78e0a94be850a2d73226606707dc26cd  app.apk' | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify app.apk
+          "$tools/aapt" dump badging app.apk > report/apk.txt
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:)' report/apk.txt
+          grep -qx "sdkVersion:'24'" report/apk.txt
+          sudo setfacl -m u:"$USER":rw /dev/kvm || sudo chown "$USER" /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python tests/android_smoke.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-report
+          path: report/
+          retention-days: 7
