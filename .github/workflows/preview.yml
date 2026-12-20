@@ -63,4 +63,4 @@ jobs:
           test -s site/sw.js
           test -s site/index.html
           (cd downloads && sha256sum Chord* > SHA256SUMS.txt)
-          gh release create "v$version-preview.1" --target "$SOURCE_SHA" --prerelease --title "Chord Flow $version · גרסת בדיקה" --notes-file RELEASE.md downloads/*
+          gh release upload "v$version-preview.1" downloads/*
