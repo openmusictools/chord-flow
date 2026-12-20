@@ -1,4 +1,4 @@
-[פתיחת Chord Flow בדפדפן](https://openmusictools-chord-flow.moooooossshshshsh.chatgpt.site/)
+[פתיחת Chord Flow בדפדפן](https://openmusictools.github.io/chord-flow/app/)
 
 גרסת בדיקה לזיהוי אקורדים מקומי עם Chord Lab.
 
