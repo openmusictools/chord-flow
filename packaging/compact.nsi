@@ -6,6 +6,12 @@ Name "Chord Flow ${VERSION}"
 OutFile "downloads/Chord-Flow-Windows-x64-Compact.exe"
 InstallDir "$LOCALAPPDATA\Programs\Chord Flow Compact"
 BrandingText "OpenMusicTools | WebView2 required"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "Chord Flow"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "FileDescription" "Chord Flow Compact Installer (WebView2 required)"
+VIAddVersionKey "LegalCopyright" "OpenMusicTools"
 Page components
 Page instfiles
 UninstPage uninstConfirm

@@ -24,6 +24,7 @@ jobs:
           mkdir downloads
           makensis -NOCD "-DVERSION=$version" packaging/compact.nsi
           stat -c '%n %s' downloads/*.exe
+          test "$(stat -c %s downloads/Chord-Flow-Windows-x64-Compact.exe)" -lt 30000000
           7z x downloads/*.exe -overify
           cmp app.exe 'verify/Chord Flow.exe'
       - uses: actions/upload-artifact@v4
