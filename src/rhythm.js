@@ -30,3 +30,14 @@ export function activeIndex(times,t){
  }
  return lo-1
 }
+
+// Interpolate within the local beat interval, even when tempo changes.
+export function beatSpan(beats,start,end){
+ if(beats.length<2)return null
+ function position(t){
+  const i=Math.max(0,Math.min(beats.length-2,activeIndex(beats,t)))
+  return i+(t-beats[i])/(beats[i+1]-beats[i])
+ }
+ if(end<=beats[0]||start>=beats.at(-1)+(beats.at(-1)-beats.at(-2)))return null
+ return Math.round(position(end)-position(start))
+}

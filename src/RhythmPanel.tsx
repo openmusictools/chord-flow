@@ -1,42 +1,54 @@
-import React from 'react'
-import {activeIndex} from './rhythm.js'
+import React,{useMemo,useEffect,useRef} from 'react'
+import {activeIndex,beatSpan} from './rhythm.js'
+import {label,type Segment} from './music'
 
 type Props={
- grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number},
- time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void,
- setFirst:(i:number|null)=>void, corrected:boolean
+ grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number}|null,
+ rows:Segment[], index:number, shift:number, simple:boolean,
+ time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
-export default function Rhythm({grid,time,jump,override,setMeter,setFirst,corrected}:Props){
- const {beats,bars,bpm,meter,duration}=grid
- if(!bpm)return <p>לא זוהו מספיק פעימות להערכת הקצב</p>
- const active=activeIndex(beats,time)
- const bar=activeIndex(bars,time)
- const offset=Math.max(0,Math.min(bar-1,bars.length-4))
- const start=bar<0?0:activeIndex(beats,bars[bar])
- const current=active>=0&&time<duration
- return <div className="rhythm">
-  <nav aria-label="קצב ומשקל">
-   <b dir="ltr">≈ {bpm} BPM</b>
-   <select aria-label="משקל" value={override} onChange={e=>setMeter(Number(e.target.value))}>
-    <option value="0">{override?'משקל אוטומטי':meter?'משקל משוער '+meter+'/4':'משקל לא ידוע'}</option>
-    {[2,3,4,5,7].map(n=><option key={n} value={n}>{n}/4</option>)}
-   </select>
-   <span>פעימה {current?(meter?active-start+1:active+1):'—'}</span>
-   {!!meter&&<span>תיבה {current&&bar>=0?bar+1:'—'} מתוך {bars.length}</span>}
-   <button disabled={!current||!meter} onClick={()=>setFirst(active)}>כאן מתחילה תיבה</button>
-   {corrected&&<button onClick={()=>{setFirst(null);setMeter(0)}}>איפוס</button>}
-  </nav>
-  <div className="pulse" dir="ltr">
-   {meter?bars.slice(offset,offset+4).map((t,i)=>{
-    const k=activeIndex(beats,t)
-    return <div key={t} className={current&&offset+i===bar?'playing':''}>
-     <button aria-label={'תיבה '+(offset+i+1)} onClick={()=>jump(t)}>{offset+i+1}</button>
-     {beats.slice(k,k+meter).map((v,j)=><button key={v} title={v.toFixed(2)+'s'}
-       aria-label={'תיבה '+(offset+i+1)+' פעימה '+(j+1)}
-       aria-current={current&&k+j===active} onClick={()=>jump(v)}>●</button>)}
-    </div>
-   }):beats.slice(Math.max(0,active-3),Math.max(0,active-3)+8).map(t=>
-    <button key={t} aria-label={t.toFixed(2)+'s'} aria-current={beats[active]===t} onClick={()=>jump(t)}>●</button>)}
-  </div>
- </div>
+export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shift,simple}:Props){
+ const rail=useRef<HTMLDivElement>(null)
+ const active=grid?activeIndex(grid.beats,time):-1
+ const cards=useMemo(()=>rows.map(([a,b,c])=>{
+  const marks=[]
+  const count=grid?beatSpan(grid.beats,a,b):null
+  if(grid){
+   const {beats,bars}=grid
+   for(let k=Math.max(0,activeIndex(beats,a));k<beats.length&&beats[k]<b;k++){
+    if(beats[k]<a)continue
+    const bar=activeIndex(bars,beats[k])
+    const first=bar<0?0:activeIndex(beats,bars[bar])
+    marks.push({k,t:beats[k],bar:bar+1,num:k-first+1})
+   }
+  }
+  return {a,b,name:label(c,shift,simple),marks,count}
+ }),[rows,grid,shift,simple])
+ useEffect(()=>{
+  const el=rail.current
+  const target=el?.querySelector<HTMLElement>('[aria-current=true]')??el?.querySelector<HTMLElement>('#current')
+  if(!el||!target)return
+  const pos=target.getBoundingClientRect().left-el.getBoundingClientRect().left
+  if(pos<12||pos+target.offsetWidth>el.clientWidth-12||!active)
+   el.scrollLeft+=pos+(target.offsetWidth-el.clientWidth)/2
+ },[index,active,grid])
+ return <>
+ {grid&&<div className="rhythm">{grid.bpm?<nav aria-label="קצב ומשקל">
+  <b dir="ltr">≈ {grid.bpm} BPM</b>
+  <select aria-label="משקל" value={override} onChange={e=>setMeter(Number(e.target.value))}>
+   <option value="0">{override?'משקל אוטומטי':grid.meter?'משקל משוער '+grid.meter+'/4':'משקל לא ידוע'}</option>
+   {[2,3,4,5,7].map(n=><option key={n} value={n}>{n}/4</option>)}
+  </select>
+  {!!override&&<button onClick={()=>setMeter(0)}>איפוס</button>}
+ </nav>:<span>לא זוהו מספיק פעימות להערכת הקצב</span>}</div>}
+ <div className="track" ref={rail} dir="ltr">{cards.map(({a,b,name,marks,count},i)=>
+  <div key={a} id={i===index?'current':undefined} className="segment" style={{minWidth:Math.max(108,(b-a)*42,marks.length*32)}}>
+   <button className="chord" onClick={()=>jump(a)}>{name}
+    <small dir="rtl"><bdi>{(b-a).toFixed(2)}s</bdi>{count!==null&&(' · '+(count===0?'פחות מפעימה':count===1?'פעימה אחת':count+' פעימות'))}</small>
+   </button>
+   <div className="marks">{marks.map(({k,t,bar,num})=>
+    <button key={k} onClick={()=>jump(t)} aria-current={active===k&&time<grid!.duration}
+     aria-label={(bar?'תיבה '+bar+' ':'')+'פעימה '+num}
+     className={bar&&num===1?'bar':''}>●{bar>0&&num===1&&<sup>{bar}</sup>}</button>)}</div>
+  </div>)}</div></>
 }

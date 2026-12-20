@@ -1,4 +1,5 @@
 """Run on a clean, ephemeral Android emulator only."""
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -6,7 +7,7 @@ import re
 from xml.etree import ElementTree
 
 report = Path("report")
-package = "org.openmusictools.chordflow.debug"
+package = os.getenv('FLOW_PACKAGE','org.openmusictools.chordflow.debug')
 
 
 def adb(*args, check=True):
@@ -53,7 +54,7 @@ try:
     shell("svc", "wifi", "disable")
     shell("svc", "data", "disable")
     shell("input", "keyevent", "82")
-    print(shell("am", "start", "-W", "-n", package + "/org.openmusictools.chordflow.MainActivity"))
+    print(shell("am", "start", "-W", "-n", package + "/org.openmusictools.chordflow." + ("CheckWebView" if package.endswith(".beta03") else "MainActivity")))
     x,y,right,bottom = wait_text("home", ["מילון אקורדים"])
     shell("input", "tap", str((x+right)//2), str((y+bottom)//2))
     wait_text("dictionary", ["שורש", "סוג האקורד", "בחירת אקורד", "דו רה מי"])

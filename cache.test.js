@@ -40,3 +40,26 @@ test('cancelled and discontinuous results never persist, clearing permits retry'
  await clearCache()
  assert.equal((await lookup(bytes,async()=>rows)).cached,false)
 })
+
+test('a reselected file does not inherit a cancelled analysis',async()=>{
+ const controller=new AbortController()
+ const bytes=new Uint8Array([62])
+ let resume,started
+ const ready=new Promise(resolve=>started=resolve)
+ const slow=lookup(bytes,()=>new Promise(resolve=>{resume=resolve;started()}),undefined,controller.signal)
+ await ready
+ controller.abort()
+ const retry=lookup(bytes,async()=>[[0,1,'Am']])
+ resume([[0,1,'C']])
+ await assert.rejects(slow,{name:'AbortError'})
+ assert.equal((await retry).chords[0][2],'Am')
+})
+test('unavailable storage does not discard computed chords',async()=>{
+ const old=globalThis.indexedDB
+ try{
+  globalThis.indexedDB={open(){throw Error('storage unavailable')}}
+  const value=await lookup(new Uint8Array([63]),async()=>[[0,1,'D']])
+  assert.match(value.storageError,/storage unavailable/)
+  assert.equal(value.chords[0][2],'D')
+ }finally{globalThis.indexedDB=old}
+})
