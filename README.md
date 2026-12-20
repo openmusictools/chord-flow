@@ -42,7 +42,14 @@ Songs are decoded locally. The browser downloads model assets on first analysis.
 Run the Platform builds workflow manually on main. The preparation job fetches pinned source snapshots, verifies model files and builds the browser artifact. Native jobs reuse the same local runtime assets. Artifacts expire after seven days.
 
 * Windows x64 requires MSVC, Rust stable and WebView2 for development. Run npm run build:windows to produce NSIS with the offline WebView2 installer. The separate standalone binary requires an installed WebView2 runtime.
-* Android ARM64 requires Rust stable, a JDK, Android SDK, NDK_HOME, ANDROID_HOME and JAVA_HOME. Run npm run android:init once per clean checkout, then npm run build:android. The debug APK is for testing. Each clean build can use a new debug key. Back up data before replacing an incompatible installation. Production signing is pending.
+* Android ARM64 requires Rust stable, a JDK, Android SDK, NDK_HOME, ANDROID_HOME and JAVA_HOME. Run npm run android:init once per clean checkout, then npm run build:android. This branch builds a separate release APK (org.openmusictools.chordflow.native03, version code 30001). Use the Chord-Flow-Native-signed artifact. Its storage, cache and Android updates are independent of the existing packages. Increment the version code in packaging/android.mjs before building updates.
+
+### Android Native experiment
+Kotlin loads the two bundled FP32 ONNX models with ONNX Runtime Android 1.23.2, CPU execution, one thread and one live session per analysis stage. The main frame at https://tauri.localhost exchanges bounded binary feature and result buffers through AndroidX WebKit. The Android build removes the ONNX Web runtime from the app. WebView still handles file selection, audio decoding, DSP including the Soxr resampler, global decoding, playback, cache and display. This is a hybrid pipeline.
+
+Long inputs use overlapping windows with trimmed boundaries. The standard chord path uses 1024 core frames with 128 frames of context on each side, rhythm uses 1200 with 128 per side, and manual compact retry uses 240 with 64 per side. Windowing may change predictions. Cancellation discards the response and queues session release, but a native call already in progress can run to completion.
+
+After preparing public assets, run npm run build:web, npm run build:native, then python3 tests/native_compare.py with Chromium, Playwright, NumPy and onnxruntime 1.23.2. This desktop test exercises the binary interface and native CPU outputs using a local adapter. Run the separate Android smoke workflow to test Kotlin, WebView transport and installation on an emulator with ARM64 translation.
 * The web edition can run from an HTTPS origin. Run the smoke test on localhost before hosting. Do not deploy publicly while redistribution review is pending.
 
 Test each native app on a clean device with airplane mode, a Hebrew filename, a renamed copy, dictionary playback, file export and an app restart. Verify a second load uses saved analysis. Browser and native apps have independent data stores.

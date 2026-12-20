@@ -54,10 +54,35 @@ try:
     shell("svc", "wifi", "disable")
     shell("svc", "data", "disable")
     shell("input", "keyevent", "82")
-    print(shell("am", "start", "-W", "-n", package + "/org.openmusictools.chordflow." + ("CheckWebView" if package.endswith(".beta03") else "MainActivity")))
-    x,y,right,bottom = wait_text("home", ["מילון אקורדים"])
-    shell("input", "tap", str((x+right)//2), str((y+bottom)//2))
-    wait_text("dictionary", ["שורש", "סוג האקורד", "בחירת אקורד", "דו רה מי"])
+    print(shell("am", "start", "-W", "-n", package + "/org.openmusictools.chordflow." + ("CheckWebView" if package.endswith((".beta03",".native03")) else "MainActivity")))
+    if package.endswith(".native03"):
+        import wave, math, struct
+        with wave.open("CFtest.wav", "wb") as wav:
+            wav.setparams((1,2,22050,0,"NONE","NONE"))
+            for second in range(8):
+                notes = [261.63,329.63,392] if second<4 else [220,261.63,329.63]
+                def sample(i):
+                    t=second+i/22050
+                    return int(2700*math.exp(-3*(t%1))*sum(math.sin(2*math.pi*f*t*h)/h for f in notes for h in range(1,6)))
+                wav.writeframes(struct.pack("<22050h",*(sample(i) for i in range(22050))))
+        adb("push","CFtest.wav","/sdcard/Download/CFtest.wav")
+        shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Download/CFtest.wav")
+        def tap(bounds):
+            x,y,right,bottom=bounds
+            shell("input","tap",str((x+right)//2),str((y+bottom)//2))
+        tap(wait_text("native-home",["בחירת קובץ שמע"]))
+        tap(wait_text("select-audio",["CFtest"]))
+        wait_text("native-result",["ניתוח הקצב הושלם","ניתוח הקצב נכשל","ניתוח האקורדים נכשל"])
+        xml=(report/"native-result.xml").read_text()
+        if "נכשל" in xml:
+            tap(wait_text("error",["פרטי התקלה"]))
+            snapshot("diagnostics")
+            raise AssertionError("Native analysis failed")
+        assert "BPM" in xml or "ניתוח הקצב הושלם" in xml
+    else:
+        x,y,right,bottom = wait_text("home", ["מילון אקורדים"])
+        shell("input", "tap", str((x+right)//2), str((y+bottom)//2))
+        wait_text("dictionary", ["שורש", "סוג האקורד", "בחירת אקורד", "דו רה מי"])
     assert shell("pidof", package)
 finally:
     snapshot("last")

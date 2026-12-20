@@ -1,4 +1,4 @@
-name: Android released APK smoke test
+name: Android Native offline analysis test
 on:
   workflow_dispatch:
     inputs:
@@ -9,8 +9,11 @@ on:
         default: '35'
 permissions:
   contents: read
+  actions: read
 jobs:
   emulator:
+    env:
+      FLOW_PACKAGE: org.openmusictools.chordflow.native03
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -22,11 +25,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir report
-          gh release download v0.2.0-preview.1 -p '*.apk'
-          mv Chord-Flow-Android-arm64-debug.apk app.apk
-          echo '56c1668c0882bc5db86e31ec07d5f29f78e0a94be850a2d73226606707dc26cd  app.apk' | sha256sum -c -
+          run=$(gh run list -w platforms.yml -b android/native-03 -L 1 --json databaseId --jq '.[0].databaseId')
+          gh run watch "$run" --exit-status --interval 30
+          gh run download "$run" -n Chord-Flow-Native-signed
+          sha256sum -c SHA256SUMS.txt
+          mv Chord-Flow-Native-0.3.0-1-arm64.apk app.apk
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" verify app.apk
+          "$tools/apksigner" verify --print-certs app.apk | grep -i d0e23ac8c1d512a655cb75ba940956ff080b0746964a64cabcf357366819c30e
           "$tools/aapt" dump badging app.apk > report/apk.txt
           grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:)' report/apk.txt
           grep -qx "sdkVersion:'24'" report/apk.txt
