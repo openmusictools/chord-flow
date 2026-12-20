@@ -1,0 +1,31 @@
+name: Publish verified preview 0.1.0
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Retrieve original build outputs and publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir downloads
+          get_zip() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > "$2"
+            echo "$3  $2" | sha256sum -c -
+          }
+          get_zip 17365358121 setup.zip 86d4bff9a21d115a47c7582ae03ad825ed11479ac5897c401369f01019765501
+          get_zip 17365452788 downloads/Chord-Flow-Standalone-WebView2-required.zip 6273e1c942c7c66078ca81f555f8965d6193788a6ff29765f8d45461077f22ba
+          gh run download 50624624500 -n Chord-Flow-Android-arm64-debug -D android
+          gh run download 50624624500 -n Chord-Flow-Web -D web
+          unzip -p setup.zip '*.exe' > downloads/Chord-Flow-Windows-x64-Setup.exe
+          cp android/universal/debug/app-universal-debug.apk downloads/Chord-Flow-Android-arm64-debug.apk
+          (cd web && zip -qr ../downloads/Chord-Flow-PWA.zip .)
+          (cd downloads && sha256sum Chord* > SHA256SUMS.txt)
+          gh release create v0.1.0-preview.1 --target 40acc0a108b796b09f5e7edde959b3e82ef8a6c9 --prerelease --title 'Chord Flow 0.1.0 · גרסת בדיקה' --notes-file RELEASE.md downloads/*
