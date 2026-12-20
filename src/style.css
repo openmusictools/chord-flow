@@ -68,3 +68,4 @@ main>nav{justify-content:center;margin-top:14px}
  .track{scroll-padding-inline:12px}
  h2{font-size:18px}
 }
+footer{display:flex;justify-content:center;gap:20px;flex-wrap:wrap;background:var(--soft);padding:14px;border-top:1px solid var(--line)}footer a{color:var(--accent);font-weight:600;font-size:14px;text-underline-offset:4px}

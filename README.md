@@ -1,6 +1,11 @@
 # Chord Flow · OpenMusicTools
 
-Private browser, Windows x64 and Android ARM64 prototype. Development requires Node 24, Python 3, Git, curl and (for the Windows shell) Rust, MSVC build tools and WebView2.
+[הורדת גרסת הבדיקה ל־Windows, ל־Android ולדפדפן](https://github.com/openmusictools/chord-flow/releases/tag/v0.1.0-preview.1)
+
+For GitHub Pages, choose GitHub Actions in Settings → Pages and run Deploy Chord Flow to GitHub Pages. The workflow restores the pinned runtime from the preview release and builds the current frontend.
+
+
+Browser, Windows x64 and Android ARM64 prototype. Development requires Node 24, Python 3, Git, curl and (for the Windows shell) Rust, MSVC build tools and WebView2.
 
     npm ci
     git clone https://github.com/openmirlab/lv-chordia ../lv
@@ -22,7 +27,7 @@ Remaining milestones include reference parity and licensing, native Windows test
 
 See PROGRESS.md and ROADMAP.md for current status. Run python offline_lab.py after replacing the bundled dictionary manually. assets.py runs this step automatically.
 
-## Private static browser edition
+## static browser edition
 
 Run npm run build:web after installing dependencies and provisioning the same local assets as the desktop build. Serve the contents of web-dist at the root or in a subdirectory with a trailing slash. For local testing use python -m http.server 5173 --bind 127.0.0.1 -d web-dist and visit http://127.0.0.1:5173/. Run python tests/smoke.py against that server or set FLOW_URL to another local test directory URL.
 
@@ -30,9 +35,9 @@ Use HTTPS outside localhost. Opening index.html via file:// is unsupported. Serv
 
 Songs are decoded locally. The browser downloads model assets on first analysis. IndexedDB is specific to the origin and browser profile and can be evicted. The optional offline button installs a scoped service worker and saves the runtime assets (about 38 MiB). Browser storage eviction can remove them. Set FLOW_OFFLINE=1 when running the smoke test to reload and analyze with networking disabled. Browser codec support and memory limits vary. Only desktop Chromium on Linux was tested.
 
-## Private platform builds
+## Platform builds
 
-Run the Private platform builds workflow manually on main. Only private repositories are supported. The preparation job fetches pinned source snapshots, verifies model files and builds the browser artifact. Native jobs reuse the same local runtime assets. Artifacts expire after seven days.
+Run the Platform builds workflow manually on main. The preparation job fetches pinned source snapshots, verifies model files and builds the browser artifact. Native jobs reuse the same local runtime assets. Artifacts expire after seven days.
 
 * Windows x64 requires MSVC, Rust stable and WebView2 for development. Run npm run build:windows to produce NSIS with the offline WebView2 installer. The separate standalone binary requires an installed WebView2 runtime.
 * Android ARM64 requires Rust stable, a JDK, Android SDK, NDK_HOME, ANDROID_HOME and JAVA_HOME. Run npm run android:init once per clean checkout, then npm run build:android. The debug APK is for testing. Each clean build can use a new debug key. Back up data before replacing an incompatible installation. Production signing is pending.

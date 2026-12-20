@@ -115,7 +115,7 @@ function App(){
  <button className="primary" onClick={()=>picker.current?.click()}>בחירת קובץ שמע</button>
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
- <p className="privacy">הניתוח מתבצע במכשיר שלך בלבד. השיר נשאר אצלך.</p><Offline/></section>:
+ <p className="privacy">הניתוח מתבצע במכשיר שלך בלבד. השיר נשאר אצלך.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases/tag/v0.1.0-preview.1" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
  <><h2>{file.name}</h2><p role="status">{status} {busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
  {!!rows.length&&<div className="grid"><section>
  <nav>סולם משוער <b dir="ltr">{estimate(rows,shift)}</b>

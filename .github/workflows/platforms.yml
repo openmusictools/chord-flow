@@ -1,4 +1,4 @@
-name: Private platform builds
+name: Platform builds
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +10,6 @@ permissions:
   contents: read
 jobs:
   prepare:
-    if: github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
