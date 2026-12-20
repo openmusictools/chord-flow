@@ -1,0 +1,21 @@
+{
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "fake-indexeddb": "^6.2.9",
+    "onnxruntime-web": "^1.23.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "wasm-audio-resampler": "^2.0.0"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "test": "node --test",
+    "dev": "vite"
+  }
+}

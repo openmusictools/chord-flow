@@ -1,0 +1,26 @@
+import io,wave,time,numpy as np
+from playwright.sync_api import sync_playwright, expect
+x=np.arange(8*22050)/22050
+y=sum(np.sin(2*np.pi*np.where(x<4,a,b)*x*h)/h for a,b in [(261.63,220),(329.63,261.63),(392,329.63)] for h in range(1,6))
+data=io.BytesIO()
+with wave.open(data,'wb') as w:
+ w.setparams((1,2,22050,0,'NONE','NONE'))
+ w.writeframes((y*.085*np.exp(-3*(x%1))*32767).astype('<i2').tobytes())
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path='/usr/bin/chromium')
+ t=b.new_page()
+ workers=[]
+ t.on('worker',lambda w:workers.append(w.url))
+ t.on('pageerror',lambda e:print(str(e)[:150]))
+ for name in ['שיר.wav','copy.wav']:
+  t.goto('http://127.0.0.1:5173/')
+  now=time.time()
+  t.locator('input').first.set_input_files(dict(name=name,mimeType='audio/wav',buffer=data.getvalue()))
+  t.wait_for_function("()=>document.querySelector('.track')||document.body.innerText.includes('נכשל')",timeout=60000)
+  print(t.locator('body').inner_text()[:350],time.time()-now,workers,flush=True)
+  assert t.locator('.track').count()
+  t.locator('.track button').last.click()
+  t.frame_locator('iframe').locator('#chord-name').wait_for()
+  expect(t.frame_locator('iframe').locator('#chord-name')).to_have_text('Am')
+  print(t.frame_locator('iframe').locator('#chord-name').inner_text())
+ assert len(workers)==1
