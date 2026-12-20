@@ -1,4 +1,6 @@
 Unicode true
+Icon "src-tauri/icons/icon.ico"
+UninstallIcon "src-tauri/icons/icon.ico"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
