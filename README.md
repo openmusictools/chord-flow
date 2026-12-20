@@ -1,5 +1,7 @@
 # Chord Flow · OpenMusicTools
 
+[פתיחת Chord Flow בדפדפן](https://openmusictools-chord-flow.moooooossshshshsh.chatgpt.site/)
+
 [הורדת גרסת הבדיקה ל־Windows, ל־Android ולדפדפן](https://github.com/openmusictools/chord-flow/releases/tag/v0.1.0-preview.1)
 
 For GitHub Pages, choose GitHub Actions in Settings → Pages and run Deploy Chord Flow to GitHub Pages. The workflow restores the pinned runtime from the preview release and builds the current frontend.
