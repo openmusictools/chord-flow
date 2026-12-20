@@ -10,3 +10,25 @@ for(const ext of ['mjs','wasm']){
 }
 for(const path of ['lab/index.html','lv/lv_chordia.onnx','lv/assets/soxr.wasm'])
   accessSync('web-dist/'+path)
+
+import {createHash} from 'node:crypto'
+import {readdirSync,writeFileSync} from 'node:fs'
+const dir='web-dist/'
+const manifest={
+  name:'Chord Flow',short_name:'Chord Flow',lang:'he',dir:'rtl',
+  start_url:'./',scope:'./',display:'standalone',
+  background_color:'#f5f7ff',theme_color:'#6554dc',
+  icons:[192,512].map(n=>({src:'icons/'+n+'x'+n+'.png',sizes:n+'x'+n,type:'image/png'}))
+}
+for(const icon of manifest.icons)accessSync(dir+icon.src)
+writeFileSync(dir+'flow.webmanifest',JSON.stringify(manifest))
+const page=dir+'index.html'
+writeFileSync(page,readFileSync(page,'utf8').replace('</head>','<link rel="manifest" href="./flow.webmanifest"></head>'))
+const files=readdirSync(dir,{recursive:true,withFileTypes:true})
+  .filter(entry=>entry.isFile()).map(entry=>entry.parentPath.replaceAll('\\','/').replace(/^web-dist\/?/,'')+'/'+entry.name)
+  .map(path=>path.replace(/^\//,'')).sort()
+const hash=createHash('sha256')
+for(const file of files)hash.update(file).update(readFileSync(dir+file))
+const worker=readFileSync('offline-worker.js','utf8')
+const revision=hash.update(worker).digest('hex')
+writeFileSync(dir+'sw.js','const revision="'+revision+'",files='+JSON.stringify(files)+';\n'+worker)

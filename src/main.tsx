@@ -1,3 +1,4 @@
+import {Offline} from './Offline'
 import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {lookup,cacheCount,clearCache} from './cache.js'
@@ -114,7 +115,7 @@ function App(){
  <button className="primary" onClick={()=>picker.current?.click()}>בחירת קובץ שמע</button>
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
- <p className="privacy">הניתוח מתבצע במכשיר שלך בלבד. השיר נשאר אצלך.</p></section>:
+ <p className="privacy">הניתוח מתבצע במכשיר שלך בלבד. השיר נשאר אצלך.</p><Offline/></section>:
  <><h2>{file.name}</h2><p role="status">{status} {busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
  {!!rows.length&&<div className="grid"><section>
  <nav>סולם משוער <b dir="ltr">{estimate(rows,shift)}</b>

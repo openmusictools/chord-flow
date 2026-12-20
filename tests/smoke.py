@@ -16,6 +16,13 @@ with sync_playwright() as p:
  t.on("request",lambda r: external.append(r.url) if r.url.startswith("http") and not r.url.startswith("http://127.0.0.1:5173/") else None)
  t.on('worker',lambda w:workers.append(w.url))
  t.on('pageerror',lambda e:print(str(e)[:150]))
+ if os.getenv('FLOW_OFFLINE'):
+  t.goto(base)
+  t.get_by_text('שמירה לשימוש ללא אינטרנט',exact=False).click()
+  t.get_by_text('מוכן לעבודה ללא אינטרנט').wait_for(timeout=60000)
+  t.wait_for_function('!!navigator.serviceWorker.controller')
+  t.context.set_offline(True)
+  t.reload()
  for name in ['שיר.wav','copy.wav']:
   t.goto(base)
   t.evaluate('document.fonts.ready')

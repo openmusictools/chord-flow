@@ -60,3 +60,11 @@ main>nav{justify-content:center;margin-top:14px}
  article{font-size:16px}.home{margin-top:24px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none}}
+.offline{padding:0 12px 18px;color:var(--accent);font-size:14px}
+@media(max-width:600px){
+ button,select{min-height:44px}
+ main{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+ nav{justify-content:center}
+ .track{scroll-padding-inline:12px}
+ h2{font-size:18px}
+}
