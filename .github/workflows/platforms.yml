@@ -1,0 +1,90 @@
+name: Private platform builds
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - uses: actions/checkout@v4
+        with:
+          repository: openmirlab/lv-chordia
+          ref: 91f77c5f829cf5839b7a28af84728153eebd7a53
+          path: upstream/lv
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: openmusictools/chord-lab
+          ref: e98b511f3b0acf6d4104b7f0b0d143cf0967f4db
+          path: upstream/lab
+          persist-credentials: false
+      - run: python assets.py upstream/lv upstream/lab
+      - run: npm run build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-Web
+          path: web-dist/
+          retention-days: 7
+          if-no-files-found: error
+  native:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: Chord-Flow-Web
+          path: web-dist
+      - shell: bash
+        run: |
+          cp -r web-dist/{lab,lv,ort} public/
+          npm ci
+          rustup update stable
+          rustup default stable
+      - if: runner.os == 'Windows'
+        run: npm run build:windows
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-Windows-x64
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 7
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-Standalone-WebView2-required
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/app.exe
+          if-no-files-found: error
+          retention-days: 7
+      - if: runner.os == 'Linux'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - if: runner.os == 'Linux'
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npm run android:init
+          npm run build:android
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-Android-arm64-debug
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,11 @@
+{
+  "app": {
+    "windows": [
+      {
+        "title": "Chord Flow",
+        "useHttpsScheme": true,
+        "dragDropEnabled": false
+      }
+    ]
+  }
+}
