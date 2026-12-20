@@ -1,0 +1,48 @@
+"""Compare packaged launcher artwork with the committed Chord Flow icons."""
+from io import BytesIO
+from pathlib import Path
+from struct import pack, unpack_from
+from zipfile import ZipFile
+
+import pefile
+from PIL import Image, ImageChops, ImageStat
+
+icons = Path("src-tauri/icons")
+
+
+def compare(source, packaged, label):
+    expected = Image.open(source).convert("RGBA")
+    actual = Image.open(BytesIO(packaged)).convert("RGBA")
+    if expected.size != actual.size:
+        raise ValueError(f"{label}: unexpected size {actual.size}")
+    # Ignore invisible RGB values and allow Android resource quantization.
+    diff = ImageChops.difference(expected.convert("RGBa"), actual.convert("RGBa"))
+    error = max(ImageStat.Stat(diff).mean)
+    print(label, expected.size, error)
+    if error > 2:
+        raise ValueError(f"{label}: wrong launcher artwork")
+
+
+def resource(entry):
+    data = entry.directory.entries[0].data.struct
+    return pe.get_data(data.OffsetToData, data.Size)
+
+
+for path in [Path("app.exe"), *Path("downloads").glob("*.exe")]:
+    with pefile.PE(str(path), fast_load=True) as pe:
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]])
+        resources = {entry.id: entry.directory.entries for entry in pe.DIRECTORY_ENTRY_RESOURCE.entries}
+        images = {entry.id: entry for entry in resources[3]}
+        group = resource(resources[14][0])
+        # Reconstruct the largest ICO frame of the primary Windows icon.
+        frames = [group[i:i+14] for i in range(6, len(group), 14)]
+        frame = max(frames, key=lambda f: f[0] or 256)
+        payload = resource(images[unpack_from("<H", frame, 12)[0]])
+        ico = pack("<HHH", 0, 1, 1) + frame[:12] + pack("<I", 22) + payload
+        compare(icons / "icon.ico", ico, path)
+
+with ZipFile(next(Path("downloads").glob("*.apk"))) as apk:
+    for source in (icons / "android").glob("mipmap-*/*.png"):
+        name, = [n for n in apk.namelist() if n.startswith("res/" + source.parent.name + "/")
+                 or n.startswith("res/" + source.parent.name + "-v") if n.endswith("/" + source.name)]
+        compare(source, apk.read(name), name)

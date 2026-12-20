@@ -29,7 +29,7 @@ jobs:
           jq -e '.path == ".github/workflows/platforms.yml" and .head_branch == "main" and .event == "workflow_dispatch" and .conclusion == "success"' run.json
           sha=$(jq -r .head_sha run.json)
           git fetch --no-tags --depth=1 origin "$sha"
-          git diff --exit-code "$sha" HEAD -- src/ public/ src-tauri/ package.json package-lock.json RELEASE.md
+          git diff --exit-code "$sha" HEAD -- src/ public/ src-tauri/ package.json package-lock.json RELEASE.md packaging/compact.nsi
           echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
           gh api "$api/artifacts" > artifacts.json
           get_zip() {
@@ -62,5 +62,13 @@ jobs:
           cmp site/rhythm-worker.js public/rhythm-worker.js
           test -s site/sw.js
           test -s site/index.html
+          sudo apt-get update -q
+          sudo apt-get install -y nsis python3-pefile python3-pil
+          makensis -NOCD "-DVERSION=$version" packaging/compact.nsi
+          compact=downloads/Chord-Flow-Windows-x64-Compact.exe
+          test "$(stat -c %s "$compact")" -lt 30000000
+          7z x "$compact" -overify
+          cmp app.exe 'verify/Chord Flow.exe'
+          /usr/bin/python3 packaging/check_icons.py
           (cd downloads && sha256sum Chord* > SHA256SUMS.txt)
           gh release upload "v$version-preview.1" downloads/*
