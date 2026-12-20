@@ -1,0 +1,34 @@
+name: Android signing self-test
+on:
+  push:
+    branches: [verify/android-signing-03]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Validate four inputs
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          umask 077
+          test -n "$STORE" || { echo 'Missing keystore'; exit 1; }
+          test -n "$PASS" || { echo 'Missing store password'; exit 1; }
+          test "$ALIAS" = chord-flow || { echo 'Missing or incorrect alias'; exit 1; }
+          test -n "$KEY_PASS" && test "$PASS" = "$KEY_PASS" || { echo 'Missing or mismatched key password'; exit 1; }
+          cd "$(mktemp -d)"
+          trap 'rm -f signing.p12 test.jar sample certificate.der' EXIT
+          printf %s "$STORE" | tr -d '[:space:]' | base64 -d > signing.p12
+          unset STORE
+          echo 'c12ddd5ee6a28a885d925b4c7757baa742b7683bf6655f4d6b03873c1de46fa2  signing.p12' | sha256sum -c -
+          keytool -exportcert -alias "$ALIAS" -storetype PKCS12 -keystore signing.p12 -storepass:env PASS -file certificate.der
+          echo 'd0e23ac8c1d512a655cb75ba940956ff080b0746964a64cabcf357366819c30e  certificate.der' | sha256sum -c -
+          echo 'Chord Flow signing self-test' > sample
+          jar cf test.jar sample
+          jarsigner -keystore signing.p12 -storetype PKCS12 -storepass:env PASS -keypass:env KEY_PASS test.jar "$ALIAS"
+          jarsigner -verify -strict -keystore signing.p12 -storetype PKCS12 -storepass:env PASS test.jar "$ALIAS"
