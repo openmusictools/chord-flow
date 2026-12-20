@@ -1,31 +1,66 @@
-name: Publish verified preview 0.1.0
-on: workflow_dispatch
+name: Publish verified preview
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful Platform builds run ID on main
+        required: true
+        type: string
 permissions:
   actions: read
   contents: write
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      BUILD_RUN: ${{ inputs.build_run }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Retrieve original build outputs and publish preview
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify provenance and download matching artifacts
         run: |
-          set -eu
-          mkdir downloads
+          set -euo pipefail
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN"
+          gh api "$api" > run.json
+          jq -e '.path == ".github/workflows/platforms.yml" and .head_branch == "main" and .event == "workflow_dispatch" and .conclusion == "success"' run.json
+          sha=$(jq -r .head_sha run.json)
+          git fetch --no-tags --depth=1 origin "$sha"
+          git diff --exit-code "$sha" HEAD -- src/ public/ src-tauri/ package.json package-lock.json RELEASE.md
+          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+          gh api "$api/artifacts" > artifacts.json
           get_zip() {
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > "$2"
-            echo "$3  $2" | sha256sum -c -
+            read -r id digest < <(jq -r --arg name "$1" '.artifacts[] | select(.name==$name and .expired==false) | [.id,.digest] | @tsv' artifacts.json)
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$2"
+            echo "${digest#sha256:}  $2" | sha256sum -c -
+            unzip -tq "$2"
           }
-          get_zip 17365358121 setup.zip 86d4bff9a21d115a47c7582ae03ad825ed11479ac5897c401369f01019765501
-          get_zip 17365452788 downloads/Chord-Flow-Standalone-WebView2-required.zip 6273e1c942c7c66078ca81f555f8965d6193788a6ff29765f8d45461077f22ba
-          gh run download 50624624500 -n Chord-Flow-Android-arm64-debug -D android
-          gh run download 50624624500 -n Chord-Flow-Web -D web
-          unzip -p setup.zip '*.exe' > downloads/Chord-Flow-Windows-x64-Setup.exe
-          cp android/universal/debug/app-universal-debug.apk downloads/Chord-Flow-Android-arm64-debug.apk
-          (cd web && zip -qr ../downloads/Chord-Flow-PWA.zip .)
+          mkdir downloads
+          get_zip Chord-Flow-Windows-x64 setup.zip
+          get_zip Chord-Flow-Standalone-WebView2-required downloads/Chord-Flow-Standalone-WebView2-required.zip
+          get_zip Chord-Flow-Android-arm64-debug android.zip
+          get_zip Chord-Flow-Web downloads/Chord-Flow-PWA.zip
+      - name: Check packaging and publish
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          unzip -p setup.zip "*_${version}_x64-setup.exe" > downloads/Chord-Flow-Windows-x64-Setup.exe
+          unzip -p downloads/Chord-Flow-Standalone-WebView2-required.zip app.exe > app.exe
+          file app.exe | grep x86-64
+          file downloads/*exe | grep -i Nullsoft
+          apk=downloads/Chord-Flow-Android-arm64-debug.apk
+          unzip -p android.zip '*/debug/app-universal-debug.apk' > "$apk"
+          unzip -tq "$apk"
+          unzip -p "$apk" lib/arm64-v8a/libapp_lib.so > libapp_lib.so
+          file libapp_lib.so | grep -i aarch64
+          unzip -q downloads/Chord-Flow-PWA.zip -d site
+          cmp site/beat/small.onnx public/beat/small.onnx
+          cmp site/rhythm-worker.js public/rhythm-worker.js
+          test -s site/sw.js
+          test -s site/index.html
           (cd downloads && sha256sum Chord* > SHA256SUMS.txt)
-          gh release create v0.1.0-preview.1 --target 40acc0a108b796b09f5e7edde959b3e82ef8a6c9 --prerelease --title 'Chord Flow 0.1.0 · גרסת בדיקה' --notes-file RELEASE.md downloads/*
+          gh release create "v$version-preview.1" --target "$SOURCE_SHA" --prerelease --title "Chord Flow $version · גרסת בדיקה" --notes-file RELEASE.md downloads/*
