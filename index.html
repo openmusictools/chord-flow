@@ -23,9 +23,20 @@ figure{direction:ltr;text-align:center;background:linear-gradient(135deg,#f1edff
 footer{font-size:14px;flex-wrap:wrap;margin-top:22px;border-top:1px solid #d9deef;padding-top:15px}
 @media(max-width:760px){.hero,.cards{grid-template-columns:1fr}.hero{padding:30px 0}.logo{font-size:18px}figure{padding:12px}.wave{height:60px}.cards{gap:12px}.row{flex-wrap:wrap}header a{font-size:14px}}
 </style>
+<style>body{--fb-accent:#5945cd;--fb-soft:#efecff;--fb-radius:14px}
+#fb-dialog{direction:rtl;box-sizing:border-box;width:min(520px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--fb-accent);border-radius:var(--fb-radius,18px);padding:0;background:var(--fb-paper,#fff);color:var(--fb-ink,#302947);font:16px/1.6 system-ui,sans-serif}#fb-dialog::backdrop{background:rgba(20,30,40,.55)}#fb-dialog [hidden]{display:none!important}#fb-dialog .card-hdr{padding:18px 22px;background:var(--fb-soft);border-bottom:1px solid var(--fb-accent)}#fb-dialog h2{font-size:24px;margin:0}#fb-dialog .dlg-body{padding:22px}#fb-dialog .sec-lbl{display:block;font-weight:600;margin:12px 0 6px}#fb-dialog .stars{display:flex;direction:rtl;gap:5px}#fb-dialog .star{border:0;background:transparent;color:#777;font-size:34px;min-width:44px;min-height:44px;cursor:pointer;padding:2px}#fb-dialog .star.on{color:var(--fb-accent)}#fb-dialog .rating-lbl{min-height:26px;color:var(--fb-accent)}#fb-dialog .txt-input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #888;border-radius:8px;background:var(--fb-paper,#fff);color:inherit;font:inherit}#fb-dialog textarea{resize:vertical;min-height:100px}#fb-dialog .dlg-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}#fb-dialog .go-btn,#fb-dialog .close-btn,#fb-dialog .ghost-btn,.feedback-open{font-size:15px;font-weight:600;font-family:inherit;line-height:1.5;min-height:44px;padding:10px 18px;border:1px solid var(--fb-accent);border-radius:var(--fb-radius,18px);cursor:pointer;background:var(--fb-accent);color:white}#fb-dialog .ghost-btn,.feedback-open{background:var(--fb-soft);color:var(--fb-accent)}#fb-dialog :focus-visible,.feedback-open:focus-visible{outline:3px solid var(--fb-accent);outline-offset:3px}#fb-dialog .fb-status.err{color:#a32020}#fb-dialog .fb-status{min-height:24px}#fb-dialog button:disabled{opacity:.6;cursor:wait}#fb-dialog .fb-note{font-size:13px;color:inherit;opacity:.8}#fb-dialog .thanks{text-align:center}.feedback-area{padding:16px;text-align:center}.feedback-open{font-family:inherit}@media print{.feedback-area,#fb-dialog{display:none!important}}
+</style>
+<style>
+header,header nav{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+#fb-dialog{font-family:inherit}
+header .feedback-open{border-radius:40px;min-height:40px;padding:7px 18px}
+header .feedback-open:hover{background:#ded8ff}
+@media(max-width:680px){header{justify-content:center}header nav{width:100%;justify-content:center;gap:12px}}
+@media(max-width:360px){#fb-dialog .dlg-body{padding:12px}#fb-dialog .stars{gap:1px}}
+</style>
 </head>
-<body>
-<header><div class="logo"><img src="./app/flow.svg" width="42" height="42" alt="">Chord Flow</div><a href="#downloads">הורדות ↓</a></header>
+<body data-feedback-tool="Chord Flow">
+<header><div class="logo"><img src="./app/flow.svg" width="42" height="42" alt="">Chord Flow</div><nav aria-label="ניווט ראשי"><a href="https://openmusictools.github.io/">כלי מוזיקה פתוחים</a><a href="#downloads">הורדות ↓</a><button class="feedback-open" type="button" data-open-feedback>משוב</button></nav></header>
 <main>
 <section class="hero">
 <div><h1>האקורדים של<br>השיר שלך</h1><p>בחרו קובץ שמע, עקבו אחרי האקורדים בזמן הנגינה ותרגלו קטעים בלולאה. הניתוח מתבצע במכשיר שלכם והשיר נשאר אצלכם.</p>
@@ -39,6 +50,127 @@ footer{font-size:14px;flex-wrap:wrap;margin-top:22px;border-top:1px solid #d9dee
 <article><h3>התקנה ל־Android</h3><p>גרסת Debug למכשירי ARM64. אם החתימה השתנתה, ייצאו ניתוחים לפני הסרת גרסה קודמת.</p><a href="https://github.com/openmusictools/chord-flow/releases/download/v0.2.0-preview.1/Chord-Flow-Android-arm64-debug.apk">↓ הורדת APK · 152 MB</a></article>
 </div><small>גרסה 0.2.0 מוסיפה זיהוי קצב, פעימות ותיבות. גרסאות Windows הקודמות נבדקו בהצלחה. הגרסאות החדשות עדיין בבדיקה. אפשר גם <a href="https://github.com/openmusictools/chord-flow/releases/download/v0.2.0-preview.1/Chord-Flow-PWA.zip">להוריד את קובצי האתר לאירוח עצמי</a>.</small></section>
 </main>
-<footer><span>OpenMusicTools · Chord Flow</span><a href="https://github.com/openmusictools/chord-flow/releases/tag/v0.2.0-preview.1">כל הקבצים וערכי SHA-256 ב־GitHub</a></footer>
+<footer><a href="https://openmusictools.github.io/">לדף הבית של כלי מוזיקה פתוחים</a><a href="https://github.com/openmusictools/chord-flow/releases/tag/v0.2.0-preview.1">כל הקבצים וערכי SHA-256 ב־GitHub</a></footer>
 <script>for(const h of [18,31,50,29,65,90,54,33,46,23,13,35,58,79,45,96,60,30,67,40,23,15,43,71,52,28,46,66,35,18,10]){const bar=document.createElement('i');bar.style.height=h+'%';document.querySelector('.wave').append(bar)}</script>
+<dialog id="fb-dialog" aria-labelledby="fb-title">
+  <div class="card-hdr"><span class="dot"></span><h2 id="fb-title">משוב</h2></div>
+  <form id="fb-form" class="dlg-body" novalidate>
+    <div class="sec-lbl" id="fb-rate-lbl">מה דעתך הכללית?</div>
+    <div id="fb-stars" class="stars" role="radiogroup" aria-labelledby="fb-rate-lbl">
+      <button type="button" class="star" role="radio" aria-checked="false" aria-label="כוכב אחד">★</button>
+      <button type="button" class="star" role="radio" aria-checked="false" aria-label="2 כוכבים">★</button>
+      <button type="button" class="star" role="radio" aria-checked="false" aria-label="3 כוכבים">★</button>
+      <button type="button" class="star" role="radio" aria-checked="false" aria-label="4 כוכבים">★</button>
+      <button type="button" class="star" role="radio" aria-checked="false" aria-label="5 כוכבים">★</button>
+    </div>
+    <div id="fb-rating-label" class="rating-lbl" aria-hidden="true"></div>
+    <label class="sec-lbl" for="fb-text">מה אפשר לשפר?</label>
+    <textarea id="fb-text" class="txt-input" rows="4" maxlength="2000"></textarea>
+    <label class="sec-lbl" for="fb-email">כתובת מייל (לא חובה)</label>
+    <input id="fb-email" class="txt-input" type="email" dir="ltr" autocomplete="email">
+    <p class="fb-note">המשוב נשלח ל־Google Forms. כתובת העמוד מצורפת למשוב; מייל הוא לבחירתכם.</p><p id="fb-status" class="fb-status" role="status"></p>
+    <div class="dlg-actions">
+      <button id="fb-submit" class="go-btn" type="submit">שליחה</button>
+      <button class="ghost-btn" type="button" data-close>ביטול</button>
+    </div>
+  </form>
+  <div id="fb-thanks" class="dlg-body thanks" hidden>
+    <p>המשוב נשלח, תודה לך!</p>
+    <button id="fb-thanks-close" class="close-btn" type="button" data-close>סגירה</button>
+  </div>
+</dialog><script>/* Chord Lab — feedback dialog. Posts straight to a Google Form (formResponse endpoint). */
+(function (root) {
+  'use strict';
+  const FORM_ID = '1FAIpQLSelwxmur-QrR6nQqPsKpWeEtYI1yJVHlRtfwWp9pMNWZRBzLA';
+  const ENDPOINT = 'https://docs.google.com/forms/d/e/' + FORM_ID + '/formResponse';
+  const ENTRY = { rating: 'entry.1002469539', improve: 'entry.1816896131', email: 'entry.2058120958', tool: 'entry.572294768' };
+  const LABELS = ['', 'גרוע', 'חלש', 'סביר', 'טוב', 'מצוין'];
+  const COOLDOWN_MS = 30000;
+
+  /** Sends the answers as an application/x-www-form-urlencoded POST. The response is opaque (no-cors). */
+  async function send({ rating, improve, email, tool }) {
+    const body = new URLSearchParams();
+    body.set(ENTRY.tool, tool || document.body.dataset.feedbackTool || 'מילון האקורדים');
+    body.set(ENTRY.rating, String(rating)); // sent as a plain number: "1".."5"
+    body.set(ENTRY.improve, improve || '');
+    body.set(ENTRY.email, email || '');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try { await fetch(ENDPOINT, { signal: controller.signal, method: 'POST', mode: 'no-cors', credentials: 'omit', referrerPolicy: 'no-referrer', body }); } finally { clearTimeout(timeout); }
+  }
+
+  function init(getContext = () => ({ url: location.href, page: document.title })) {
+    const $ = (id) => document.getElementById(id);
+    const dlg = $('fb-dialog'), form = $('fb-form'), stars = Array.from(document.querySelectorAll('#fb-stars .star'));
+    const status = $('fb-status'), submit = $('fb-submit'), label = $('fb-rating-label');
+    let rating = 0, sending = false;
+
+    function paint(hover) {
+      const n = hover || rating;
+      stars.forEach((s, i) => {
+        s.classList.toggle('on', i < n);
+        s.setAttribute('aria-checked', String(i + 1 === rating));
+        s.tabIndex = (rating ? i + 1 === rating : i === 0) ? 0 : -1;
+      });
+      label.textContent = n ? `${n} — ${LABELS[n]}` : '';
+    }
+    function setRating(n) { rating = n; paint(); status.textContent = ''; }
+
+    stars.forEach((s, i) => {
+      s.addEventListener('click', () => setRating(i + 1));
+      s.addEventListener('mouseenter', () => paint(i + 1));
+      s.addEventListener('mouseleave', () => paint());
+      s.addEventListener('keydown', (e) => {
+        const k = e.key;
+        let n = null;
+        // The page is RTL: star 1 is on the right, so ArrowLeft moves toward 5.
+        if (k === 'ArrowLeft' || k === 'ArrowUp') n = Math.min(5, (rating || 0) + 1);
+        if (k === 'ArrowRight' || k === 'ArrowDown') n = Math.max(1, (rating || 2) - 1);
+        if (k === 'Home') n = 1;
+        if (k === 'End') n = 5;
+        if (n) { e.preventDefault(); setRating(n); stars[n - 1].focus(); }
+      });
+    });
+
+    function reset() {
+      form.reset(); rating = 0; paint(); status.textContent = ''; status.className = 'fb-status';
+      form.hidden = false; $('fb-thanks').hidden = true; submit.disabled = false;
+    }
+    function open(event) { if (sending) return; reset(); if (event?.currentTarget?.hasAttribute('data-feedback-idea')) { $('fb-text').value = 'רעיון לכלי חדש: '; } dlg.showModal(); if (event?.currentTarget?.hasAttribute('data-feedback-idea')) $('fb-text').focus(); }
+    document.querySelectorAll('[data-open-feedback]').forEach((b) => b.addEventListener('click', open));
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+
+    function fail(msg) { status.textContent = msg; status.className = 'fb-status err'; }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (sending) return;
+      if (!rating) return fail('נא לבחור דירוג בכוכבים (1–5).');
+      const email = $('fb-email').value.trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('כתובת המייל אינה תקינה.');
+      let last = 0;
+      try { last = Number(localStorage.getItem('omt.feedback.' + (document.body.dataset.feedbackTool || 'chord')) || 0); } catch (_) { /* storage may be blocked */ }
+      if (Date.now() - last < COOLDOWN_MS) return fail('המשוב כבר נשלח. אפשר לשלוח שוב בעוד רגע.');
+      const ctx = getContext();
+      const text = $('fb-text').value.trim().slice(0, 2000);
+      const context = ctx.chord ? `אקורד: ${ctx.chord}` : `עמוד: ${ctx.page || document.title}`;
+      const improve = (text ? text + '\n\n' : '') + `[${context} | כתובת: ${ctx.url}]`;
+      sending = true; submit.disabled = true; status.className = 'fb-status'; status.textContent = 'שולח…';
+      try {
+        await send({ rating, improve, email });
+        try { localStorage.setItem('omt.feedback.' + (document.body.dataset.feedbackTool || 'chord'), String(Date.now())); } catch (_) { /* ignore */ }
+        form.hidden = true; $('fb-thanks').hidden = false; $('fb-thanks-close').focus();
+      } catch (_) {
+        fail('לא ניתן להשלים את השליחה. בדקו את החיבור. אם חלף זמן רב, ייתכן שהמשוב כבר התקבל.');
+        submit.disabled = false;
+      } finally { sending = false; }
+    });
+    paint();
+  }
+
+  root.ChordFeedback = { init, send };
+})(self);
+
+ChordFeedback.init(() => ({ url: location.origin + location.pathname, page: document.title }));</script>
 </body></html>
