@@ -1,74 +1,38 @@
-name: Publish verified preview
+name: Stage signed native APK in unpublished draft
 on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: Successful Platform builds run ID on main
         required: true
         type: string
 permissions:
   actions: read
   contents: write
 jobs:
-  release:
-    if: github.ref == 'refs/heads/main'
+  stage:
+    if: github.ref == 'refs/heads/prepare/native-draft' && inputs.build_run == '50658849719'
     runs-on: ubuntu-latest
     env:
-      BUILD_RUN: ${{ inputs.build_run }}
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v0.3.0-native.1
     steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Verify provenance and download matching artifacts
+      - name: Verify original artifact, signature and draft status
         run: |
           set -euo pipefail
-          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
-          api="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN"
-          gh api "$api" > run.json
-          jq -e '.path == ".github/workflows/platforms.yml" and .head_branch == "main" and .event == "workflow_dispatch" and .conclusion == "success"' run.json
-          sha=$(jq -r .head_sha run.json)
-          git fetch --no-tags --depth=1 origin "$sha"
-          git diff --exit-code "$sha" HEAD -- src/ public/ src-tauri/ package.json package-lock.json RELEASE.md packaging/compact.nsi
-          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
-          gh api "$api/artifacts" > artifacts.json
-          get_zip() {
-            read -r id digest < <(jq -r --arg name "$1" '.artifacts[] | select(.name==$name and .expired==false) | [.id,.digest] | @tsv' artifacts.json)
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$2"
-            echo "${digest#sha256:}  $2" | sha256sum -c -
-            unzip -tq "$2"
-          }
-          mkdir downloads
-          get_zip Chord-Flow-Windows-x64 setup.zip
-          get_zip Chord-Flow-Standalone-WebView2-required downloads/Chord-Flow-Standalone-WebView2-required.zip
-          get_zip Chord-Flow-Android-arm64-debug android.zip
-          get_zip Chord-Flow-Web downloads/Chord-Flow-PWA.zip
-      - name: Check packaging and publish
-        run: |
-          set -euo pipefail
-          version=$(jq -r .version src-tauri/tauri.conf.json)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          unzip -p setup.zip "*_${version}_x64-setup.exe" > downloads/Chord-Flow-Windows-x64-Setup.exe
-          unzip -p downloads/Chord-Flow-Standalone-WebView2-required.zip app.exe > app.exe
-          file app.exe | grep x86-64
-          file downloads/*exe | grep -i Nullsoft
-          apk=downloads/Chord-Flow-Android-arm64-debug.apk
-          unzip -p android.zip '*/debug/app-universal-debug.apk' > "$apk"
-          unzip -tq "$apk"
-          unzip -p "$apk" lib/arm64-v8a/libapp_lib.so > libapp_lib.so
-          file libapp_lib.so | grep -i aarch64
-          unzip -q downloads/Chord-Flow-PWA.zip -d site
-          cmp site/beat/small.onnx public/beat/small.onnx
-          cmp site/rhythm-worker.js public/rhythm-worker.js
-          test -s site/sw.js
-          test -s site/index.html
-          sudo apt-get update -q
-          sudo apt-get install -y nsis python3-pefile python3-pil
-          makensis -NOCD "-DVERSION=$version" packaging/compact.nsi
-          compact=downloads/Chord-Flow-Windows-x64-Compact.exe
-          test "$(stat -c %s "$compact")" -lt 30000000
-          7z x "$compact" -overify
-          cmp app.exe 'verify/Chord Flow.exe'
-          /usr/bin/python3 packaging/check_icons.py
-          (cd downloads && sha256sum Chord* > SHA256SUMS.txt)
-          gh release upload "v$version-preview.1" downloads/*
+          api="repos/$GH_REPO/actions"
+          sha=$(gh api "$api/runs/50658849719" --jq 'select(.conclusion=="success" and .head_branch=="android/native-03")|.head_sha')
+          test "$sha" = "9d97a436358f0435ffc86cdfa267ca478e9b95c7"
+          gh api "$api/artifacts/17379522788/zip" > original.zip
+          echo 'f3498f5c2b9dee5f963737bdff8370bf6475642c4925dc90c76f44311df7b3ef  original.zip' | sha256sum -c -
+          apk=Chord-Flow-Native-0.3.0-1-arm64.apk
+          unzip original.zip "$apk" SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          stat -c %s "$apk"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk" | grep -i d0e23ac8c1d512a655cb75ba940956ff080b0746964a64cabcf357366819c30e
+          "$tools/aapt" dump badging "$apk" > meta.txt
+          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='30001'" meta.txt
+          gh release view "$TAG" --json isDraft,targetCommitish | jq -e --arg sha "$sha" '.isDraft and .targetCommitish==$sha'
+          gh release upload "$TAG" "$apk" SHA256SUMS.txt
+          gh release view "$TAG" --json isDraft,assets | jq -e '.isDraft and (.assets|length)==2 and all(.assets[]; .state=="uploaded")'
