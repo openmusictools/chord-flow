@@ -1,6 +1,6 @@
 import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {lookup} from './cache.js'
+import {lookup,cacheCount,clearCache} from './cache.js'
 import {label,estimate,type Segment} from './music'
 import './style.css'
 
@@ -23,12 +23,22 @@ function App(){
  const [status,msg]=useState(''),[shift,transpose]=useState(0),[simple,toggle]=useState(false)
  const [full,show]=useState(false),[pin,lock]=useState(''),[busy,loading]=useState(false)
  const player=useRef<HTMLAudioElement>(null),worker=useRef<Worker|null>(null)
+ const job=useRef<AbortController|null>(null)
+ async function manage(){
+   try{
+     const count=await cacheCount()
+     if(!count)return alert('המטמון ריק')
+     if(confirm('מחיקת כל הניתוחים השמורים ('+count+')? בפתיחה הבאה השירים ינותחו מחדש.'))await clearCache()
+   }catch{alert('לא ניתן לגשת למטמון')}
+ }
  const index=rows.findIndex(([a,b])=>time>=a&&time<b)
  const display=(i:number)=>label(rows[i]?.[2]||'N',shift,simple)
  const current=display(index)
  useEffect(()=>{document.getElementById('current')?.scrollIntoView({block:'nearest',inline:'center'})},[index])
  async function load(f?:File){
  if(!f||busy)return
+ const controller=job.current=new AbortController()
+ const {signal}=controller
  loading(true);select(f);set([]);seek(0);lock('');transpose(0);msg('בודק ניתוחים שמורים…')
  const p=player.current!
  if(p.src)URL.revokeObjectURL(p.src)
@@ -39,6 +49,8 @@ function App(){
  msg('מכין שמע לניתוח…')
  const ctx=new OfflineAudioContext(1,1,22050)
  const audio=await ctx.decodeAudioData(bytes)
+ signal.throwIfAborted()
+ if(audio.duration>1800)throw Error('ניתן לנתח עד 30 דקות')
  const pcm=new Float32Array(audio.length)
  for(let i=0;i<audio.numberOfChannels;i++){
  const channel=audio.getChannelData(i)
@@ -47,6 +59,7 @@ function App(){
  msg('מזהה אקורדים…')
  return new Promise<Segment[]>((resolve,reject)=>{
  const w=worker.current=new Worker('/worker.js',{type:'module'})
+ signal.addEventListener('abort',()=>{w.terminate();reject(signal.reason)},{once:true})
  w.onerror=e=>reject(Error(e.message))
  w.onmessage=({data})=>{
  if(data.error)reject(Error(data.error))
@@ -55,10 +68,11 @@ function App(){
  }
  w.postMessage(pcm,[pcm.buffer])
  })
- })
+ },undefined,signal)
+ signal.throwIfAborted()
  set(result.chords);msg(result.cached?'נטען ניתוח שמור':'הניתוח נשמר במחשב')
- }catch(e){msg('הניתוח נכשל · '+String(e))}
- finally{worker.current?.terminate();worker.current=null;loading(false)}
+ }catch(e){msg(signal.aborted?'הניתוח בוטל':'הניתוח נכשל · '+String(e))}
+ finally{job.current=null;worker.current?.terminate();worker.current=null;loading(false)}
  }
  function save(){
  const link=document.createElement('a')
@@ -68,10 +82,11 @@ function App(){
  return <main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
  <header><strong dir="ltr">≋ Chord Flow</strong><button onClick={()=>show(true)}>מילון אקורדים</button>
  <button onClick={()=>document.body.classList.toggle('light')}>☼ / ☾</button>
+ <button disabled={busy} onClick={manage}>מטמון</button>
  <label>פתיחת שיר<input disabled={busy} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/></label></header>
  {!file?<section className="home"><small>OPEN MUSIC TOOLS</small><h1>האקורדים של השיר שלך</h1>
  <p>גררו לכאן קובץ שמע או בחרו שיר מהמחשב</p><label>בחירת קובץ<input hidden type="file" accept="audio/*" onChange={e=>load(e.target.files?.[0])}/></label><p>הניתוח מתבצע במחשב שלך בלבד</p></section>:
- <><h2>{file.name}</h2><p role="status">{status}</p>
+ <><h2>{file.name}</h2><p role="status">{status} {busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
  {!!rows.length&&<div className="grid"><section>
  <nav>סולם משוער <b dir="ltr">{estimate(rows,shift)}</b>
  <button disabled={shift<=-12} onClick={()=>transpose(shift-1)}>−</button>

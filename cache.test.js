@@ -24,3 +24,19 @@ test('failed or incomplete analysis is retryable',async()=>{
  await assert.rejects(lookup(bytes,async()=>[]))
  assert.equal((await lookup(bytes,async()=>[[0,1,'N']])).cached,false)
 })
+import {clearCache,cacheCount} from './src/cache.js'
+test('cancelled and discontinuous results never persist, clearing permits retry',async()=>{
+ await clearCache()
+ const bytes=new Uint8Array([9])
+ const controller=new AbortController()
+ const rows=[[0,1,'C']]
+ await assert.rejects(lookup(bytes,async()=>{controller.abort();return rows},undefined,controller.signal),{name:'AbortError'})
+ for(const bad of [[null],[[0,1,' ']],[[1,2,'C']],[...rows,[2,3,'D']],[...rows,[0,2,'D']]]){
+   await assert.rejects(lookup(bytes,async()=>bad))
+ }
+ assert.equal(await cacheCount(),0)
+ await lookup(bytes,async()=>rows)
+ assert.equal(await cacheCount(),1)
+ await clearCache()
+ assert.equal((await lookup(bytes,async()=>rows)).cached,false)
+})
