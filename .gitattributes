@@ -1,0 +1,3 @@
+public/**/*.js text eol=lf
+public/**/*.onnx binary
+app/**/*.onnx binary
