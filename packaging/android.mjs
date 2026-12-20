@@ -15,4 +15,19 @@ if(!xml.includes('.CheckWebView')){
 }
 // Give the side-by-side test build a distinct label.
 const strings=dir+'/res/values/strings.xml'
-writeFileSync(strings,readFileSync(strings,'utf8').replace(/(name="app_name">)[^<]*/, '$1Chord Flow Beta'))
+writeFileSync(strings,readFileSync(strings,'utf8').replace(/(name="app_name">)[^<]*/, '$1Chord Flow Native'))
+
+copyFileSync('packaging/MainActivity.kt',kotlin+'/MainActivity.kt')
+const gradle=dir+'/../../build.gradle.kts'
+const original=readFileSync(gradle,'utf8')
+if(!original.includes('onnxruntime-android')){
+ const updated=original.replace('applicationId = "org.openmusictools.chordflow"','applicationId = "org.openmusictools.chordflow.native03"')
+  .replace(/versionCode = .*/, 'versionCode = 30001')
+  .replace('dependencies {','dependencies {\n    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")\n    implementation("androidx.webkit:webkit:1.12.1")')
+ if(!updated.includes('chordflow.native03"'))throw Error('Unexpected Gradle app ID')
+ writeFileSync(gradle,updated)
+}
+writeFileSync(dir+'/../../flow.pro','-keep class ai.onnxruntime.** { *; }\n')
+mkdirSync(dir+'/res/raw',{recursive:true})
+copyFileSync('public/beat/small.onnx',dir+'/res/raw/flow_beat.onnx')
+copyFileSync('public/lv/lv_chordia.onnx',dir+'/res/raw/flow_chords.onnx')

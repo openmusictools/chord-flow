@@ -4,7 +4,7 @@ import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import Rhythm from './RhythmPanel.tsx'
 import {rhythmGrid} from './rhythm.js'
-import {analyze} from './analysis'
+import {analyze,nativeAndroid} from './analysis'
 import {cacheCount,clearCache} from './cache.js'
 import {label,estimate,type Segment} from './music'
 import './style.css'
@@ -96,7 +96,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report(['Chord Flow 0.3.0 beta 1',navigator.userAgent,
+    report([nativeAndroid?'Chord Flow Native 0.3.0.1 · ORT Android 1.23.2':'Chord Flow 0.3.0 beta 1',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))

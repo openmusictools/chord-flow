@@ -5,11 +5,32 @@ const stages:Record<string,string>={
  model:'טוען מודל',initialize:'מאתחל מנוע',tuning:'מזהה גובה צליל',cqt:'מעבד תדרים',
  inference:'מנתח',decoding:'מפענח רצף אקורדים',spectrogram:'מעבד תדרים',complete:'מסיים'
 }
+export const nativeAndroid=import.meta.env.VITE_FLOW_NATIVE==='1'
+let nextJob=0
 function run(path:string,pcm:Float32Array,signal:AbortSignal,compact:boolean,progress:(text:string)=>void){
  return new Promise<any>((resolve,reject)=>{
   signal.throwIfAborted()
+  const bridge=nativeAndroid?(window as any).FlowORT:null
+  if(nativeAndroid&&!bridge)throw Error('חיבור למנוע המקומי אינו זמין. יש לעדכן את Android System WebView')
+  const job=++nextJob
   const worker=new Worker(path,{type:'module'})
+  let timer:ReturnType<typeof setTimeout>
+  if(bridge)bridge.onmessage=({data}:MessageEvent)=>{
+   if(typeof data==='string'){
+    if(!data.startsWith(job+':'))return
+    clearTimeout(timer)
+    worker.postMessage({error:data.slice(data.indexOf(':')+1)})
+   }else if(new Int32Array(data,0,1)[0]===job){
+    clearTimeout(timer)
+    worker.postMessage(data,[data])
+   }
+  }
   function close(){
+   clearTimeout(timer)
+   if(bridge){
+    bridge.onmessage=null
+    bridge.postMessage(new Int32Array([job,0]).buffer)
+   }
    signal.removeEventListener('abort',abort)
    worker.terminate()
   }
@@ -17,6 +38,12 @@ function run(path:string,pcm:Float32Array,signal:AbortSignal,compact:boolean,pro
   signal.addEventListener('abort',abort,{once:true})
   worker.onerror=e=>{close();reject(Error(e.message||'Worker failed'))}
   worker.onmessage=({data})=>{
+   if(data.packet){
+    new Int32Array(data.packet,0,1)[0]=job
+    timer=setTimeout(()=>{close();reject(Error('Native inference timed out'))},120000)
+    try{bridge.postMessage(data.packet)}catch(e){close();reject(e)}
+    return
+   }
    if(data.stage){
     const pct=path.includes('rhythm')&&data.stage==='inference'&&data.fraction>0
     if(data.fraction!==1||pct)progress((stages[data.stage]??data.stage)+(pct?' '+Math.round(data.fraction*100)+'%':'…'))
