@@ -25,9 +25,9 @@ jobs:
           gh release download v0.1.0-preview.1 -p Chord-Flow-PWA.zip -p SHA256SUMS.txt
           grep '  Chord-Flow-PWA.zip$' SHA256SUMS.txt | sha256sum -c -
           unzip -q Chord-Flow-PWA.zip 'lv/*' 'lab/*' 'ort/*' -d public
-      - run: npm ci && npm test && npm run build:web
+      - run: npm ci && npm test && npm run build:site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web-dist
+          path: site-dist
       - uses: actions/deploy-pages@v4
         id: pages

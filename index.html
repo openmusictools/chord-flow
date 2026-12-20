@@ -3,9 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chord Flow · זיהוי אקורדים</title>
-<link rel="icon" href="/flow.svg">
-<link rel="stylesheet" href="/lab/css/fonts.css">
+<title>Chord Flow · זיהוי אקורדים בשירים והורדות</title>
+<meta name="description" content="זיהוי אקורדים מקובצי שמע במכשיר שלכם. פתחו את Chord Flow בדפדפן או הורידו למחשב ולטלפון.">
+<link rel="icon" href="./app/flow.svg">
+<link rel="stylesheet" href="./app/lab/css/fonts.css">
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px 5vw 32px;max-width:1260px;min-height:100vh;background:radial-gradient(ellipse at 0 0,#dcf8f0,transparent 50%),radial-gradient(ellipse at 100% 10%,#fff0d9,transparent 48%),#f5f7ff;color:#28334f;font:17px/1.55 Heebo,Arial,sans-serif}
+header,footer,.logo,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding-bottom:20px;border-bottom:1px solid #d9deef}
+a{color:#5541c1;text-underline-offset:4px}.logo{font:600 24px 'JetBrains Mono',monospace;color:#5744c9}header a{font-weight:600}
+.hero,.cards{display:grid;gap:20px}.hero{grid-template-columns:1.1fr 1fr;align-items:center;padding:55px 0}h1,h2,h3,p{margin:0}h1{font-size:clamp(36px,4.4vw,62px);line-height:1.13;letter-spacing:-1.5px}
+p,small,footer{color:#56617c}.hero p{margin:18px 0 22px;max-width:440px;font-size:19px}
+.btn{display:inline-flex;gap:20px;align-items:center;text-decoration:none;border-radius:40px;padding:13px 28px;background:#6250db;color:white;font-weight:600;box-shadow:0 6px 18px #6554dc26}.btn:hover{background:#4934bb}
+figure,article{margin:0;background:white;border:1px solid #e0e6f4;border-radius:22px;box-shadow:0 12px 36px #52628e12;padding:22px}
+figure{direction:ltr;text-align:center;background:linear-gradient(135deg,#f1edff,#e3faf3);padding:32px 20px;font:500 19px 'JetBrains Mono',monospace}
+.wave{display:flex;align-items:center;justify-content:center;gap:1%;height:94px;position:relative}
+.wave i{background:#20b59c;width:1.4%;border-radius:9px}.wave i:nth-child(n+12){background:#7765e8}.wave i:nth-child(n+22){background:#afabd1}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:16px 0}.notes span{background:#ffffffce;border-radius:13px;padding:12px}.notes span:nth-child(2){color:white;background:#6554dc}figcaption{font:14px Heebo;color:#53617a}
+.cards{grid-template-columns:repeat(3,1fr);margin:16px 0 22px}article{display:flex;flex-direction:column;gap:8px}article p{font-size:15px;flex:1}article a{background:#efecff;border-radius:30px;text-decoration:none;text-align:center;padding:10px;font-weight:600;margin-top:10px}article a:hover{background:#ded8ff}
+footer{font-size:14px;flex-wrap:wrap;margin-top:22px;border-top:1px solid #d9deef;padding-top:15px}
+@media(max-width:760px){.hero,.cards{grid-template-columns:1fr}.hero{padding:30px 0}.logo{font-size:18px}figure{padding:12px}.wave{height:60px}.cards{gap:12px}.row{flex-wrap:wrap}header a{font-size:14px}}
+</style>
 </head>
-<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
-</html>
+<body>
+<header><div class="logo"><img src="./app/flow.svg" width="42" height="42" alt="">Chord Flow</div><a href="#downloads">הורדות ↓</a></header>
+<main>
+<section class="hero">
+<div><h1>האקורדים של<br>השיר שלך</h1><p>בחרו קובץ שמע, עקבו אחרי האקורדים בזמן הנגינה ותרגלו קטעים בלולאה. הניתוח מתבצע במכשיר שלכם והשיר נשאר אצלכם.</p>
+<a class="btn" href="./app/">כניסה לאפליקציית הרשת <span aria-hidden="true">←</span></a></div>
+<figure aria-label="דוגמה לציר אקורדים"><div class="wave" aria-hidden="true"></div><div class="notes"><span>C</span><span>Am</span><span>F</span></div><figcaption dir="rtl">דוגמה למעבר בין אקורדים</figcaption></figure>
+</section>
+<section id="downloads"><div class="row"><h2>הורדות</h2><small>גרסת בדיקה · 0.1.0</small></div>
+<div class="cards">
+<article><h3>התקנה ל־Windows</h3><p>למחשבי x64. המתקין כולל את WebView2 להתקנה ללא אינטרנט.</p><a href="https://github.com/openmusictools/chord-flow/releases/download/v0.1.0-preview.1/Chord-Flow-Windows-x64-Setup.exe">↓ הורדת EXE · 316 MB</a></article>
+<article><h3>Windows ללא התקנה</h3><p>חלצו את הקובץ והפעילו את app.exe. נדרש WebView2 מותקן.</p><a href="https://github.com/openmusictools/chord-flow/releases/download/v0.1.0-preview.1/Chord-Flow-Standalone-WebView2-required.zip">↓ הורדת ZIP · 18 MB</a></article>
+<article><h3>התקנה ל־Android</h3><p>גרסת Debug למכשירי ARM64. מיועדת להתקנה ידנית לצורכי בדיקה.</p><a href="https://github.com/openmusictools/chord-flow/releases/download/v0.1.0-preview.1/Chord-Flow-Android-arm64-debug.apk">↓ הורדת APK · 144 MB</a></article>
+</div><small>גרסאות Windows ו־Android טרם נבדקו במכשירים אמיתיים. אפשר גם <a href="https://github.com/openmusictools/chord-flow/releases/download/v0.1.0-preview.1/Chord-Flow-PWA.zip">להוריד את קובצי האתר לאירוח עצמי</a>.</small></section>
+</main>
+<footer><span>OpenMusicTools · Chord Flow</span><a href="https://github.com/openmusictools/chord-flow/releases/tag/v0.1.0-preview.1">כל הקבצים וערכי SHA-256 ב־GitHub</a></footer>
+<script>for(const h of [18,31,50,29,65,90,54,33,46,23,13,35,58,79,45,96,60,30,67,40,23,15,43,71,52,28,46,66,35,18,10]){const bar=document.createElement('i');bar.style.height=h+'%';document.querySelector('.wave').append(bar)}</script>
+</body></html>

@@ -17,10 +17,11 @@
     "build": "vite build",
     "test": "node --test",
     "dev": "vite",
-    "build:web": "vite build --base ./ --outDir web-dist && node prepare-web.js",
+    "build:web": "vite build --base ./ --outDir ../web-dist && node prepare-web.js",
     "android:init": "tauri android init --ci",
     "build:android": "tauri android build --debug --apk --target aarch64",
     "build:windows": "tauri build --target x86_64-pc-windows-msvc --bundles nsis",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:site": "npm run build:web && node site.js"
   }
 }

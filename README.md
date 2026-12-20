@@ -1,10 +1,10 @@
 # Chord Flow · OpenMusicTools
 
-[פתיחת Chord Flow בדפדפן](https://openmusictools-chord-flow.moooooossshshshsh.chatgpt.site/)
+[הורדות](https://openmusictools.github.io/chord-flow/) · [פתיחת האפליקציה](https://openmusictools.github.io/chord-flow/app/)
 
 [הורדת גרסת הבדיקה ל־Windows, ל־Android ולדפדפן](https://github.com/openmusictools/chord-flow/releases/tag/v0.1.0-preview.1)
 
-For GitHub Pages, choose GitHub Actions in Settings → Pages and run Deploy Chord Flow to GitHub Pages. The workflow restores the pinned runtime from the preview release and builds the current frontend.
+GitHub Pages serves the root of main. Run npm run build:site after provisioning assets, then commit the refreshed app directory alongside the source. The root index.html serves downloads. Vite uses src/index.html for the application.
 
 
 Browser, Windows x64 and Android ARM64 prototype. Development requires Node 24, Python 3, Git, curl and (for the Windows shell) Rust, MSVC build tools and WebView2.
