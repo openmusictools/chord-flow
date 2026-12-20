@@ -31,6 +31,10 @@ def wait_text(name, words):
             nodes = ElementTree.fromstring(xml).iter("node")
             for node in nodes:
                 label = node.get("text", "") + node.get("content-desc", "")
+                if "Pixel Launcher isn't responding" in xml and label == "Close app":
+                    left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+                    shell("input", "tap", str((left+right)//2), str((top+bottom)//2))
+                    break
                 if any(word in label for word in words):
                     snapshot(name)
                     print(name, label[:100], flush=True)
