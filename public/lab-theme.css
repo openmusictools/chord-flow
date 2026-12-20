@@ -1,0 +1,18 @@
+.embedded body{padding:0;background:transparent}
+.embedded main{margin:0}
+.embedded .card{border:none;box-shadow:none}
+.embedded [hidden],.hdr-actions .download-btn{display:none!important}
+.night{--bg:#14162a;--card:#20233b;--border:#393e5a;--border-hi:#59587d;--gold:#c2b6ff;--gold-hi:#dbd3ff;--cream:#f3f3ff;--muted:#b8c1de;--gold-glow:#373259;--gold-dim:#7164ad;color-scheme:dark}
+.night body{background-image:none}
+.night :is(.pill-btn,.sel-btn,.txt-input,.note-chip,.card-hdr,.toast){background:#292d48}
+.night .chord-hero{background:linear-gradient(135deg,#38315c,#193f43)}
+.night .chord-name{-webkit-text-fill-color:#c5baff}
+.night .notes-row{background:#193f43;border-color:#306563}
+.night :is(.info-val,.enh-row,.info-explain,.dlg-body p){color:var(--muted)}
+.night :is(.go-btn,.close-btn,.sel-btn.on){background:#6554dc}
+.embedded :is(.info-sections,.card-hdr){display:none}
+.embedded .chord-hero{padding:10px}
+.embedded .chord-name{font-size:2.3rem}
+.embedded .notes-row{margin:10px 0;padding:5px}
+.embedded .piano-box{padding:0}
+.embedded .piano-wrap{height:118px}

@@ -1,3 +1,5 @@
+import os
+base=os.getenv('FLOW_URL','http://127.0.0.1:5173/')
 import io,wave,time,numpy as np
 from playwright.sync_api import sync_playwright, expect
 x=np.arange(8*22050)/22050
@@ -15,7 +17,9 @@ with sync_playwright() as p:
  t.on('worker',lambda w:workers.append(w.url))
  t.on('pageerror',lambda e:print(str(e)[:150]))
  for name in ['שיר.wav','copy.wav']:
-  t.goto('http://127.0.0.1:5173/')
+  t.goto(base)
+  t.evaluate('document.fonts.ready')
+  t.screenshot(path='/tmp/home.png')
   now=time.time()
   t.locator('input').first.set_input_files(dict(name=name,mimeType='audio/wav',buffer=data.getvalue()))
   t.wait_for_function("()=>document.querySelector('.track')||document.body.innerText.includes('נכשל')",timeout=60000)
@@ -43,3 +47,9 @@ with sync_playwright() as p:
  t.get_by_text('ביטול ניתוח').click()
  expect(t.get_by_role('status')).to_have_text('הניתוח בוטל')
  assert not external,external
+ t.goto(base)
+ t.set_viewport_size(dict(width=375,height=800))
+ t.get_by_role('button',name='מצב כהה').click()
+ t.wait_for_timeout(250)
+ assert t.evaluate("document.documentElement.scrollWidth<=innerWidth")
+ t.screenshot(path='/tmp/mobile.png')

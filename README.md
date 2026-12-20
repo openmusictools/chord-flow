@@ -21,3 +21,11 @@ Hebrew RTL desktop app for offline playback and analysis. File selection, drag/d
 Remaining milestones include reference parity and licensing, native Windows tests, audio waveform and loops, precise sync, editing and recovery, project persistence, additional exports, dictionary integration upstream, accessibility, packaging and portable validation. No mobile, transcription or source separation in v1.
 
 See PROGRESS.md and ROADMAP.md for current status. Run python offline_lab.py after replacing the bundled dictionary manually. assets.py runs this step automatically.
+
+## Private static browser edition
+
+Run npm run build:web after installing dependencies and provisioning the same local assets as the desktop build. Serve the contents of web-dist at the root or in a subdirectory with a trailing slash. For local testing use python -m http.server 5173 --bind 127.0.0.1 -d web-dist and visit http://127.0.0.1:5173/. Run python tests/smoke.py against that server or set FLOW_URL to another local test directory URL.
+
+Use HTTPS outside localhost. Opening index.html via file:// is unsupported. Serve .mjs as JavaScript and .wasm as application/wasm. Keep relative URLs intact, allow same-origin module workers and WebAssembly, and deploy runtime assets together with cache revalidation. No backend or cross-origin isolation is required for the single-threaded runtime. Supply access control through the hosting provider. Keep private pending license review.
+
+Songs are decoded locally. The browser downloads model assets on first analysis. IndexedDB is specific to the origin and browser profile and can be evicted. This edition has no service worker or guaranteed offline reload. Browser codec support and memory limits vary. Only desktop Chromium on Linux was tested.

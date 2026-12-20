@@ -16,6 +16,7 @@
   "scripts": {
     "build": "vite build",
     "test": "node --test",
-    "dev": "vite"
+    "dev": "vite",
+    "build:web": "vite build --base ./ --outDir web-dist && node prepare-web.js"
   }
 }

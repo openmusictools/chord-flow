@@ -6,21 +6,36 @@ import './style.css'
 import {Transport} from './Transport'
 import {serialize} from './export'
 
-function Lab({chord,full}:{chord:string,full:boolean}){
+function Lab({chord,full,light}:{chord:string,full:boolean,light:boolean}){
  const initial=useRef(chord)
  const frame=useRef<HTMLIFrameElement>(null)
  function sync(){
  const w=frame.current?.contentWindow
- if(!w||full||!w.document.querySelector('main'))return
+ if(!w||!w.document.querySelector('main'))return
+ const doc=w.document
+ doc.documentElement.classList.toggle('night',!light)
+ doc.documentElement.classList.toggle('embedded',!full)
+ if(!doc.getElementById('flow-theme')){
+   const css=doc.createElement('link')
+   css.id='flow-theme';css.rel='stylesheet';css.href='../lab-theme.css'
+   doc.head.append(css)
+ }
+ if(full){
+   doc.querySelector('.hdr-actions')?.childNodes.forEach(node=>{if(node.nodeType===3)node.textContent=''})
+   return
+ }
  w.document.querySelectorAll<HTMLElement>('header,footer,section[aria-labelledby=h-pick]').forEach(el=>el.hidden=true)
  w.document.querySelector('main')!.style.display='block'
  w.history.replaceState(null,'','?c='+encodeURIComponent(chord))
  w.dispatchEvent(new PopStateEvent('popstate'))
  }
- useEffect(sync,[chord])
- return <iframe ref={frame} title="מילון אקורדים" src={"/lab/index.html?c="+encodeURIComponent(initial.current)} onLoad={sync}/>
+ useEffect(sync,[chord,light])
+ return <iframe ref={frame} title="מילון אקורדים" src={"./lab/index.html?c="+encodeURIComponent(initial.current)} onLoad={sync}/>
 }
 function App(){
+ const [light,setLight]=useState(document.body.classList.contains('light'))
+ useEffect(()=>{document.body.classList.toggle('light',light)},[light])
+ const picker=useRef<HTMLInputElement>(null)
  const [rows,set]=useState<Segment[]>([]),[file,select]=useState<File>(),[time,seek]=useState(0)
  const [status,msg]=useState(''),[shift,transpose]=useState(0),[simple,toggle]=useState(false)
  const [full,show]=useState(false),[pin,lock]=useState(''),[busy,loading]=useState(false)
@@ -39,6 +54,10 @@ function App(){
  useEffect(()=>{document.getElementById('current')?.scrollIntoView({block:'nearest',inline:'center'})},[index])
  async function load(f?:File){
  if(!f||busy)return
+ if(!window.isSecureContext||!crypto.subtle){
+   alert('כדי לנתח שמע יש לפתוח את האתר דרך HTTPS או localhost')
+   return
+ }
  const controller=job.current=new AbortController()
  const {signal}=controller
  loading(true);select(f);set([]);seek(0);lock('');transpose(0);msg('בודק ניתוחים שמורים…')
@@ -60,7 +79,7 @@ function App(){
  }
  msg('מזהה אקורדים…')
  return new Promise<Segment[]>((resolve,reject)=>{
- const w=worker.current=new Worker('/worker.js',{type:'module'})
+ const w=worker.current=new Worker('./worker.js',{type:'module'})
  signal.addEventListener('abort',()=>{w.terminate();reject(signal.reason)},{once:true})
  w.onerror=e=>reject(Error(e.message))
  w.onmessage=({data})=>{
@@ -83,12 +102,19 @@ function App(){
  link.download=file?.name+'.'+format;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
  }
  return <main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
- <header><strong dir="ltr">≋ Chord Flow</strong><button onClick={()=>show(true)}>מילון אקורדים</button>
- <button onClick={()=>document.body.classList.toggle('light')}>☼ / ☾</button>
+ <header><div className="brand"><span aria-hidden="true">♫</span><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><button onClick={()=>show(true)}>מילון אקורדים</button>
+ <button aria-label={light?'מצב כהה':'מצב בהיר'} onClick={()=>setLight(!light)}>{light?'☾':'☀'}</button>
  <button disabled={busy} onClick={manage}>מטמון</button>
- <label>פתיחת שיר<input disabled={busy} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/></label></header>
- {!file?<section className="home"><small>OPEN MUSIC TOOLS</small><h1>האקורדים של השיר שלך</h1>
- <p>גררו לכאן קובץ שמע או בחרו שיר מהמחשב</p><label>בחירת קובץ<input hidden type="file" accept="audio/*" onChange={e=>load(e.target.files?.[0])}/></label><p>הניתוח מתבצע במחשב שלך בלבד</p></section>:
+ <button className="primary" disabled={busy} onClick={()=>picker.current?.click()}>פתיחת שיר</button><input ref={picker} disabled={busy} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/></header>
+ {!file?<section className="home"><div className="intro"><small dir="ltr">OPEN MUSIC TOOLS</small>
+ <h1>האקורדים של השיר שלך</h1>
+ <p>בחרו שיר כדי לזהות את האקורדים ולנגן איתו</p></div>
+ <div className="drop">
+ <svg viewBox="0 0 180 56" width="180" aria-hidden="true">{[8,14,24,12,34,48,30,18,36,54,26,16,32,42,20,12,6].map((h,i)=><rect key={i} x={7+i*10} y={28-h/2} width="5" height={h} rx="2.5" fill={i%5===0||i===8?'#26b89c':'currentColor'}/>)}</svg>
+ <button className="primary" onClick={()=>picker.current?.click()}>בחירת קובץ שמע</button>
+ <p>או גררו שיר לכאן</p>
+ <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
+ <p className="privacy">הניתוח מתבצע במכשיר שלך בלבד. השיר נשאר אצלך.</p></section>:
  <><h2>{file.name}</h2><p role="status">{status} {busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
  {!!rows.length&&<div className="grid"><section>
  <nav>סולם משוער <b dir="ltr">{estimate(rows,shift)}</b>
@@ -103,11 +129,12 @@ function App(){
  <div className="track" dir="ltr">{rows.map(([a,b],i)=><button key={a} id={index===i?'current':undefined} style={{minWidth:Math.max(76,(b-a)*32)}} onClick={()=>{player.current!.currentTime=a+0.0001;seek(a+0.0001)}}>{display(i)}<br/><small>{a.toFixed(2)}s</small></button>)}</div>
  <p>ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
  <aside><button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>
- {(pin||current)!=='—'&&<Lab chord={pin||current} full={false}/>}</aside></div>}</>}
+ {(pin||current)!=='—'&&<Lab light={light} chord={pin||current} full={false}/>}</aside></div>}</>}
  {!!rows.length&&<Transport {...{player,rows,index,seek}}/>}
  <audio controls hidden={!file} ref={player} onTimeUpdate={e=>seek(e.currentTarget.currentTime)}/>
- {full&&<dialog open><button onClick={()=>show(false)}>סגירה ×</button><Lab chord="" full/></dialog>}
+ {full&&<dialog open><button onClick={()=>show(false)}>סגירה ×</button><Lab light={light} chord="" full/></dialog>}
  </main>
 }
+
 document.body.classList.toggle('light',matchMedia('(prefers-color-scheme: light)').matches)
 createRoot(document.getElementById('root')!).render(<App/>)
