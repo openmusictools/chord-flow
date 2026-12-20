@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: Successful Platform builds run ID on main
+        description: Successful Platform builds run ID on beta/0.3.0
         required: true
         type: string
 permissions:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/publish/beta-03'
     runs-on: ubuntu-latest
     env:
       BUILD_RUN: ${{ inputs.build_run }}
@@ -26,7 +26,7 @@ jobs:
           [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
           api="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN"
           gh api "$api" > run.json
-          jq -e '.path == ".github/workflows/platforms.yml" and .head_branch == "main" and .event == "workflow_dispatch" and .conclusion == "success"' run.json
+          jq -e '.path == ".github/workflows/platforms.yml" and .head_branch == "beta/0.3.0" and .head_sha == "06cd7b0f2ab6fdb8ce5389084dabfeb605d0e0d4" and .event == "workflow_dispatch" and .conclusion == "success"' run.json
           sha=$(jq -r .head_sha run.json)
           git fetch --no-tags --depth=1 origin "$sha"
           git diff --exit-code "$sha" HEAD -- src/ public/ src-tauri/ package.json package-lock.json RELEASE.md packaging/compact.nsi
@@ -47,8 +47,8 @@ jobs:
         run: |
           set -euo pipefail
           version=$(jq -r .version src-tauri/tauri.conf.json)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          unzip -p setup.zip "*_${version}_x64-setup.exe" > downloads/Chord-Flow-Windows-x64-Setup.exe
+          [[ "$version" == "0.3.0-beta.1" ]]
+          unzip -p setup.zip "*_x64-setup.exe" > downloads/Chord-Flow-Windows-x64-Setup.exe
           unzip -p downloads/Chord-Flow-Standalone-WebView2-required.zip app.exe > app.exe
           file app.exe | grep x86-64
           file downloads/*exe | grep -i Nullsoft
@@ -64,11 +64,14 @@ jobs:
           test -s site/index.html
           sudo apt-get update -q
           sudo apt-get install -y nsis python3-pefile python3-pil
-          makensis -NOCD "-DVERSION=$version" packaging/compact.nsi
+          makensis -NOCD "-DVERSION=${version%%-*}" packaging/compact.nsi
           compact=downloads/Chord-Flow-Windows-x64-Compact.exe
           test "$(stat -c %s "$compact")" -lt 30000000
           7z x "$compact" -overify
           cmp app.exe 'verify/Chord Flow.exe'
           /usr/bin/python3 packaging/check_icons.py
           (cd downloads && sha256sum Chord* > SHA256SUMS.txt)
-          gh release upload "v$version-preview.1" downloads/*
+          gh release view "v$version" --json isDraft,targetCommitish | jq -e --arg sha "$SOURCE_SHA" '.isDraft and .targetCommitish==$sha'
+          gh release upload "v$version" downloads/*
+          gh release view "v$version" --json assets | jq -e '(.assets|length)==6 and all(.assets[]; .state=="uploaded" and .size>0)'
+          gh release edit "v$version" --draft=false --prerelease
