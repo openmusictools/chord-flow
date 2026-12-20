@@ -10,6 +10,8 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium')
  t=b.new_page()
  workers=[]
+ external=[]
+ t.on("request",lambda r: external.append(r.url) if r.url.startswith("http") and not r.url.startswith("http://127.0.0.1:5173/") else None)
  t.on('worker',lambda w:workers.append(w.url))
  t.on('pageerror',lambda e:print(str(e)[:150]))
  for name in ['שיר.wav','copy.wav']:
@@ -34,3 +36,10 @@ with sync_playwright() as p:
  with t.expect_download() as d: t.get_by_text("ייצוא",exact=True).click()
  assert d.value.path().read_text().endswith("Am\n")
  assert len(workers)==1
+ t.get_by_text('מילון אקורדים',exact=True).first.click()
+ t.locator('dialog iframe').content_frame.locator('main').wait_for()
+ t.get_by_text('סגירה ×').click()
+ t.locator('input').first.set_input_files(dict(name='cancel.wav',mimeType='audio/wav',buffer=data.getvalue()+b'00'))
+ t.get_by_text('ביטול ניתוח').click()
+ expect(t.get_by_role('status')).to_have_text('הניתוח בוטל')
+ assert not external,external

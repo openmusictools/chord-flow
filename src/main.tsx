@@ -109,4 +109,5 @@ function App(){
  {full&&<dialog open><button onClick={()=>show(false)}>סגירה ×</button><Lab chord="" full/></dialog>}
  </main>
 }
+document.body.classList.toggle('light',matchMedia('(prefers-color-scheme: light)').matches)
 createRoot(document.getElementById('root')!).render(<App/>)

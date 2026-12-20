@@ -32,3 +32,4 @@ Path('public/ort').mkdir(exist_ok=True)
 for file in [ort/'ort.min.mjs',*ort.glob('ort-wasm-simd-threaded*.mjs'),*ort.glob('ort-wasm-simd-threaded*.wasm')]:
     shutil.copy(file,'public/ort')
 subprocess.run(['node',lv/'js/tools/prepare-assets.mjs','--package','node_modules/wasm-audio-resampler','--output',out/'assets'],check=True)
+subprocess.run([sys.executable,'offline_lab.py'],check=True)

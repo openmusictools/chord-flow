@@ -19,3 +19,5 @@ Only provisioning downloads models. The worker resolves model and DSP URLs local
 Hebrew RTL desktop app for offline playback and analysis. File selection, drag/drop, CPU inference, content cache, transport, timeline, key estimate, display transposition, embedded Chord Lab and JSON export are in prototype testing. IndexedDB stores immutable raw intervals by SHA-256 of file bytes and analyzer version. A metadata rewrite changes the digest. Storage is per WebView profile and may be cleared by the OS or user. No app version in the key.
 
 Remaining milestones include reference parity and licensing, native Windows tests, audio waveform and loops, precise sync, editing and recovery, project persistence, additional exports, dictionary integration upstream, accessibility, packaging and portable validation. No mobile, transcription or source separation in v1.
+
+See PROGRESS.md and ROADMAP.md for current status. Run python offline_lab.py after replacing the bundled dictionary manually. assets.py runs this step automatically.
