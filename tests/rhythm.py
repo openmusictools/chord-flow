@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium')
  t=b.new_page()
- t.goto("http://127.0.0.1:5174/")
+ t.goto(os.getenv("FLOW_URL","http://127.0.0.1:5173/"))
  for meter in [4,3,0]:
   result=t.evaluate("""meter=>new Promise((ok,fail)=>{
  const w=new Worker('./rhythm-worker.js',{type:'module'})
