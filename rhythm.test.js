@@ -34,3 +34,18 @@ test('existing chord cache gets rhythm independently and survives cancellation',
  assert.equal(calls,1)
  assert.equal((await lookupRhythm('updated:'+saved.key.split(':')[1],assert.fail)).cached,true)
 })
+
+import {beatSpan} from './src/rhythm.js'
+test('local tempo, pickups and rounded beat durations',()=>{
+ assert.equal(beatSpan([1,1.5,2,3,4],1,3),3)
+ assert.equal(beatSpan([1,1.5,2,3,4],1.25,3),3)
+ assert.equal(beatSpan([1,1.5,2,3,4],1.25,1.4),0)
+ assert.equal(beatSpan([1,1.5],0,.5),null)
+ assert.equal(beatSpan([],0,9),null)
+})
+test('windowed retry never replaces full rhythm',async()=>{
+ const a=await lookupRhythm('test:separate',async()=>raw,undefined,true)
+ const b=await lookupRhythm('test:separate',async()=>raw)
+ assert.notEqual(a.key,b.key)
+ assert.equal(b.cached,false)
+})

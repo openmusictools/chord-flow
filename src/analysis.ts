@@ -1,7 +1,11 @@
 import {lookup,lookupRhythm} from './cache.js'
 import type {Segment} from './music'
 
-function run(path:string,pcm:Float32Array,signal:AbortSignal,progress:(fraction:number)=>void){
+const stages:Record<string,string>={
+ model:'טוען מודל',initialize:'מאתחל מנוע',tuning:'מזהה גובה צליל',cqt:'מעבד תדרים',
+ inference:'מנתח',decoding:'מפענח רצף אקורדים',spectrogram:'מעבד תדרים',complete:'מסיים'
+}
+function run(path:string,pcm:Float32Array,signal:AbortSignal,compact:boolean,progress:(text:string)=>void){
  return new Promise<any>((resolve,reject)=>{
   signal.throwIfAborted()
   const worker=new Worker(path,{type:'module'})
@@ -11,54 +15,72 @@ function run(path:string,pcm:Float32Array,signal:AbortSignal,progress:(fraction:
   }
   function abort(){close();reject(signal.reason)}
   signal.addEventListener('abort',abort,{once:true})
-  worker.onerror=e=>{close();reject(Error(e.message))}
+  worker.onerror=e=>{close();reject(Error(e.message||'Worker failed'))}
   worker.onmessage=({data})=>{
-   if(Number.isFinite(data.fraction)){progress(data.fraction);return}
+   if(data.stage){
+    const pct=path.includes('rhythm')&&data.stage==='inference'&&data.fraction>0
+    if(data.fraction!==1||pct)progress((stages[data.stage]??data.stage)+(pct?' '+Math.round(data.fraction*100)+'%':'…'))
+    return
+   }
    close()
-   if(data.error)reject(Error(data.error))
+   if(data.error)reject(Error([data.error,data.stack].filter(Boolean).join('\n')))
    else resolve(data)
   }
-  worker.postMessage(pcm,[pcm.buffer])
+  try{worker.postMessage({pcm,compact},[pcm.buffer])}catch(e){close();reject(e)}
  })
 }
-async function decode(bytes:ArrayBuffer,signal:AbortSignal){
- const audio=await new OfflineAudioContext(1,1,22050).decodeAudioData(bytes)
- signal.throwIfAborted()
- if(audio.duration>1800)throw Error('ניתן לנתח עד 30 דקות')
- const pcm=new Float32Array(audio.length)
- for(let i=0;i<audio.numberOfChannels;i++){
-  const channel=audio.getChannelData(i)
-  for(let j=0;j<pcm.length;j++)pcm[j]+=channel[j]/audio.numberOfChannels
- }
- return pcm
-}
-export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,show:(rows:Segment[])=>void){
- const bytes=await file.arrayBuffer()
- let samples:Float32Array|undefined
- const result=await lookup(bytes,async()=>{
-  msg('מכין שמע לניתוח…')
-  const pcm=await decode(bytes,signal)
-  const duration=pcm.length/22050
-  msg('מזהה אקורדים…')
-  const data=await run('./worker.js',pcm,signal,f=>msg('מנתח אקורדים '+Math.round(f*100)+'%'))
-  samples=data.pcm
-  return data.chords.map(([a,b,c]:Segment)=>[a,Math.min(b,duration),c]).filter(([a,b]:Segment)=>b>a)
- },undefined,signal)
- signal.throwIfAborted()
- show(result.chords)
- const status=result.cached?'נטען ניתוח שמור':'האקורדים נשמרו במכשיר'
- try{
-  const rhythm=await lookupRhythm(result.key,async()=>{
-   msg(status+' · מזהה פעימות ותיבות…')
-   const pcm=samples??await decode(bytes,signal)
-   const data=await run('./rhythm-worker.js',pcm,signal,f=>msg('מנתח קצב '+Math.round(f*100)+'%'))
-   return data.rhythm
-  },signal)
+
+// decodeAudioData cannot be cancelled. Serialize decodes across rapid file changes.
+let decoding=Promise.resolve()
+function decode(bytes:ArrayBuffer,signal:AbortSignal){
+ const task=decoding.then(async()=>{
   signal.throwIfAborted()
-  msg(status+(rhythm.cached?' · קצב מהמטמון':' · ניתוח הקצב הושלם'))
-  return rhythm.value
- }catch(e){
-  msg(signal.aborted?'ניתוח הקצב בוטל · האקורדים נשמרו':'ניתוח הקצב נכשל · האקורדים זמינים')
-  return null
+  const audio=await new OfflineAudioContext(1,1,22050).decodeAudioData(bytes)
+  signal.throwIfAborted()
+  if(audio.duration>1800)throw Error('ניתן לנתח עד 30 דקות')
+  const pcm=audio.getChannelData(0)
+  for(let i=1;i<audio.numberOfChannels;i++){
+   const channel=audio.getChannelData(i)
+   for(let j=0;j<pcm.length;j++)pcm[j]+=channel[j]
+  }
+  if(audio.numberOfChannels>1)for(let j=0;j<pcm.length;j++)pcm[j]/=audio.numberOfChannels
+  return pcm
+ })
+ decoding=task.then(()=>{},()=>{})
+ return task
+}
+
+export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,show:(rows:Segment[])=>void,
+ compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{}){
+ let samples:Float32Array|undefined
+ let key=retryKey
+ if(!key){
+  const bytes=await file.arrayBuffer()
+  signal.throwIfAborted()
+  const result=await lookup(bytes,async()=>{
+   msg('מכין שמע לניתוח…')
+   const pcm=await decode(bytes,signal)
+   const duration=pcm.length/22050
+   msg('אקורדים · מפעיל מנוע…')
+   const data=await run('./worker.js',pcm,signal,compact,s=>msg('אקורדים · '+s))
+   samples=data.pcm
+   return data.chords.map(([a,b,c]:Segment)=>[a,Math.min(b,duration),c]).filter(([a,b]:Segment)=>b>a)
+  },compact?'lv-window-400-80-v1':undefined,signal)
+  signal.throwIfAborted()
+  key=result.key
+  remember(key)
+  if(result.storageError)storage(result.storageError)
+  show(result.chords)
  }
+ msg('קצב · בודק מטמון…')
+ const rhythm=await lookupRhythm(key,async()=>{
+  msg('קצב · מכין שמע…')
+  const pcm=samples??await decode(await file.arrayBuffer(),signal)
+  msg('קצב · מפעיל מנוע…')
+  return (await run('./rhythm-worker.js',pcm,signal,compact,s=>msg('קצב · '+s))).rhythm
+ },signal,compact)
+ signal.throwIfAborted()
+ if(rhythm.storageError)storage(rhythm.storageError)
+ msg(rhythm.cached?'הקצב נטען מהמטמון':'ניתוח הקצב הושלם')
+ return rhythm.value
 }
