@@ -6,11 +6,12 @@ Name "Chord Flow ${VERSION}"
 OutFile "downloads/Chord-Flow-Windows-x64-Compact.exe"
 InstallDir "$LOCALAPPDATA\Programs\Chord Flow Compact"
 BrandingText "OpenMusicTools | WebView2 required"
-Page directory
+Page components
 Page instfiles
 UninstPage uninstConfirm
 UninstPage instfiles
-Section
+Section "Chord Flow (requires Microsoft Edge WebView2)"
+  SectionIn RO
   SetOutPath "$INSTDIR"
   File "/oname=Chord Flow.exe" "app.exe"
   WriteUninstaller "$INSTDIR\Uninstall Chord Flow.exe"
