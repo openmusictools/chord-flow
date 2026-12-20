@@ -2,7 +2,7 @@
 
 [הורדות](https://openmusictools.github.io/chord-flow/) · [פתיחת האפליקציה](https://openmusictools.github.io/chord-flow/app/)
 
-[הורדת גרסת הבדיקה ל־Windows, ל־Android ולדפדפן](https://github.com/openmusictools/chord-flow/releases/tag/v0.1.0-preview.1)
+[הורדת גרסת הבדיקה ל־Windows, ל־Android ולדפדפן](https://github.com/openmusictools/chord-flow/releases/tag/v0.2.0-preview.1)
 
 GitHub Pages serves the root of main. Run npm run build:site after provisioning assets, then commit the refreshed app directory alongside the source. The root index.html serves downloads. Vite uses src/index.html for the application.
 
