@@ -1,3 +1,4 @@
+import {validRhythm,rhythmVersion} from './rhythm.js'
 // Bump only for changes to inference, preprocessing, or raw output semantics.
 export const version = 'lv-91f77c5f-onnx-30ca3b29-pcm-v1'
 const pending = new Map()
@@ -34,16 +35,24 @@ export const cacheCount=()=>database(db=>request(db.transaction('analysis').obje
 export async function lookup(bytes, analyze, engine=version,signal) {
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
   const key=engine+':'+Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('')
+  const r=await cachedResult(key,analyze,valid,signal)
+  return {...r,chords:r.value}
+}
+export function lookupRhythm(chordKey,analyze,signal){
+  const digest=chordKey.slice(chordKey.lastIndexOf(':')+1)
+  return cachedResult(rhythmVersion+':'+digest,analyze,validRhythm,signal)
+}
+async function cachedResult(key,analyze,validate,signal){
   signal?.throwIfAborted()
   if(!pending.has(key)){
     const run=()=>database(async db=>{
       const cached=await request(db.transaction('analysis').objectStore('analysis').get(key))
       signal?.throwIfAborted()
-      if(valid(cached))return {key,chords:cached,cached:true}
-      const chords=await analyze()
-      if(!valid(chords))throw Error('תוצאת ניתוח לא תקינה')
-      await write(db,s=>s.put(chords,key),signal)
-      return {key,chords,cached:false}
+      if(validate(cached))return {key,value:cached,cached:true}
+      const value=await analyze()
+      if(!validate(value))throw Error('תוצאת ניתוח לא תקינה')
+      await write(db,s=>s.put(value,key),signal)
+      return {key,value,cached:false}
     })
     const result=navigator.locks?navigator.locks.request(key,signal?{signal}:{},run):run()
     pending.set(key,result.finally(()=>pending.delete(key)))

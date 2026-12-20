@@ -8,6 +8,6 @@ self.onmessage=async({data})=>{
  try{
  const engine=createLVChordia({ort,artifacts})
  const result=await engine.analyze(data,{onProgress:({fraction})=>postMessage({fraction})})
- postMessage({chords:result.rawChords})
+ postMessage({chords:result.rawChords,pcm:data},[data.buffer])
  }catch(e){postMessage({error:String(e)})}
 }

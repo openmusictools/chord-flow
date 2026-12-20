@@ -35,7 +35,7 @@ Run npm run build:web after installing dependencies and provisioning the same lo
 
 Use HTTPS outside localhost. Opening index.html via file:// is unsupported. Serve .mjs as JavaScript and .wasm as application/wasm. Keep relative URLs intact, allow same-origin module workers and WebAssembly, and deploy runtime assets together with cache revalidation. No backend or cross-origin isolation is required for the single-threaded runtime. Supply access control through the hosting provider. Keep private pending license review.
 
-Songs are decoded locally. The browser downloads model assets on first analysis. IndexedDB is specific to the origin and browser profile and can be evicted. The optional offline button installs a scoped service worker and saves the runtime assets (about 38 MiB). Browser storage eviction can remove them. Set FLOW_OFFLINE=1 when running the smoke test to reload and analyze with networking disabled. Browser codec support and memory limits vary. Only desktop Chromium on Linux was tested.
+Songs are decoded locally. The browser downloads model assets on first analysis. IndexedDB is specific to the origin and browser profile and can be evicted. The optional offline button installs a scoped service worker and saves the runtime assets (about 48 MiB). Browser storage eviction can remove them. Set FLOW_OFFLINE=1 when running the smoke test to reload and analyze with networking disabled. Browser codec support and memory limits vary. Only desktop Chromium on Linux was tested.
 
 ## Platform builds
 
@@ -46,3 +46,8 @@ Run the Platform builds workflow manually on main. The preparation job fetches p
 * The web edition can run from an HTTPS origin. Run the smoke test on localhost before hosting. Do not deploy publicly while redistribution review is pending.
 
 Test each native app on a clean device with airplane mode, a Hebrew filename, a renamed copy, dictionary playback, file export and an app restart. Verify a second load uses saved analysis. Browser and native apps have independent data stores.
+
+## Rhythm
+The web player runs Beat This! small0 locally after chord analysis. Separate keys in IndexedDB allow either engine to reuse a result independently. The tracker assumes a single three- or four-beat grouping. The displayed quarter-note denominator is a convention. The BPM summary uses the median period over four-beat windows. The live cursor follows individual event timestamps. Manual regrouping and bar alignment apply to the open track and its JSON export. Reopening shows the original estimate.
+
+Run python tests/rhythm.py with FLOW_URL pointing to the served application directory to exercise the actual ONNX model on synthetic accents and silence.

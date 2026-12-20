@@ -32,6 +32,9 @@ with sync_playwright() as p:
   t.wait_for_function("()=>document.querySelector('.track')||document.body.innerText.includes('נכשל')",timeout=60000)
   print(t.locator('body').inner_text()[:350],time.time()-now,workers,flush=True)
   assert t.locator('.track').count()
+  t.wait_for_function("()=>!document.body.innerText.includes('ביטול ניתוח')",timeout=90000)
+  assert "הקצב נכשל" not in t.locator("body").inner_text()
+  print(t.get_by_role("status").inner_text(),t.locator(".rhythm").inner_text(),flush=True)
   t.locator('.track button').last.click()
   t.frame_locator('iframe').locator('#chord-name').wait_for()
   expect(t.frame_locator('iframe').locator('#chord-name')).to_have_text('Am')
@@ -43,10 +46,21 @@ with sync_playwright() as p:
  t.get_by_text("B",exact=True).click()
  assert t.locator("audio").evaluate("p=>p.currentTime")<0.1
  t.get_by_text("ניקוי לולאה").click()
- t.locator("select").select_option("lab")
+ t.get_by_label("פורמט ייצוא").select_option("lab")
  with t.expect_download() as d: t.get_by_text("ייצוא",exact=True).click()
  assert d.value.path().read_text().endswith("Am\n")
- assert len(workers)==1
+ expect(t.locator('.rhythm b')).to_have_text('≈ 60 BPM')
+ t.get_by_label('משקל',exact=True).select_option('3')
+ t.get_by_role('button',name='תיבה 1 פעימה 2',exact=True).click()
+ t.get_by_text('כאן מתחילה תיבה').click()
+ expect(t.locator('.pulse [aria-current=true]')).to_have_attribute('aria-label','תיבה 1 פעימה 1')
+ t.get_by_label('פורמט ייצוא').select_option('json')
+ with t.expect_download() as d: t.get_by_text('ייצוא',exact=True).click()
+ import json
+ rhythm=json.loads(d.value.path().read_text())['rhythm']
+ assert rhythm['manual'] and rhythm['meter']==3 and rhythm['bars'][0]==rhythm['beats'][1]
+ t.get_by_text('איפוס',exact=True).click()
+ assert len(workers)==2, workers
  t.get_by_text('מילון אקורדים',exact=True).first.click()
  t.locator('dialog iframe').content_frame.locator('main').wait_for()
  t.get_by_text('סגירה ×').click()
