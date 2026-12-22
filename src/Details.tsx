@@ -1,0 +1,64 @@
+import React,{useState} from 'react'
+import {estimate,label,notation,type Segment} from './music'
+import {saveText} from './platform'
+import {serialize} from './export'
+import {activeIndex} from './rhythm.js'
+
+const names=['משולש','בס','ספטימה','נונה','אונדצימה','טרצדצימה']
+const heads=['triad','bass','seventh','ninth','eleventh','thirteenth']
+const notes='C C# D Eb E F F# G Ab A Bb B'.split(' ')
+function category(h:number,n:number){
+ if(!n)return '—'
+ if(h<2)return notes[(n-1)%12]+(h===0?['','m','sus4','sus2','dim','aug'][Math.floor((n-1)/12)]:'')
+ return [['maj7','7','dim7'],['9'],['11'],['13']][h-2][n-1]??'#'+n
+}
+function Frames({lv,beat,rows,time}:{lv:any,beat:any,rows:Segment[],time:number}){
+ const [at,set]=useState(time)
+ const i=Math.max(0,Math.min(lv.frames-1,Math.floor(at/lv.frameDurationSeconds)))
+ const j=beat?Math.max(0,Math.min(beat.beatLogits.length-1,Math.round(at*beat.fps))):0
+ const ch=rows[Math.max(0,activeIndex(rows.map(r=>r[0]),at))][2]
+ return <>
+ <p>נתוני מקור לפני טרנספוזיציה. הערכים מתארים את פלט המודל בכל רגע ואינם מדד לדיוק הזיהוי.</p>
+ <label>מיקום · {at.toFixed(2)} שניות<input dir="ltr" type="range" min="0" step=".01" max={lv.durationSeconds} value={at} onChange={e=>set(+e.target.value)}/></label>
+ <p>אקורד לאחר פענוח <bdi dir="ltr">{label(ch,0)}</bdi> · {ch}</p>
+ {heads.map((key,h)=>{
+  const data:Float32Array=lv.probabilities[key]
+  const width=data.length/lv.frames
+  const values=Array.from(data.subarray(i*width,(i+1)*width),(v,n)=>({v,n})).sort((a,b)=>b.v-a.v)
+  return <details key={key}><summary>{names[h]} · <bdi dir="ltr">{category(h,values[0].n)}</bdi></summary>
+   {values.map(({n,v})=><div className="distribution" key={n} dir="ltr"><span>{category(h,n)}</span><meter min={0} max={1} value={v}/><span>{v.toFixed(5)}</span></div>)}</details>
+ })}
+ {beat&&<p>ציונים גולמיים (logits) · פעימה {beat.beatLogits[j].toFixed(3)} · ראש תיבה {beat.downbeatLogits[j].toFixed(3)}</p>}
+ <p dir="ltr">LV-Chordia · {lv.dictionary} · {lv.sampleRate} Hz<br/>{lv.frames} frames × {(lv.frameDurationSeconds*1000).toFixed(3)} ms · {lv.analyzedDurationSeconds.toFixed(3)} s<br/>{beat&&'Beat This! · '+beat.fps+' fps · '+beat.durationSeconds.toFixed(3)+' s'}</p>
+ </>
+}
+export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,player}:any){
+ const [format,choose]=useState('json')
+ const [technical,expand]=useState(false)
+ const durations=new Map<string,number>()
+ for(const [a,b,c] of rows)if(c!=='N')durations.set(c,(durations.get(c)||0)+b-a)
+ const lv=rows.detail
+ const length=lv?.durationSeconds??raw?.duration??rows[rows.length-1][1]
+ const metrics=[['משך',Math.floor(length/60)+':'+String(Math.floor(length%60)).padStart(2,'0')],['סולם משוער',notation(estimate(rows,0),sol)],['אקורדים',durations.size]]
+ if(grid)metrics.push(['קצב',grid.bpm?'≈ '+grid.bpm+' BPM':'—'],[override?'משקל ידני':'משקל משוער',grid.meter?grid.meter+'/4':'—'],['תיבות',grid.bars.length||'—'])
+ function save(){
+  const original=raw&&{beats:raw.beats,downbeats:raw.downbeats,duration:raw.duration}
+  void saveText(file.name+'.'+format,serialize(format,file.name,rows,shift,simple,grid?{...grid,manual:!!override,original}:undefined))
+ }
+ return <div className="songDetails">
+ <h3>{tags.title||file.name}</h3><p>{[tags.artist,tags.album].filter(Boolean).join(' · ')}</p>
+ <div className="metrics">{metrics.map(([k,v])=><div key={k}><small>{k}</small><strong dir="ltr">{v}</strong></div>)}</div>
+ <nav><select aria-label="פורמט ייצוא" value={format} onChange={e=>choose(e.target.value)}>{['json','csv','txt','lab'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select>
+ <button className="primary" onClick={save}>ייצוא</button></nav>
+ <details><summary>משך האקורדים והיפוכים</summary>
+ {[...durations].sort((x,y)=>y[1]-x[1]).map(([ch,t])=><div className="distribution" key={ch} dir="ltr"><bdi>{notation(label(ch,shift,false),sol)}</bdi><meter min={0} max={length} value={t}/><span>{t.toFixed(1)}s · {Math.round(t/length*100)}%</span></div>)}
+ <p>התו שאחרי הלוכסן הוא צליל הבס. האחוזים מציינים חלק ממשך השיר.</p></details>
+ {raw&&<details><summary>פעימות וראשי תיבות · {raw.beats.length} פעימות</summary>
+ <p>זמנים בשניות לפי הזיהוי המקורי, לפני שינוי ידני של המשקל.</p>
+ <p>ראשי תיבות</p><div dir="ltr">{raw.downbeats.map((t:number)=>t.toFixed(2)).join(' · ')}</div>
+ <p>כל הפעימות</p><div dir="ltr">{raw.beats.map((t:number)=>t.toFixed(2)).join(' · ')}</div></details>}
+ {lv&&<p>סטיית כיוון משוערת <bdi dir="ltr">{Math.round(lv.tuning*100)} ¢</bdi></p>}
+ <details onToggle={e=>expand(e.currentTarget.open)}><summary>פלט המודלים לפי זמן</summary>
+ {technical&&(lv?<Frames lv={lv} beat={raw?.detail} rows={rows} time={player.current.currentTime}/>:<p>בניתוח שמור זה אין נתוני מודל מפורטים.</p>)}</details>
+ </div>
+}

@@ -13,6 +13,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : TauriActivity() {
     private val filesApi by lazy { FlowFiles(this) }
+    override fun onResume(){super.onResume();filesApi.refreshPermissions()}
     override fun onNewIntent(intent: android.content.Intent) {super.onNewIntent(intent); filesApi.receive(intent)}
     override fun onActivityResult(requestCode:Int, resultCode:Int, data: android.content.Intent?) {
         if(requestCode==814) filesApi.saved(if(resultCode==RESULT_OK)data?.data else null) else if(requestCode==811) filesApi.picked(data) else super.onActivityResult(requestCode,resultCode,data)

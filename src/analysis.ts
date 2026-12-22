@@ -78,8 +78,9 @@ function decode(bytes:ArrayBuffer,signal:AbortSignal){
 }
 
 export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,show:(rows:Segment[])=>void,
- compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{}){
+ compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{},fromCache=()=>{}){
  let samples:Float32Array|undefined
+ let hit=false
  let key=retryKey
  if(!key){
   const bytes=await file.arrayBuffer()
@@ -91,9 +92,11 @@ export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,
    msg('אקורדים · מפעיל מנוע…')
    const data=await run('./worker.js',pcm,signal,compact,s=>msg('אקורדים · '+s))
    samples=data.pcm
-   return data.chords.map(([a,b,c]:Segment)=>[a,Math.min(b,duration),c]).filter(([a,b]:Segment)=>b>a)
+   const chords=data.chords.map(([a,b,c]:Segment)=>[a,Math.min(b,duration),c]).filter(([a,b]:Segment)=>b>a)
+   return Object.assign(chords,{detail:data.detail})
   },compact?'lv-window-400-80-v1':undefined,signal)
   signal.throwIfAborted()
+  hit=result.cached
   key=result.key
   remember(key)
   try{await associate(key,file)}catch(e){storage(String(e))}
@@ -109,6 +112,7 @@ export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,
   return (await run('./rhythm-worker.js',pcm,signal,compact,s=>msg('קצב · '+s))).rhythm
  },signal,compact)
  signal.throwIfAborted()
+ if(hit&&rhythm.cached)fromCache()
  if(rhythm.storageError)storage(rhythm.storageError)
  msg(rhythm.cached?'הקצב נטען מהמטמון':'ניתוח הקצב הושלם')
  return rhythm.value

@@ -14,6 +14,7 @@ self.onmessage=async({data})=>{
   try{
    result=await engine.analyze(pcm,{onProgress:({stage,fraction})=>postMessage({stage,fraction})})
   }finally{await engine.dispose().catch(()=>{})}
-  postMessage({chords:result.rawChords,pcm},[pcm.buffer])
+  const {rawChords,chords, ...detail}=result
+  postMessage({chords:rawChords,detail,pcm},[pcm.buffer,...Object.values(detail.probabilities).map(v=>v.buffer)])
  }catch(e){postMessage({error:String(e),stack:e?.stack?.slice(0,650)})}
 }

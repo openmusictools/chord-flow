@@ -23,6 +23,8 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
     private var resume=false
     private var ended=false
     private var privateTitle=false
+    private var cover:android.graphics.Bitmap?=null
+    private val icon by lazy {android.graphics.BitmapFactory.decodeResource(resources,R.mipmap.ic_launcher_foreground)}
     private var title=""
     private var artist=""
     private var album=""
@@ -40,7 +42,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         session.setCallback(object:MediaSession.Callback(){
             override fun onPlay(){play()}
             override fun onPause(){pause()}
-            override fun onStop(){pause();seek(0);session.isActive=false;session.setMetadata(null)}
+            override fun onStop(){stopPlayback()}
             override fun onSeekTo(pos:Long){seek(pos.toInt())}
         })
         registerReceiver(unplug,IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
@@ -51,7 +53,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         val p=player ?: return
         if(!ready)return
         val name=if(privateTitle)"Chord Flow" else title
-        session.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,name)
+        session.setMetadata(MediaMetadata.Builder().putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART,if(privateTitle)icon else cover?:icon).putString(MediaMetadata.METADATA_KEY_TITLE,name)
             .putString(MediaMetadata.METADATA_KEY_ARTIST,if(privateTitle)"" else artist)
             .putString(MediaMetadata.METADATA_KEY_ALBUM,if(privateTitle)"" else album)
             .putLong(MediaMetadata.METADATA_KEY_DURATION,p.duration.toLong()).build())
@@ -59,18 +61,34 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         session.setPlaybackState(PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or PlaybackState.ACTION_SEEK_TO)
             .setState(if(playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,p.currentPosition.toLong(),if(playing)1f else 0f).build())
-        if(playing){
+        if(session.isActive){
             val open=PendingIntent.getActivity(this,1,Intent(this,CheckWebView::class.java),PendingIntent.FLAG_IMMUTABLE)
-            val pause=PendingIntent.getService(this,1,Intent(this,PlaybackService::class.java).setAction("pause"),PendingIntent.FLAG_IMMUTABLE)
+            val toggle=PendingIntent.getService(this,1,Intent(this,PlaybackService::class.java).setAction(if(playing)"pause" else "play"),PendingIntent.FLAG_IMMUTABLE)
+            val stop=PendingIntent.getService(this,2,Intent(this,PlaybackService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
+            session.setSessionActivity(open)
             val note=if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,"playing") else Notification.Builder(this)
-            startForeground(42,note.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(name)
+            val notification=note.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(name)
+                .setContentText(if(privateTitle)"Chord Flow" else artist.ifBlank{"Chord Flow"})
+                .setLargeIcon(if(privateTitle)icon else cover?:icon)
+                .setOnlyAlertOnce(true).setShowWhen(false).setOngoing(playing)
+                .setDeleteIntent(stop).setVisibility(if(privateTitle)Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(open).setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0))
-                .addAction(android.R.drawable.ic_media_pause,"השהיה",pause).build())
+                .addAction(if(playing)android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,if(playing)"השהיה" else "המשך",toggle)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel,"עצירה",stop).build()
+            if(playing)startForeground(42,notification)
+            else{
+                stopForeground(STOP_FOREGROUND_DETACH)
+                getSystemService(NotificationManager::class.java).notify(42,notification)
+            }
         }
         send()
     }
     override fun onStartCommand(i:Intent?,flags:Int,id:Int):Int{
-        if(i?.action=="pause")pause()
+        when(i?.action){
+            "pause"->pause()
+            "play"->if(ready)play() else stopSelf()
+            "stop"->stopPlayback()
+        }
         return START_NOT_STICKY
     }
     private fun send(event:String="state"){
@@ -111,18 +129,25 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         resume=transient&&requested
         requested=false
         handler.removeCallbacks(tick)
-        if(ready){player?.pause();publish()}
+        if(ready){if(player?.isPlaying==true)player?.pause();publish()}
         if(!transient)manager.abandonAudioFocus(this)
-        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+    private fun stopPlayback(){
+        session.isActive=false
+        pause()
+        seek(0)
+        session.setMetadata(null)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java).cancel(42)
     }
     override fun onAudioFocusChange(change:Int){
         if(change==AudioManager.AUDIOFOCUS_GAIN){if(resume){resume=false;play()}}
         else pause(change!=AudioManager.AUDIOFOCUS_LOSS)
     }
     private fun load(q:JSONObject){
-        pause()
-        session.isActive=false;session.setMetadata(null)
+        stopPlayback()
+        cover=null
         player?.release()
         ready=false;ended=false;a=-1;b=-1;muted=false
         token=q.getInt("token")
@@ -136,7 +161,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         p.setOnPreparedListener{if(player===it){ready=true;publish();if(requested)play()}}
         p.setOnSeekCompleteListener{if(player===it){publish();send("seeked");handler.removeCallbacks(tick);handler.post(tick)}}
         p.setOnCompletionListener{if(player===it){if(a>=0&&b>a){seek(a);play()}else{ended=true;pause()}}}
-        p.setOnErrorListener{_,_,_->ready=false;pause();send("error");true}
+        p.setOnErrorListener{_,_,_->ready=false;stopPlayback();send("error");true}
         p.setDataSource(this,uri);p.prepareAsync()
         reader.execute{
             val r=MediaMetadataRetriever()
@@ -145,7 +170,16 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
                 val t=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
                 val ar=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
                 val al=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
-                handler.post{if(player===p){title=t?:title;artist=ar.orEmpty();album=al.orEmpty();publish()}}
+                val picture=runCatching{
+                    val data=r.embeddedPicture ?: return@runCatching null
+                    if(data.size>5_000_000)return@runCatching null
+                    val options=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                    android.graphics.BitmapFactory.decodeByteArray(data,0,data.size,options)
+                    while(maxOf(options.outWidth,options.outHeight)/options.inSampleSize>384)options.inSampleSize*=2
+                    options.inJustDecodeBounds=false
+                    android.graphics.BitmapFactory.decodeByteArray(data,0,data.size,options)
+                }.getOrNull()
+                handler.post{if(player===p){cover=picture;title=t?:title;artist=ar.orEmpty();album=al.orEmpty();publish()}}
             }catch(_:Exception){}finally{r.release()}
         }
     }
@@ -167,6 +201,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         manager.abandonAudioFocus(this)
         unregisterReceiver(unplug)
         player?.release();player=null;reader.shutdown()
+        getSystemService(NotificationManager::class.java).cancel(42)
         session.release()
         super.onDestroy()
     }

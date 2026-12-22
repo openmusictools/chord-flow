@@ -75,14 +75,14 @@ export function pack(value){
  if(Array.isArray(value)){
   const dictionary=[...new Set(value.map(r=>r[2]))]
   const ids=new Map(dictionary.map((c,i)=>[c,i]))
-  return {v:1,type:'chords',dictionary,ends:Float64Array.from(value,r=>r[1]),ids:Uint16Array.from(value,r=>ids.get(r[2]))}
+  return {v:1,detail:value.detail,type:'chords',dictionary,ends:Float64Array.from(value,r=>r[1]),ids:Uint16Array.from(value,r=>ids.get(r[2]))}
  }
- return {v:1,type:'rhythm',duration:value.duration,beats:Float64Array.from(value.beats),downbeats:Float64Array.from(value.downbeats)}
+ return {v:1,detail:value.detail,type:'rhythm',duration:value.duration,beats:Float64Array.from(value.beats),downbeats:Float64Array.from(value.downbeats)}
 }
 export function unpack(r){
  if(r?.v!==1)return r
- if(r.type==='chords')return Array.from(r.ends,(end,i)=>[i?r.ends[i-1]:0,end,r.dictionary[r.ids[i]]])
- return {duration:r.duration,beats:Array.from(r.beats),downbeats:Array.from(r.downbeats)}
+ if(r.type==='chords')return Object.assign(Array.from(r.ends,(end,i)=>[i?r.ends[i-1]:0,end,r.dictionary[r.ids[i]]]),r.detail?{detail:r.detail}:{})
+ return {...(r.detail?{detail:r.detail}:{}),duration:r.duration,beats:Array.from(r.beats),downbeats:Array.from(r.downbeats)}
 }
 export async function associate(key,file){
  const digest=key.split(':').pop()
@@ -112,7 +112,11 @@ export async function exportLibrary(){
   const units=[]
   for(const engine of engines){
    const value=await read(db,engine+':'+digest)
-   if(value)units.push({engine,version:1,data:unpack(value)})
+   if(value){
+    const data=unpack(value)
+    delete data.detail
+    units.push({engine,version:1,data})
+   }
   }
   return {digest,name,units}
  }))}))

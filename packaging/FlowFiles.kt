@@ -20,7 +20,7 @@ class FlowFiles(private val host: MainActivity) {
     private val grants = mutableSetOf<String>()
     private var picker: ((JSONArray)->Unit)? = null
     private var web: WebView? = null
-    private val channels = mapOf("item" to "ניתוח קובץ", "queue" to "סיום התור")
+    private val channels = mapOf("item" to "ניתוח קובץ", "queue" to "סיום התור","playing" to "נגינה")
     private fun info(uri: Uri): JSONObject {
         require(uri.scheme == "content")
         val path=uri.toString()
@@ -32,7 +32,11 @@ class FlowFiles(private val host: MainActivity) {
     fun receive(intent: Intent?) {
         val uri=intent?.data ?: return
         if(intent.action!=Intent.ACTION_VIEW || uri.scheme!="content")return
-        pending.add(uri.toString())
+        val clip=intent.clipData
+        if(clip!=null && clip.itemCount>1){
+            for(i in 0 until clip.itemCount)clip.getItemAt(i).uri?.let{if(it.scheme=="content")pending.add(it.toString())}
+        }else pending.add(uri.toString())
+        intent.clipData=null
         intent.data=null
         web?.evaluateJavascript("window.dispatchEvent(new Event('flow-open'))",null)
     }
@@ -81,12 +85,26 @@ class FlowFiles(private val host: MainActivity) {
         AnalysisService.signal=null
         pool.shutdown();web=null
     }
+    private val nm by lazy {host.getSystemService(NotificationManager::class.java)}
+    private val mediaPermission get()=if(Build.VERSION.SDK_INT>=33)"android.permission.READ_MEDIA_AUDIO" else "android.permission.READ_EXTERNAL_STORAGE"
+    private fun statuses():JSONObject {
+        if(Build.VERSION.SDK_INT>=26)for((id,name) in channels)
+            nm.createNotificationChannel(NotificationChannel(id,name,NotificationManager.IMPORTANCE_LOW))
+        val result=JSONObject()
+        result.put("media",host.checkSelfPermission(mediaPermission)==0)
+        result.put("battery",host.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(host.packageName))
+        result.put("notifications",nm.areNotificationsEnabled())
+        for(id in channels.keys)result.put(id,nm.areNotificationsEnabled()&&(Build.VERSION.SDK_INT<26||nm.getNotificationChannel(id).importance>0))
+        return result
+    }
+    fun refreshPermissions(){web?.evaluateJavascript("window.dispatchEvent(new Event('flow-permissions'))",null)}
     private fun notify(kind:String, text:String){
-        val nm=host.getSystemService(NotificationManager::class.java)
         val name=channels.getValue(kind)
-        if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel(kind,name,NotificationManager.IMPORTANCE_LOW))
+        if(!statuses().getBoolean(kind))return
         val b=if(Build.VERSION.SDK_INT>=26) Notification.Builder(host,kind) else Notification.Builder(host)
-        nm.notify(if(kind=="item") 1 else 2,b.setSmallIcon(android.R.drawable.ic_media_play)
+        val open=PendingIntent.getActivity(host,0,Intent(host,CheckWebView::class.java),PendingIntent.FLAG_IMMUTABLE)
+        val id=if(kind=="item")100+(android.os.SystemClock.elapsedRealtime()%100000000).toInt() else 2
+        nm.notify(id,b.setSmallIcon(android.R.drawable.ic_media_play).setContentIntent(open)
             .setContentTitle(name).setContentText(text).setAutoCancel(true).build())
     }
     fun attach(view:WebView){
@@ -176,14 +194,21 @@ class FlowFiles(private val host: MainActivity) {
                     "hot" -> reply(Build.VERSION.SDK_INT>=29 && host.getSystemService(android.os.PowerManager::class.java).currentThermalStatus>=android.os.PowerManager.THERMAL_STATUS_SEVERE)
                     "charging" -> reply(host.getSystemService(BatteryManager::class.java).isCharging)
                     "notify" -> { notify(q.getString("kind"),q.getString("text")); reply(true) }
+                    "statuses" -> reply(statuses())
+                    "settings" -> {
+                        host.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+host.packageName)))
+                        reply(true)
+                    }
                     "media" -> {
-                        if(Build.VERSION.SDK_INT>=33)host.requestPermissions(arrayOf("android.permission.READ_MEDIA_AUDIO"),812)
-                        else host.requestPermissions(arrayOf("android.permission.READ_EXTERNAL_STORAGE"),812)
+                        host.requestPermissions(arrayOf(mediaPermission),812)
                         reply(true)
                     }
                     "battery" -> {host.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); reply(true)}
                     "notifications" -> {
-                        if(Build.VERSION.SDK_INT>=33)host.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"),813)
+                        if(Build.VERSION.SDK_INT>=33&&host.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+                            host.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"),813)
+                        else if(Build.VERSION.SDK_INT>=26)
+                            host.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,host.packageName))
                         else host.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+host.packageName)))
                         reply(true)
                     }

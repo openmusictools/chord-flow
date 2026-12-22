@@ -89,7 +89,7 @@ pub fn configure(builder:tauri::Builder<tauri::Wry>)->tauri::Builder<tauri::Wry>
  builder.plugin(tauri_plugin_single_instance::init(|app,args,_|{
   queue(app,args);
   if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.set_focus();}
- })).invoke_handler(tauri::generate_handler![flow_infer,flow_pick,flow_read,flow_open,flow_installed,flow_notify,flow_save,flow_sleep])
+ })).invoke_handler(tauri::generate_handler![flow_infer,flow_pick,flow_read,flow_open,flow_installed,flow_notify,flow_power,flow_save,flow_sleep])
 }
 pub fn init(app:&tauri::AppHandle)->Result<(),Box<dyn std::error::Error>>{
  let dll=std::env::current_exe()?.with_file_name("onnxruntime.dll");
@@ -122,4 +122,15 @@ fn flow_sleep(active:bool){
   let _=rx.recv();
   unsafe{SetThreadExecutionState(0x80000000);}
  });
+}
+
+#[tauri::command]
+fn flow_power()->bool{
+ #[repr(C)]
+ #[derive(Default)]
+ struct PowerStatus{ac:u8,flags:u8,percent:u8,saver:u8,life:u32,full:u32}
+ #[link(name="kernel32")]
+ unsafe extern "system"{fn GetSystemPowerStatus(status:*mut PowerStatus)->i32;}
+ let mut s=PowerStatus::default();
+ unsafe{GetSystemPowerStatus(&mut s)!=0 && s.ac==1}
 }

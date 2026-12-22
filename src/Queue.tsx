@@ -23,10 +23,23 @@ let charging=localStorage.getItem('charging')==='yes'
 let active:Item|undefined,controller:AbortController|undefined
 let progress=''
 const pending='ממתין'
+const done=(e:Item)=>['הושלם','כבר נשמר'].includes(e.state)
+function summary(){
+ const count=(status:string)=>entries.filter(e=>e.state===status).length
+ return [doneCount()+' מתוך '+entries.length+' הושלמו',...['כבר נשמר','אקורדים בלבד','נכשל','שגיאת אחסון'].filter(count).map(s=>s+' · '+count(s))].join('  |  ')
+}
+const doneCount=()=>entries.filter(done).length
 function update(){
  localStorage.setItem(key,JSON.stringify(entries))
  window.dispatchEvent(new Event('queue-change'))
 }
+window.addEventListener('flow-enqueue',e=>{
+ for(const item of (e as CustomEvent<Source[]>).detail){
+  if(!entries.some(old=>old.path===item.path))entries.push({...item,state:pending})
+ }
+ update()
+ resumeChargingQueue()
+})
 export function resumeChargingQueue(){
  if(installed()&&charging&&entries.some(e=>e.state===pending)){running=true;void pump()}
 }
@@ -44,7 +57,7 @@ async function pump(){
    const item=entries.find(e=>e.state===pending)
    if(!item){
     running=false
-    void notify('queue','התור הסתיים. הושלמו '+entries.filter(e=>e.state==='הושלם').length+' מתוך '+entries.length)
+    void notify('queue','התור הסתיים. '+summary())
     break
    }
    if(await hot()){
@@ -61,13 +74,13 @@ async function pump(){
    hold(true)
    active=item
    const signal=(controller=new AbortController()).signal
-   let savedKey='',storageProblem=false
+   let savedKey='',storageProblem=false,cached=false
    try{
     const file=await readSource(item)
     for(const compact of [false,true]){
      try{
-      await analyze(file,signal,s=>{progress=s;update()},()=>{},compact,savedKey,k=>savedKey=k,()=>storageProblem=true)
-      item.state='הושלם'
+      await analyze(file,signal,s=>{progress=s;update()},()=>{},compact,savedKey,k=>savedKey=k,()=>storageProblem=true,()=>cached=true)
+      item.state=cached?'כבר נשמר':'הושלם'
       break
      }catch(e){
       if(signal.aborted||compact||storageProblem)throw e
@@ -77,13 +90,13 @@ async function pump(){
     if(!signal.aborted)item.state=savedKey?'אקורדים בלבד':'נכשל'
    }finally{
     if(storageProblem){running=false;item.state='שגיאת אחסון'}
-    if(!signal.aborted)void notify('item',item.name+' · '+item.state)
+    if(!signal.aborted)void notify('item',(localStorage.getItem('private')==='yes'?'Chord Flow':item.name)+' · '+item.state)
     active=undefined;controller=undefined;progress='';update()
    }
   }
  }catch{running=false;progress='בדיקת מצב המכשיר נכשלה'}finally{processing=false;if(!foreground)hold(false);update()}
 }
-export function Queue(){
+export function Queue({open}:{open:(file:File)=>void}){
  const [,refresh]=useState(0)
  const [checked,set]=useState<string[]>([])
  useEffect(()=>{
@@ -120,16 +133,20 @@ export function Queue(){
  }}/> מניעת שינה בזמן עיבוד בלבד</label>}
  <button className="primary" disabled={!entries.length} onClick={()=>{
   running=!running
-  if(!running)controller?.abort()
+  if(!running){progress='';controller?.abort()}
   else void pump()
   update()
  }}>{running?'השהה':'הפעל ניתוח כעת'}</button>
- <p>{entries.filter(e=>e.state==='הושלם').length} מתוך {entries.length} הושלמו · {foreground?'ממתין לניתוח ידני':progress}</p>
+ <progress max={entries.length||1} value={doneCount()}/>
+ <p>{summary()}</p><p>{foreground?'ממתין לניתוח ידני':progress}</p>
  {entries.map((e,i)=><div className="queueRow" key={e.path}>
   <label><input type="checkbox" checked={checked.includes(e.path)} onChange={ev=>set(ev.target.checked?[...checked,e.path]:checked.filter(p=>p!==e.path))}/>{e.name}</label>
   <small>{active===e?'מנתח':e.state}</small>
   {i>0&&<button onClick={()=>{entries.splice(i,1);entries.unshift(e);update()}}>לראש התור</button>}
-  {![pending,'הושלם'].includes(e.state)&&<button onClick={()=>{e.state=pending;update()}}>נסה שוב</button>}
+  {(done(e)||e.state==='אקורדים בלבד')&&<button onClick={async()=>{
+   try{open(await readSource(e))}catch{alert('הקובץ אינו זמין. יש לפתוח אותו ידנית.')}
+  }}>פתיחה</button>}
+  {!done(e)&&e.state!==pending&&<button onClick={()=>{e.state=pending;update()}}>נסה שוב</button>}
  </div>)}
  </>
 }

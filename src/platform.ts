@@ -24,7 +24,7 @@ export const permissions=mobile?['media','battery','notifications']:[]
 export const permission=(op:string)=>call(op)
 export const installed=()=>getComputedStyle(document.documentElement).getPropertyValue('--install').trim()==='true'
 export const nativeFiles=Boolean(mobile||desktop)
-export const isCharging=async()=>mobile?call('charging'):(await w.navigator.getBattery?.())?.charging??false
+export const isCharging=async()=>mobile?call('charging'):desktop?invoke<boolean>('flow_power'):(await w.navigator.getBattery?.())?.charging??false
 export async function notify(kind:string,text:string){
  try{if(mobile)await call('notify',{kind,text});else if(desktop)await invoke('flow_notify',{message:text})}catch{}
 }
@@ -41,7 +41,11 @@ export async function readSource(source:Source){
 }
 export async function connect(open:(f:File)=>void){
  const receive=async()=>{
-  try{for(const s of await sources('open'))open(await readSource(s))}
+  try{
+   const list=await sources('open')
+   if(list.length>1&&installed())window.dispatchEvent(new CustomEvent('flow-enqueue',{detail:list}))
+   else if(list.length)open(await readSource(list[list.length-1]))
+  }
   catch{alert('אין גישה לקובץ. יש לפתוח אותו ידנית.')}
  }
  if(desktop){

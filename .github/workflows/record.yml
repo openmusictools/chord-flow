@@ -14,16 +14,22 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 51077645777
+          run-id: 51137868108
           name: Hebrew-voice
           path: /tmp/voices
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 51077546102
+          run-id: 51135874834
           name: Chord-Flow-Web
           path: web-dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: |
+          cp -r web-dist/{lab,lv,ort} public/
+          npm ci
+          npm run build:web
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg fonts-noto-core
           pip install playwright numpy

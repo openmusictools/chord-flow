@@ -17,11 +17,21 @@ class CheckWebView : Activity() {
         // Chromium 100 introduced AbortSignal.throwIfAborted. Probe capabilities
         // in the client too, including on forks with nonstandard version strings.
         if (provider != null && (major == null || major >= 100)) {
+            val incoming=intent
+            val streams=when(incoming.action){
+                Intent.ACTION_SEND_MULTIPLE -> incoming.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty()
+                Intent.ACTION_SEND -> listOfNotNull(incoming.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: incoming.clipData?.getItemAt(0)?.uri)
+                Intent.ACTION_VIEW -> listOfNotNull(incoming.data)
+                else -> emptyList()
+            }.filter{it.scheme=="content"}.distinct()
             startActivity(Intent(this, MainActivity::class.java).apply {
-                if (intent.action==Intent.ACTION_VIEW && intent.data?.scheme=="content") {
+                if(streams.isNotEmpty()){
                     action=Intent.ACTION_VIEW
-                    setDataAndType(intent.data,intent.type)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    setDataAndType(streams.first(),incoming.type)
+                    clipData=android.content.ClipData.newRawUri("Audio",streams.first()).also{clip->
+                        for(uri in streams.drop(1))clip.addItem(android.content.ClipData.Item(uri))
+                    }
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or (incoming.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION))
                 }
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             })

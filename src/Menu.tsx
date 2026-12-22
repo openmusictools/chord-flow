@@ -39,7 +39,14 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict}:any){
  const [view,set]=useState('')
  const d=useRef<HTMLDialogElement>(null)
  const [,refreshInstall]=useState(0)
- const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['מידע על השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה','רישיונות קוד פתוח']
+ useEffect(()=>{
+  function details(){set('פרטי השיר');d.current?.showModal()}
+  function queue(){set('תור ניתוח');if(!d.current?.open)d.current?.showModal()}
+  window.addEventListener('flow-enqueue',queue)
+  window.addEventListener('flow-details',details)
+  return ()=>{window.removeEventListener('flow-details',details);window.removeEventListener('flow-enqueue',queue)}
+ },[])
+ const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['פרטי השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה','רישיונות קוד פתוח']
  function close(){d.current?.close();set('')}
  return <><button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);d.current?.showModal()}}><span/></button>
  <dialog className="drawer" ref={d} onClose={()=>set('')}>
@@ -49,9 +56,9 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict}:any){
  <label><input type="checkbox" checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
  <button onClick={theme}>החלפת מראה</button><button onClick={()=>{close();dict()}}>מילון אקורדים</button></>}
  {view==='ניתוחים שמורים'&&<Saved manage={manage} open={f=>{close();open(f)}}/>}
- {view==='תור ניתוח'&&installed()&&<Queue/>}
- {view==='מידע על השיר'&&info}
- {view==='הרשאות'&&permissions.map((p,i)=><section key={p}><p>{tips[p]}</p><button onClick={()=>permission(p).catch(()=>alert('יש לפתוח את הגדרות היישום ידנית'))}>{['גישה למוזיקה','פעילות ברקע','התראות'][i]}</button></section>)}
+ {view==='תור ניתוח'&&installed()&&<Queue open={f=>{close();open(f)}}/>}
+ {view==='פרטי השיר'&&info}
+ {view==='הרשאות'&&<Permissions/>}
  {view==='עזרה'&&<>
  <Guide/>
  <p>במנהל הקבצים לחצו על השיר ובחרו ״פתח באמצעות״ ואז Chord Flow. אפשר לשנות בחירה קבועה בהגדרות יישומי ברירת המחדל של המכשיר.</p>
@@ -77,4 +84,27 @@ function Guide(){
  const [missing,set]=useState(false)
  const phone=android||(!windows&&matchMedia('(max-width:600px)').matches)
  return missing?null:<video controls playsInline preload="metadata" aria-label="הדרכה קולית בעברית" style={{width:'100%',maxHeight:'42vh'}} src={'./guides/Chord-Flow-'+(phone?'phone':'desktop')+'.mp4'} onError={()=>set(true)}/>
+}
+
+function Permissions(){
+ const [state,set]=useState<Record<string,boolean>>({})
+ const [problem,warn]=useState('')
+ useEffect(()=>{
+  const check=()=>permission('statuses').then(set).catch(()=>warn('קריאת מצב ההרשאות נכשלה'))
+  void check()
+  window.addEventListener('flow-permissions',check)
+  window.addEventListener('focus',check)
+  return ()=>{window.removeEventListener('flow-permissions',check);window.removeEventListener('focus',check)}
+ },[])
+ function ask(p:string){
+  permission(p).catch(()=>warn('יש לפתוח את הגדרות היישום ידנית'))
+ }
+ return <>{permissions.map((p,i)=><section key={p}>
+  <strong>{['גישה למוזיקה','פעילות ברקע','התראות'][i]}</strong>
+  <span className="grant" data-yes={state[p]}>{state[p]===undefined?'בודק…':state[p]?'✓ מאושרת':'לא מאושרת'}</span>
+  <p>{tips[p]}</p>
+  {p==='notifications'&&state[p]&&<p>מתנגן כעת · {state.playing?'פעיל':'כבוי'} | קובץ · {state.item?'פעיל':'כבוי'} | תור · {state.queue?'פעיל':'כבוי'}</p>}
+  {!state[p]&&<button onClick={()=>ask(p)}>בקשת הרשאה</button>}
+  <button onClick={()=>ask(p==='notifications'&&state[p]?p:'settings')}>הגדרות</button>
+ </section>)}{problem&&<p role="alert">{problem}</p>}</>
 }

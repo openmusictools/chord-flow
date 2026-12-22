@@ -123,7 +123,7 @@ jobs:
           ! grep -E 'ort-wasm.*wasm$' files.txt
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt" dump badging unsigned.apk > metadata.txt
-          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='40003'" metadata.txt
+          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='40004'" metadata.txt
           grep -F "application-label:'Chord Flow Native'" metadata.txt
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -155,7 +155,7 @@ jobs:
           PASS=$(printf %s "$PASS" | tr -d '[:space:]')
           test "$PASS" = "$KEY_PASS"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          apk=Chord-Flow-Native-0.4.0-dev3-arm64.apk
+          apk=Chord-Flow-Native-0.4.0-dev4-arm64.apk
           "$tools/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
           "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$ALIAS" --ks-pass env:PASS --key-pass env:KEY_PASS --out "$apk" aligned.apk
           "$tools/apksigner" verify --verbose --print-certs "$apk" > cert.txt

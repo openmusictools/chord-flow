@@ -1,7 +1,7 @@
 import {assign,PlayBar,LocalPlayer,type Player} from './Player'
 import {Menu} from './Menu'
 import {foregroundAnalysis,resumeChargingQueue} from './Queue'
-import {saveText,connect,nativeFiles,sources,readSource} from './platform'
+import {notify,connect,nativeFiles,sources,readSource} from './platform'
 import {notation} from './music'
 import {missing} from './check'
 import {Offline} from './Offline'
@@ -14,7 +14,7 @@ import {cacheCount,clearCache} from './cache.js'
 import {label,estimate,type Segment} from './music'
 import './style.css'
 import {Transport} from './Transport'
-import {serialize} from './export'
+import {Details} from './Details'
 
 function Lab({chord,full,light}:{chord:string,full:boolean,light:boolean}){
  const initial=useRef(chord)
@@ -106,7 +106,7 @@ function App(){
     if(!signal.aborted){set(rows);markLimited(compact)}
    },compact,retry?chordKey.current:'',key=>{if(!signal.aborted)chordKey.current=key},
    error=>{if(!signal.aborted)warn(error)})
-   if(!signal.aborted){setRaw(result);if(compact)markLimited(true)}
+   if(!signal.aborted){if(nativeFiles)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');setRaw(result);if(compact)markLimited(true)}
   }catch(e){
    if(job.current!==controller)return
    const rhythm=!!chordKey.current
@@ -156,24 +156,12 @@ function App(){
   })}catch{}
   return ()=>{p.removeEventListener('play',present);for(const action of actions)try{session.setActionHandler(action,null)}catch{};session.metadata=null}
  },[file,hidden])
- const info=React.useMemo(()=>{
-  if(!rows.length)return null
-  const durations=new Map<string,number>()
-  for(const [a,b,c] of rows)if(c!=='N')durations.set(c,(durations.get(c)||0)+b-a)
-  const length=rows[rows.length-1][1]
-  return <><p>{file?.name}</p><p>{[tags.title,tags.artist,tags.album].filter(Boolean).join(' · ')}</p><p>סולם מקור משוער {notation(estimate(rows,0),sol)} {grid&&' · משקל '+grid.meter+'/4'}</p><p>{durations.size} אקורדים שונים · {length.toFixed(1)} שניות</p>
-   {grid&&<p>{grid.bpm??'—'} BPM · {grid.beats.length} פעימות · {grid.bars.length} תיבות</p>}
-   {[...durations].sort((x,y)=>y[1]-x[1]).map(([ch,t])=><p key={ch}><bdi dir="ltr">{notation(label(ch,shift,false),sol)}</bdi> · {t.toFixed(1)} שניות ({Math.round(t/length*100)}%)</p>)}</>
- },[rows,grid,sol,shift,file,tags])
+ const info=rows.length?<Details {...{file,tags,rows,raw,grid,shift,simple,sol,override,player}}/>:null
  const sync=React.useCallback((t:number)=>seek(old=>{
    if(player.current?.paused||activeIndex(starts,t)!==activeIndex(starts,old))return t
    if(grid&&activeIndex(grid.beats,t)!==activeIndex(grid.beats,old))return t
    return old
  }),[starts,grid])
- const [format,choose]=useState('json')
- function save(){
- void saveText(file!.name+'.'+format,serialize(format,file!.name,rows,shift,simple,grid?{...grid,manual:!!override,original:raw}:undefined))
- }
  return <main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
  <header><div className="brand"><img src="./flow.svg" width="46" height="46" alt=""/><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><button onClick={()=>show(true)}>מילון אקורדים</button>
  <button aria-label={light?'מצב כהה':'מצב בהיר'} onClick={()=>setLight(!light)}>{light?'☾':'☀'}</button>
@@ -188,7 +176,7 @@ function App(){
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
  <p className="privacy">הניתוח מתבצע במכשיר שלך בלבד. השיר נשאר אצלך.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
- <><h2>{file.name}</h2><p role="status" aria-busy={busy}>{status} {busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
+ <><div className="songTitle"><h2>{file.name}</h2>{info&&<button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</button>}</div><p role="status" aria-busy={busy}>{status} {busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
  {failure&&<details><summary>פרטי התקלה</summary><pre dir="ltr">{failure}</pre>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת דוח אבחון</button></details>}
  {storage&&<details><summary>הניתוח זמין · בעיה במטמון המקומי</summary><pre>{storage}</pre></details>}
@@ -203,8 +191,7 @@ function App(){
  <button onClick={()=>transpose(0)} dir="ltr">{shift}</button>
  <button disabled={shift>=12} onClick={()=>transpose(shift+1)}>+</button>
  <button onClick={()=>toggle(!simple)}>{simple?'פשוט':'מלא'}</button>
- <select aria-label="פורמט ייצוא" value={format} onChange={e=>choose(e.target.value)}>{['json','csv','txt','lab'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select>
- <button onClick={save}>ייצוא</button></nav>
+</nav>
  {shift!==0&&<p>הטרנספוזיציה משנה את התצוגה והייצוא בלבד</p>}
  <Rhythm {...{grid,time,override,setMeter,rows,index,shift,simple,sol,player}}
  jump={t=>{player.current!.currentTime=t+0.0001;seek(t+0.0001)}}/>
