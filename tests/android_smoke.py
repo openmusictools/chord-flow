@@ -24,7 +24,8 @@ def snapshot(name):
 
 
 def wait_text(name, words):
-    for _ in range(10):
+    xml=""
+    for _ in range(18):
         if b"dumped" not in adb("shell","uiautomator","dump","/sdcard/chord.xml",check=False).lower():
             time.sleep(1)
             continue
@@ -75,8 +76,24 @@ try:
         def tap(bounds):
             x,y,right,bottom=bounds
             shell("input","tap",str((x+right)//2),str((y+bottom)//2))
-        tap(wait_text("native-home",["בחירת קובץ שמע"]))
-        tap(wait_text("select-audio",["CFtest"]))
+        wait_text("native-home",["בחירת קובץ שמע"])
+        listing=shell("content","query","--uri","content://media/external/audio/media","--projection","_id:_display_name")
+        match=re.search(r"_id=(\d+), _display_name=CFtest.wav",listing)
+        assert match,listing
+        uri="content://media/external/audio/media/"+match[1]
+        print(shell("am","start","-W","-a","android.intent.action.VIEW","--grant-read-uri-permission","-d",uri,"-t","audio/wav","-n",package+"/org.openmusictools.chordflow.CheckWebView"))
+        for _ in range(50):
+            if "ChordFlow:analysis" in shell("dumpsys","power"):break
+            time.sleep(.2)
+        else:raise AssertionError("No analysis wake lock")
+        shell("input","keyevent","223")
+        time.sleep(2)
+        for _ in range(90):
+            if "ChordFlow:analysis" not in shell("dumpsys","power"):break
+            time.sleep(1)
+        else:raise AssertionError("Analysis did not release lock with screen off")
+        shell("input","keyevent","224")
+        shell("wm","dismiss-keyguard")
         wait_text("native-result",["ניתוח הקצב הושלם","ניתוח הקצב נכשל","ניתוח האקורדים נכשל"])
         xml=(report/"native-result.xml").read_text()
         if "נכשל" in xml:
