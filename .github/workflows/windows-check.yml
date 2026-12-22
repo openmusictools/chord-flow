@@ -14,9 +14,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run watch 51077546102 --repo "$env:GITHUB_REPOSITORY" --interval 30
-          gh run download 51077546102 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Windows-x64 -D installer
-          gh run download 51077546102 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Standalone-WebView2-required -D portable
+          gh run watch 51138598712 --repo "$env:GITHUB_REPOSITORY" --interval 30
+          gh run download 51138598712 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Windows-x64 -D installer
+          gh run download 51138598712 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Standalone-WebView2-required -D portable
       - run: |
           function Test-Window($exe) {
             $proc = Start-Process $exe -PassThru
