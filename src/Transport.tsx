@@ -28,9 +28,14 @@ export function Transport({player,rows,index,seek}:{player:RefObject<HTMLAudioEl
      e.preventDefault()
    }
    if(!p.paused)play()
+   function systemSeek(){
+     if(a!=null && (p.currentTime<a || (b!=null && p.currentTime>=b))){start(undefined);end(undefined)}
+     seek(p.currentTime)
+   }
+   p.addEventListener('systemseek',systemSeek)
    p.addEventListener('play',play)
    document.addEventListener('keydown',key)
-   return ()=>{cancelAnimationFrame(frame);p.removeEventListener('play',play);document.removeEventListener('keydown',key)}
+   return ()=>{p.removeEventListener('systemseek',systemSeek);cancelAnimationFrame(frame);p.removeEventListener('play',play);document.removeEventListener('keydown',key)}
  },[a,b,seek])
  return <nav dir="ltr" aria-label="ניווט ולולאה">
  <button disabled={index<=0} onClick={()=>jump(rows[index-1][0])}>הקודם</button>

@@ -1,5 +1,5 @@
 import {Menu} from './Menu'
-import {foregroundAnalysis} from './Queue'
+import {foregroundAnalysis,resumeChargingQueue} from './Queue'
 import {connect,nativeFiles,sources,readSource} from './platform'
 import {notation} from './music'
 import {missing} from './check'
@@ -8,7 +8,7 @@ import React,{useState,useRef,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import Rhythm from './RhythmPanel.tsx'
 import {rhythmGrid,activeIndex} from './rhythm.js'
-import {analyze,nativeAndroid} from './analysis'
+import {analyze,nativeEngine} from './analysis'
 import {cacheCount,clearCache} from './cache.js'
 import {label,estimate,type Segment} from './music'
 import './style.css'
@@ -106,7 +106,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report([nativeAndroid?'Chord Flow 0.4 · Native':'Chord Flow 0.4 · Web',navigator.userAgent,
+    report([nativeEngine?'Chord Flow 0.4 · Native':'Chord Flow 0.4 · Web',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))
@@ -117,7 +117,7 @@ function App(){
  }
  const loadRef=useRef(load)
  loadRef.current=load
- useEffect(()=>{void connect(f=>loadRef.current(f))},[])
+ useEffect(()=>{void connect(f=>loadRef.current(f)).then(resumeChargingQueue)},[])
  async function pick(){
   if(!nativeFiles)return picker.current?.click()
   try{
@@ -129,15 +129,18 @@ function App(){
   const p=player.current!
   if(!file||!navigator.mediaSession||!window.MediaMetadata)return
   const session=navigator.mediaSession
-  session.metadata=new MediaMetadata({title:file.name.replace(/\.[^.]+$/,''),artwork:[{src:new URL('./icons/512x512.png',location.href).href,sizes:'512x512',type:'image/png'}]})
+  const metadata=new MediaMetadata({title:file.name.replace(/\.[^.]+$/,''),artwork:[{src:new URL('./icons/512x512.png',location.href).href,sizes:'512x512',type:'image/png'}]})
+  const present=()=>{session.metadata=metadata}
+  present()
+  p.addEventListener('play',present)
   const actions:MediaSessionAction[]=['play','pause','stop','seekto','seekbackward','seekforward']
   for(const action of actions)try{session.setActionHandler(action,d=>{
     if(action==='play')void p.play()
     else if(action==='pause')p.pause()
-    else if(action==='stop'){p.pause();p.currentTime=0;session.playbackState='none'}
-    else p.currentTime=Math.max(0,Math.min(p.duration||0,d.seekTime??p.currentTime+(action==='seekbackward'?-1:1)*(d.seekOffset??5)))
+    else if(action==='stop'){p.pause();p.currentTime=0;session.metadata=null;session.playbackState='none';p.dispatchEvent(new Event('systemseek'))}
+    else {p.currentTime=Math.max(0,Math.min(p.duration||0,d.seekTime??p.currentTime+(action==='seekbackward'?-1:1)*(d.seekOffset??5)));p.dispatchEvent(new Event('systemseek'))}
   })}catch{}
-  return ()=>{for(const action of actions)try{session.setActionHandler(action,null)}catch{};session.metadata=null}
+  return ()=>{p.removeEventListener('play',present);for(const action of actions)try{session.setActionHandler(action,null)}catch{};session.metadata=null}
  },[file])
  const info=React.useMemo(()=>{
   if(!rows.length)return null

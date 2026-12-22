@@ -5,13 +5,13 @@ const stages:Record<string,string>={
  model:'טוען מודל',initialize:'מאתחל מנוע',tuning:'מזהה גובה צליל',cqt:'מעבד תדרים',
  inference:'מנתח',decoding:'מפענח רצף אקורדים',spectrogram:'מעבד תדרים',complete:'מסיים'
 }
-export const nativeAndroid=import.meta.env.VITE_FLOW_NATIVE==='1'
+export const nativeEngine=import.meta.env.VITE_FLOW_NATIVE==='1'
 let nextJob=0
 function run(path:string,pcm:Float32Array,signal:AbortSignal,compact:boolean,progress:(text:string)=>void){
  return new Promise<any>((resolve,reject)=>{
   signal.throwIfAborted()
-  const bridge=nativeAndroid?(window as any).FlowORT:null
-  if(nativeAndroid&&!bridge)throw Error('חיבור למנוע המקומי אינו זמין. יש לעדכן את Android System WebView')
+  const bridge=nativeEngine?(window as any).FlowORT:null
+  if(nativeEngine&&!bridge)throw Error('חיבור למנוע המקומי אינו זמין. יש לבדוק את גרסת WebView ואת התקנת האפליקציה')
   const job=++nextJob
   const worker=new Worker(path,{type:'module'})
   let timer:ReturnType<typeof setTimeout>

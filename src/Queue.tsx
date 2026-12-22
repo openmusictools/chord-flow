@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react'
-import {sources,readSource,isCharging,notify,type Source} from './platform'
+import {installed,sources,readSource,isCharging,notify,type Source} from './platform'
 import {analyze} from './analysis'
 type Item=Source&{state:string}
 const key='flow-queue-1'
@@ -12,6 +12,9 @@ const pending='ממתין'
 function update(){
  localStorage.setItem(key,JSON.stringify(entries))
  window.dispatchEvent(new Event('queue-change'))
+}
+export function resumeChargingQueue(){
+ if(installed()&&charging&&entries.some(e=>e.state===pending)){running=true;void pump()}
 }
 export function foregroundAnalysis(on:boolean){
  foreground=on
@@ -73,6 +76,7 @@ export function Queue(){
     if(!entries.some(e=>e.path===item.path))entries.push({...item,state:pending})
    }
    update()
+   resumeChargingQueue()
   }catch{alert('לא ניתן לגשת לקבצים')}
  }
  return <>
