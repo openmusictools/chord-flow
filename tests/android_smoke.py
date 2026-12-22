@@ -25,7 +25,9 @@ def snapshot(name):
 
 def wait_text(name, words):
     for _ in range(10):
-        shell("uiautomator", "dump", "/sdcard/chord.xml")
+        if b"dumped" not in adb("shell","uiautomator","dump","/sdcard/chord.xml",check=False).lower():
+            time.sleep(1)
+            continue
         xml = shell("cat", "/sdcard/chord.xml")
         (report / (name + ".xml")).write_text(xml)
         try:
@@ -55,7 +57,10 @@ try:
     shell("svc", "data", "disable")
     shell("input", "keyevent", "82")
     print(shell("am", "start", "-W", "-n", package + "/org.openmusictools.chordflow." + ("CheckWebView" if package.endswith((".beta03",".native03")) else "MainActivity")))
-    if package.endswith(".native03"):
+    if os.getenv("EXPECT_LEGACY")=="true":
+        wait_text("legacy",["יש לעדכן או להפעיל"])
+        print("WebView update prompt shown before startup")
+    elif package.endswith(".native03"):
         import wave, math, struct
         with wave.open("CFtest.wav", "wb") as wav:
             wav.setparams((1,2,22050,0,"NONE","NONE"))

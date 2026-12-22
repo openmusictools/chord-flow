@@ -1,0 +1,34 @@
+name: Test Windows portable and installer
+on:
+  push:
+    branches: [dev/flow-1]
+    paths: ['.github/workflows/windows-check.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - name: Get Windows packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run watch 51077546102 --repo "$env:GITHUB_REPOSITORY" --interval 30
+          gh run download 51077546102 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Windows-x64 -D installer
+          gh run download 51077546102 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Standalone-WebView2-required -D portable
+      - run: |
+          function Test-Window($exe) {
+            $proc = Start-Process $exe -PassThru
+            Start-Sleep -Seconds 8
+            $proc.Refresh()
+            if ($proc.HasExited -or !$proc.MainWindowHandle -or !$proc.Responding) { throw "No responding window for $exe" }
+            $proc.CloseMainWindow()
+            if (!$proc.WaitForExit(8000)) { throw "Did not exit" }
+          }
+          Test-Window (Resolve-Path portable/app.exe).Path
+          $dest = "$env:RUNNER_TEMP\Flow"
+          $setup = (Get-ChildItem installer/*.exe)[0].FullName
+          Start-Process $setup -ArgumentList "/S /D=$dest" -Wait
+          if (!(Test-Path "$dest/flow.installed")) { throw "Missing install marker" }
+          Test-Window "$dest/app.exe"

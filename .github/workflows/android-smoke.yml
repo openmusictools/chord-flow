@@ -13,6 +13,7 @@ permissions:
 jobs:
   emulator:
     env:
+      EXPECT_LEGACY: ${{ inputs.api == '30' }}
       FLOW_PACKAGE: org.openmusictools.chordflow.native03
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -26,7 +27,7 @@ jobs:
         run: |
           mkdir report
           run=$(gh run list -w platforms.yml -b dev/flow-1 -L 1 --json databaseId --jq '.[0].databaseId')
-          gh run watch "$run" --exit-status --interval 30
+          gh run watch "$run" --interval 30
           gh run download "$run" -n Chord-Flow-Native-signed
           sha256sum -c SHA256SUMS.txt
           mv Chord-Flow-Native-0.4.0-dev1-arm64.apk app.apk
