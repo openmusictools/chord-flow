@@ -86,3 +86,5 @@ export async function background(active:boolean,preventSleep=false){
 
 export const hot=async()=>mobile?Boolean(await call('hot')):false
 export const windows=desktop
+export const mediaCommand=(params:object)=>call('player',params)
+export const android=!!mobile

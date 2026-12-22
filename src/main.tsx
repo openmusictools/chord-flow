@@ -1,3 +1,4 @@
+import {assign,PlayBar,LocalPlayer,type Player} from './Player'
 import {Menu} from './Menu'
 import {foregroundAnalysis,resumeChargingQueue} from './Queue'
 import {saveText,connect,nativeFiles,sources,readSource} from './platform'
@@ -50,7 +51,15 @@ function App(){
  const [rows,set]=useState<Segment[]>([]),[file,select]=useState<File>(),[time,seek]=useState(0)
  const [status,msg]=useState(''),[shift,transpose]=useState(0),[simple,toggle]=useState(false)
  const [full,show]=useState(false),[pin,lock]=useState(''),[busy,loading]=useState(false)
- const player=useRef<HTMLAudioElement>(null)
+ const audio=useRef<HTMLAudioElement>(null)
+ const player=useRef<Player|null>(null)
+ const [hidden,hide]=useState(localStorage.getItem('private')==='yes')
+ const [tags,setTags]=useState<{title?:string,artist?:string,album?:string}>({})
+ useEffect(()=>{
+  const tags=(e:Event)=>{const {title,artist,album}=(e as CustomEvent).detail;setTags(prev=>prev.title===title&&prev.artist===artist&&prev.album===album?prev:{title,artist,album})}
+  window.addEventListener('flow-tags',tags)
+  return ()=>window.removeEventListener('flow-tags',tags)
+ },[])
  const [raw,setRaw]=useState<{beats:number[],downbeats:number[],duration:number}|null>(null),[override,setMeter]=useState(0)
  const grid=React.useMemo(()=>raw?rhythmGrid(raw,override):null,[raw,override])
  const job=useRef<AbortController|null>(null)
@@ -78,10 +87,8 @@ function App(){
   const {signal}=controller
   report('');loading(true)
   if(!retry){
-   const p=player.current!
-   p.pause()
-   if(p.src)URL.revokeObjectURL(p.src)
-   p.src=URL.createObjectURL(f)
+   setTags({})
+   assign(player,audio.current!,f)
    chordKey.current=''
    setRaw(null);setMeter(0);warn('');markLimited(false)
    select(f);set([]);seek(0);lock('');transpose(0)
@@ -132,9 +139,11 @@ function App(){
  }
  useEffect(()=>{
   const p=player.current!
+  localStorage.setItem('private',hidden?'yes':'no')
+  if(p instanceof LocalPlayer){p.privacy(hidden);return}
   if(!file||!navigator.mediaSession||!window.MediaMetadata)return
   const session=navigator.mediaSession
-  const metadata=new MediaMetadata({title:file.name.replace(/\.[^.]+$/,''),artwork:[{src:new URL('./icons/512x512.png',location.href).href,sizes:'512x512',type:'image/png'}]})
+  const metadata=new MediaMetadata({title:hidden?"Chord Flow":file.name.replace(/\.[^.]+$/,''),artwork:[{src:new URL('./icons/512x512.png',location.href).href,sizes:'512x512',type:'image/png'}]})
   const present=()=>{session.metadata=metadata}
   present()
   p.addEventListener('play',present)
@@ -146,16 +155,16 @@ function App(){
     else {p.currentTime=Math.max(0,Math.min(p.duration||0,d.seekTime??p.currentTime+(action==='seekbackward'?-1:1)*(d.seekOffset??5)));p.dispatchEvent(new Event('systemseek'))}
   })}catch{}
   return ()=>{p.removeEventListener('play',present);for(const action of actions)try{session.setActionHandler(action,null)}catch{};session.metadata=null}
- },[file])
+ },[file,hidden])
  const info=React.useMemo(()=>{
   if(!rows.length)return null
   const durations=new Map<string,number>()
   for(const [a,b,c] of rows)if(c!=='N')durations.set(c,(durations.get(c)||0)+b-a)
   const length=rows[rows.length-1][1]
-  return <><p>{file?.name}</p><p>{durations.size} אקורדים שונים · {length.toFixed(1)} שניות</p>
+  return <><p>{file?.name}</p><p>{[tags.title,tags.artist,tags.album].filter(Boolean).join(' · ')}</p><p>סולם מקור משוער {notation(estimate(rows,0),sol)} {grid&&' · משקל '+grid.meter+'/4'}</p><p>{durations.size} אקורדים שונים · {length.toFixed(1)} שניות</p>
    {grid&&<p>{grid.bpm??'—'} BPM · {grid.beats.length} פעימות · {grid.bars.length} תיבות</p>}
    {[...durations].sort((x,y)=>y[1]-x[1]).map(([ch,t])=><p key={ch}><bdi dir="ltr">{notation(label(ch,shift,false),sol)}</bdi> · {t.toFixed(1)} שניות ({Math.round(t/length*100)}%)</p>)}</>
- },[rows,grid,sol,shift,file])
+ },[rows,grid,sol,shift,file,tags])
  const sync=React.useCallback((t:number)=>seek(old=>{
    if(player.current?.paused||activeIndex(starts,t)!==activeIndex(starts,old))return t
    if(grid&&activeIndex(grid.beats,t)!==activeIndex(grid.beats,old))return t
@@ -169,7 +178,7 @@ function App(){
  <header><div className="brand"><img src="./flow.svg" width="46" height="46" alt=""/><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><button onClick={()=>show(true)}>מילון אקורדים</button>
  <button aria-label={light?'מצב כהה':'מצב בהיר'} onClick={()=>setLight(!light)}>{light?'☾':'☀'}</button>
 
- <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu {...{sol,change,manage,info}} open={load} theme={()=>setLight(!light)} dict={()=>show(true)}/></header>
+ <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu {...{sol,change,manage,info,hidden,hide}} open={load} theme={()=>setLight(!light)} dict={()=>show(true)}/></header>
  {!file?<section className="home"><div className="intro"><small dir="ltr">OPEN MUSIC TOOLS</small>
  <h1>האקורדים של השיר שלך</h1>
  <p>בחרו שיר כדי לזהות את האקורדים ולנגן איתו</p></div>
@@ -203,7 +212,7 @@ function App(){
  <aside><button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>
  {(pin||current)!=='—'&&<Lab light={light} chord={pin||current} full={false}/>}</aside></div>}</>}
  {!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
- <audio controls hidden={!file} ref={player} onTimeUpdate={e=>seek(e.currentTarget.currentTime)}/>
+ <audio hidden ref={audio}/>{file&&<PlayBar {...{player,file,seek}}/>}
  {full&&<dialog open><button onClick={()=>show(false)}>סגירה ×</button><Lab light={light} chord="" full/></dialog>}
  </main>
 }

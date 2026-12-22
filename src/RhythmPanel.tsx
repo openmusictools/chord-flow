@@ -1,9 +1,10 @@
+import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useMemo,useEffect,useRef} from 'react'
 import {activeIndex,beatSpan} from './rhythm.js'
 import {notation,label,type Segment} from './music'
 
 type Props={
- player:React.RefObject<HTMLAudioElement|null>,sol:boolean,
+ player:PlayerRef,sol:boolean,
  grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void

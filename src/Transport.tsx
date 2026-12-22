@@ -1,7 +1,8 @@
+import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useEffect,useState,type RefObject} from 'react'
 import type {Segment} from './music'
 
-export function Transport({player,rows,index,seek}:{player:RefObject<HTMLAudioElement|null>,rows:Segment[],index:number,seek:(t:number)=>void}){
+export function Transport({player,rows,index,seek}:{player:PlayerRef,rows:Segment[],index:number,seek:(t:number)=>void}){
  const [a,start]=useState<number>(),[b,end]=useState<number>()
  function jump(t:number){
    const p=player.current!
@@ -10,9 +11,12 @@ export function Transport({player,rows,index,seek}:{player:RefObject<HTMLAudioEl
  }
  useEffect(()=>{
    const p=player.current!
+   if(p instanceof LocalPlayer)p.loop(a,b)
+   function unloop(){start(undefined);end(undefined)}
+   p.addEventListener("unloop",unloop)
    let frame=0
    function tick(){
-     if(a!=null&&b!=null&&p.currentTime>=b)jump(a)
+     if(!(p instanceof LocalPlayer)&&a!=null&&b!=null&&p.currentTime>=b)jump(a)
      seek(p.currentTime)
      if(!p.paused)frame=requestAnimationFrame(tick)
    }
@@ -35,7 +39,7 @@ export function Transport({player,rows,index,seek}:{player:RefObject<HTMLAudioEl
    p.addEventListener('systemseek',systemSeek)
    p.addEventListener('play',play)
    document.addEventListener('keydown',key)
-   return ()=>{p.removeEventListener('systemseek',systemSeek);cancelAnimationFrame(frame);p.removeEventListener('play',play);document.removeEventListener('keydown',key)}
+   return ()=>{p.removeEventListener("unloop",unloop);p.removeEventListener('systemseek',systemSeek);cancelAnimationFrame(frame);p.removeEventListener('play',play);document.removeEventListener('keydown',key)}
  },[a,b,seek])
  return <nav dir="ltr" aria-label="ניווט ולולאה">
  <button disabled={index<=0} onClick={()=>jump(rows[index-1][0])}>הקודם</button>

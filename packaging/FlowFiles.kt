@@ -60,12 +60,22 @@ class FlowFiles(private val host: MainActivity) {
         picker?.invoke(list)
         picker=null
     }
+    private var playback:PlaybackService?=null
+    private val connection=object:ServiceConnection{
+        override fun onServiceConnected(name:ComponentName,binder:android.os.IBinder){
+            playback=(binder as PlaybackService.Local).service
+            playback?.changed={state->web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('flow-player',{detail:$state}))",null)}
+        }
+        override fun onServiceDisconnected(name:ComponentName){playback=null}
+    }
     private val powerEvents=object:BroadcastReceiver(){
         override fun onReceive(context:Context,intent:Intent){
             AnalysisService.signal?.invoke("flow-power")
         }
     }
     fun close(){
+        playback?.changed=null
+        runCatching{host.unbindService(connection)}
         runCatching{host.unregisterReceiver(powerEvents)}
         host.stopService(Intent(host,AnalysisService::class.java))
         AnalysisService.signal=null
@@ -81,6 +91,7 @@ class FlowFiles(private val host: MainActivity) {
     }
     fun attach(view:WebView){
         web=view
+        host.bindService(Intent(host,PlaybackService::class.java),connection,Context.BIND_AUTO_CREATE)
         AnalysisService.signal={name->view.evaluateJavascript("window.dispatchEvent(new Event('$name'))",null)}
         host.registerReceiver(powerEvents,IntentFilter().apply{
             addAction(Intent.ACTION_POWER_CONNECTED)
@@ -93,6 +104,14 @@ class FlowFiles(private val host: MainActivity) {
             fun reply(value:Any){r.postMessage(JSONObject().put("id",id).put("value",value).toString())}
             try{
                 when(q.getString("op")){
+                    "player" -> {
+                        if(q.getString("cmd")=="load"){
+                            val path=q.getString("path")
+                            require(path in grants || cr.persistedUriPermissions.any{it.uri.toString()==path&&it.isReadPermission})
+                        }
+                        checkNotNull(playback).command(q)
+                        reply(true)
+                    }
                     "save" -> {
                         check(saving==null)
                         val name=q.getString("name")

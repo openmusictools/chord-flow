@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Queue} from './Queue'
-import {saveText,installed,permissions,permission,readSource} from './platform'
+import {android,windows,saveText,installed,permissions,permission,readSource} from './platform'
 import {library,importLibrary,exportLibrary} from './cache.js'
 
 function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
@@ -35,7 +35,7 @@ const tips:Record<string,string>={
  battery:'חיסכון בסוללה עלול לעצור תור ארוך. בהגדרות הסוללה בחרו את Chord Flow Native והתירו פעילות ברקע. הפעולה עשויה להגביר צריכת חשמל.',
  notifications:'לאישור עדכונים על סיום שיר ועל סיום התור לחצו על ״אפשר״. ניתן להשתיק כל ערוץ בנפרד בהגדרות ההתראות.'
 }
-export function Menu({open,manage,sol,change,info,theme,dict}:any){
+export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict}:any){
  const [view,set]=useState('')
  const d=useRef<HTMLDialogElement>(null)
  const [,refreshInstall]=useState(0)
@@ -46,12 +46,18 @@ export function Menu({open,manage,sol,change,info,theme,dict}:any){
  <nav><button onClick={close} aria-label="סגירת תפריט">×</button>{view&&<button onClick={()=>set('')}>חזרה</button>}<strong>{view||'Chord Flow'}</strong></nav>
  {!view&&<>{items.map(x=><button key={x} onClick={()=>set(x)}>{x}</button>)}
  <button onClick={()=>change(!sol)}>שמות תווים · {sol?'דו רה מי':'ABC'}</button>
+ <label><input type="checkbox" checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
  <button onClick={theme}>החלפת מראה</button><button onClick={()=>{close();dict()}}>מילון אקורדים</button></>}
  {view==='ניתוחים שמורים'&&<Saved manage={manage} open={f=>{close();open(f)}}/>}
  {view==='תור ניתוח'&&installed()&&<Queue/>}
  {view==='מידע על השיר'&&info}
  {view==='הרשאות'&&permissions.map((p,i)=><section key={p}><p>{tips[p]}</p><button onClick={()=>permission(p).catch(()=>alert('יש לפתוח את הגדרות היישום ידנית'))}>{['גישה למוזיקה','פעילות ברקע','התראות'][i]}</button></section>)}
  {view==='עזרה'&&<>
+ <Guide/>
+ <p>במנהל הקבצים לחצו על השיר ובחרו ״פתח באמצעות״ ואז Chord Flow. אפשר לשנות בחירה קבועה בהגדרות יישומי ברירת המחדל של המכשיר.</p>
+ <p>פקדי המדיה מאפשרים להשהות, להמשיך ולדלג. בתפריט אפשר להסתיר את פרטי השיר מהמערכת. בשימוש באוזניות מומלץ לבדוק את עוצמת השמע לפני הנגינה.</p>
+ <p>לשמירת שיר מנותח בחרו JSON. לשימוש בגיליון בחרו CSV. פורמט LAB כולל זמני התחלה וסיום, ו־TXT מתאים לקריאה. ייבוא ספרייה מקבל רק JSON שיוצא דרך ״ניתוחים שמורים״.</p>
+ {installed()&&<p>לתור לילי בחרו קבצים ולחצו על הפעלה לפני כיבוי המסך. הימנעו מסגירת היישום. ניתוק מהמטען במצב טעינה בלבד משהה את התור. אם העיבוד נעצר פתחו את התור כדי להמשיך. באנדרואיד מומלץ לאפשר התראות ופעילות ברקע. ייתכנו מגבלות זמן של המערכת.</p>}
  <p>פתחו קובץ שמע מקומי. האקורדים יוצגו תחילה, ואחריהם הפעימות. המספרים ליד הנקודות מציינים תיבות. לחיצה על אקורד או פעימה מעבירה למקום המתאים.</p>
  <p>לחצו על A בתחילת קטע ועל B בסופו כדי לחזור עליו בלולאה. לביטול בחרו בניקוי לולאה. שינוי הסולם משפיע על התצוגה והייצוא בלבד.</p>
  <p>רווח לניגון ולהשהיה, חצים לדילוג של חמש שניות, M להשתקה. במקרה של כשל נסו שוב במקטעים. ייתכנו הבדלים בזמני המעברים.</p>
@@ -65,4 +71,10 @@ export function Menu({open,manage,sol,change,info,theme,dict}:any){
 function License({path}:{path:string}){
  const [text,set]=useState('')
  return <details onToggle={e=>{if(e.currentTarget.open&&!text)fetch('./'+path).then(r=>r.text()).then(set).catch(()=>set('לא זמין'))}}><summary dir="ltr">{path}</summary><pre dir="ltr">{text}</pre></details>
+}
+
+function Guide(){
+ const [missing,set]=useState(false)
+ const phone=android||(!windows&&matchMedia('(max-width:600px)').matches)
+ return missing?null:<video controls playsInline preload="metadata" aria-label="הדרכה קולית בעברית" style={{width:'100%',maxHeight:'42vh'}} src={'./guides/Chord-Flow-'+(phone?'phone':'desktop')+'.mp4'} onError={()=>set(true)}/>
 }

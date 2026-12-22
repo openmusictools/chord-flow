@@ -153,3 +153,7 @@ pre{white-space:pre-wrap;user-select:text}
  .options{font-size:12px}
  .drawer{padding-inline:9px}
 }
+.playbar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;font:13px var(--mono);margin-block:10px;padding:6px;background:var(--soft);border-radius:18px}
+.playbar input{flex:1;min-width:0;accent-color:#6654d9}
+.playbar button{min-width:36px;padding:8px}
+@media(max-width:300px){.playbar{font-size:11px;gap:3px}.playbar span:last-of-type{display:none}}
