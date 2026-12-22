@@ -94,7 +94,7 @@ pre{white-space:pre-wrap;user-select:text}
 .drawer{inset:0 auto 0 0;margin:0;width:min(390px,100%);max-width:none;height:100%;max-height:none;border-radius:0 20px 20px 0;padding:calc(16px + env(safe-area-inset-top)) 16px 32px;overflow:auto;overflow-wrap:anywhere}
 .drawer::backdrop{background:#15143670}
 .drawer>button,.drawer>label,.drawer>section{display:block;width:100%;margin:8px 0;text-align:start;padding:12px}
-.drawer>button{background:var(--soft);border-radius:14px}
+.drawer>button:not(.primary){background:var(--soft);border-radius:14px}
 .drawer>nav:first-child{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
 .import{cursor:pointer;color:var(--accent);position:relative;padding:8px}
 .import input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
@@ -178,3 +178,8 @@ pre{white-space:pre-wrap;user-select:text}
 .grant{display:inline-block;border-radius:12px;padding:2px 9px;margin-inline-start:6px;background:var(--wash);font-size:13px}
 .grant[data-yes=true]{background:#d7f6ec;color:#135845}
 .drawer progress{width:100%;accent-color:#6554dc}
+.drawer>button.queueAction{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;border-radius:15px;background:#5945cd;color:#fff;font-size:16px;font-weight:700}
+.drawer>button.queueAction:hover:not(:disabled){background:#4934bb}
+.drawer>button.queueAction:disabled{opacity:1;background:var(--wash);color:var(--muted);box-shadow:none;cursor:default}
+.drawer>button.queueAction:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.drawer>progress{display:block;margin-top:12px}

@@ -11,13 +11,22 @@ function hold(on:boolean){
  held=on
  void background(on,preventSleep).catch(()=>{held=false;progress='לא ניתן להפעיל עיבוד ברקע';update()})
 }
-window.addEventListener('flow-stop',()=>{running=false;controller?.abort();hold(false);update()})
-window.addEventListener('flow-power',async()=>{
- if(charging&&running){
-  if(!(await isCharging()))controller?.abort()
-  else void pump()
- }
-})
+let automatic=false,connected=false,paused=localStorage.getItem('queue-paused')==='yes'
+let probe=0
+function pauseQueue(){
+ paused=true;localStorage.setItem('queue-paused','yes')
+ running=false;automatic=false;progress='התור מושהה'
+ controller?.abort();update()
+}
+function startQueue(auto=false){
+ if(running||!entries.some(e=>e.state===pending))return
+ paused=false;localStorage.removeItem('queue-paused')
+ automatic=auto;running=true;progress='מכין את התור…'
+ update();void pump()
+}
+window.addEventListener('flow-stop',()=>{pauseQueue();hold(false)})
+window.addEventListener('flow-power',()=>void resumeChargingQueue())
+window.addEventListener('focus',()=>void resumeChargingQueue())
 let running=false,foreground=false,processing=false
 let charging=localStorage.getItem('charging')==='yes'
 let active:Item|undefined,controller:AbortController|undefined
@@ -40,9 +49,21 @@ window.addEventListener('flow-enqueue',e=>{
  update()
  resumeChargingQueue()
 })
-export function resumeChargingQueue(){
- if(installed()&&charging&&entries.some(e=>e.state===pending)){running=true;void pump()}
+export async function resumeChargingQueue(){
+ const current=++probe
+ if(!installed()||!charging)return
+ try{
+  const power=await isCharging()
+  if(current!==probe||!charging)return
+  connected=power
+  if(!power){
+   paused=false;localStorage.removeItem('queue-paused')
+   if(automatic){running=false;automatic=false;controller?.abort()}
+  }else if(!paused)startQueue(true)
+  update()
+ }catch{progress='לא ניתן לבדוק חיבור למטען. אפשר להפעיל ידנית';update()}
 }
+if(windows)setInterval(()=>{if(charging&&entries.some(e=>e.state===pending))void resumeChargingQueue()},10000)
 export function foregroundAnalysis(on:boolean){
  foreground=on
  if(!on&&!processing&&!running)hold(false)
@@ -56,18 +77,13 @@ async function pump(){
   while(running&&!foreground){
    const item=entries.find(e=>e.state===pending)
    if(!item){
-    running=false
+    running=false;automatic=false;progress=''
     void notify('queue','התור הסתיים. '+summary())
     break
    }
    if(await hot()){
     progress='ממתין להתקררות המכשיר'
     setTimeout(pump,30000)
-    break
-   }
-   if(charging&&!(await isCharging())){
-    progress='ממתין לחיבור מטען'
-    setTimeout(pump,15000)
     break
    }
    if(!running||foreground||!entries.includes(item))continue
@@ -89,7 +105,7 @@ async function pump(){
    }catch{
     if(!signal.aborted)item.state=savedKey?'אקורדים בלבד':'נכשל'
    }finally{
-    if(storageProblem){running=false;item.state='שגיאת אחסון'}
+    if(storageProblem){pauseQueue();item.state='שגיאת אחסון'}
     if(!signal.aborted)void notify('item',(localStorage.getItem('private')==='yes'?'Chord Flow':item.name)+' · '+item.state)
     active=undefined;controller=undefined;progress='';update()
    }
@@ -123,20 +139,21 @@ export function Queue({open}:{open:(file:File)=>void}){
  }}>מחק מהתור</button></nav>
  <label><input type="checkbox" checked={charging} onChange={e=>{
   charging=e.target.checked;localStorage.setItem('charging',charging?'yes':'no')
-  if(charging&&entries.some(e=>e.state===pending))running=true
-  update();void pump()
- }}/> הפעל ניתוח בעת טעינה בלבד</label>
+  if(!charging)automatic=false
+  paused=false;localStorage.removeItem('queue-paused')
+  update();void resumeChargingQueue()
+ }}/> הפעלה אוטומטית בחיבור למטען</label>
  {windows&&<label><input type="checkbox" checked={preventSleep} onChange={e=>{
   preventSleep=e.target.checked;localStorage.setItem('flow-awake',preventSleep?'yes':'no')
   if(held)void background(true,preventSleep)
   update()
  }}/> מניעת שינה בזמן עיבוד בלבד</label>}
- <button className="primary" disabled={!entries.length} onClick={()=>{
-  running=!running
-  if(!running){progress='';controller?.abort()}
-  else void pump()
-  update()
- }}>{running?'השהה':'הפעל ניתוח כעת'}</button>
+ <button className="primary queueAction" disabled={!running&&!entries.some(e=>e.state===pending)}
+ onClick={()=>running?pauseQueue():startQueue()}>
+ <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+ {running?<path d="M4 3h4v14H4zM12 3h4v14h-4z"/>:<path d="M5 2l13 8-13 8z"/>}</svg>
+ {running?'השהה':'הפעל ניתוח כעת'}</button>
+ {charging&&<small>{running?(automatic?'הופעל אוטומטית · יושהה בניתוק המטען':'הופעל ידנית · ימשיך גם ללא מטען'):paused?'מושהה עד להפעלה ידנית או חיבור מחדש':!connected?'אפשר להפעיל ידנית גם ללא מטען':''}</small>}
  <progress max={entries.length||1} value={doneCount()}/>
  <p>{summary()}</p><p>{foreground?'ממתין לניתוח ידני':progress}</p>
  {entries.map((e,i)=><div className="queueRow" key={e.path}>

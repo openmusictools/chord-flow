@@ -37,7 +37,7 @@ with sync_playwright() as p:
  page.wait_for_timeout(1700)
  page.get_by_role('button',name='נגינה',exact=True).click()
  page.wait_for_timeout(3700)
- page.locator('.track .chord').nth(2).click()
+ page.locator('.track .chord').nth(2).evaluate('button=>button.click()')
  page.wait_for_timeout(2300)
  page.locator('.songTitle button').click()
  page.wait_for_timeout(2400)
