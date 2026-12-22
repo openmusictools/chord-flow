@@ -1,0 +1,39 @@
+name: Record Hebrew screen guides
+on:
+  push:
+    branches: [dev/flow-1]
+    paths: ['guides/record.py', '.github/workflows/record.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51077645777
+          name: Hebrew-voice
+          path: /tmp/voices
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51077546102
+          name: Chord-Flow-Web
+          path: web-dist
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          pip install playwright numpy
+          python -m playwright install chromium
+          python -m http.server 5173 --bind 127.0.0.1 -d web-dist &
+          python guides/record.py phone
+          python guides/record.py desktop
+          for file in *.mp4; do ffprobe -v error -show_streams "$file"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-guides
+          path: '*.mp4'
+          if-no-files-found: error
