@@ -94,3 +94,14 @@ test('explicit details refresh leaves an older cache usable after interruption',
  assert.equal(fresh.chords.detail.frames,43)
  assert.equal((await lookup(bytes,assert.fail,undefined,undefined,true)).cached,true)
 })
+
+import {acceptNightResult,lookupRhythm as nightRhythm} from './src/cache.js'
+test('offline native job is reusable after wake without another inference',async()=>{
+ await clearCache()
+ const digest='f'.repeat(64)
+ await acceptNightResult(digest,{name:'לילה.wav',path:'content://night/2'},{chords:[[0,2,'A:min']],beats:[0,.5,1,1.5],downbeats:[0],duration:2})
+ const hit=await lookup(digest,assert.fail)
+ assert.equal(hit.cached,true)
+ assert.equal((await nightRhythm(hit.key,assert.fail)).cached,true)
+ assert.deepEqual((await library())[0].paths,['content://night/2'])
+})

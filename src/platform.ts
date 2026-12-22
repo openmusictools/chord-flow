@@ -100,3 +100,5 @@ export const hot=async()=>mobile?Boolean(await call('hot')):false
 export const windows=desktop
 export const mediaCommand=(params:object)=>call('player',params)
 export const android=!!mobile
+export const nativeQueue=android&&import.meta.env.VITE_FLOW_NATIVE==='1'
+export const night=(op:string,args:object={})=>call('night'+op,args)

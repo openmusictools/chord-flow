@@ -1,7 +1,8 @@
 import React,{useEffect,useState} from 'react'
-import {background,windows,hot,installed,sources,readSource,isCharging,notify,type Source} from './platform'
+import {night,nativeQueue,background,windows,hot,installed,sources,readSource,isCharging,notify,type Source} from './platform'
+import {acceptNightResult} from './cache.js'
 import {analyze} from './analysis'
-type Item=Source&{state:string}
+type Item=Source&{state:string,hash?:string}
 const key='flow-queue-1'
 let entries:Item[]=JSON.parse(localStorage.getItem(key)||'[]')
 let preventSleep=localStorage.getItem('flow-awake')==='yes'
@@ -13,7 +14,41 @@ function hold(on:boolean){
 }
 let automatic=false,connected:boolean|undefined,paused=localStorage.getItem('queue-paused')==='yes'
 let probe=0
+let nightActive=false,refreshing=false,refreshAgain=false
+async function syncNight(){
+ if(!nativeQueue)return
+ if(refreshing){refreshAgain=true;return}
+ refreshing=true
+ try{
+  const status=await night('Status')
+  for(const item of status.jobs as Item[]){
+   const e=entries.find(x=>x.path===item.path)
+   if(!e||e.state!==pending||item.state===pending)continue
+   if(item.hash){
+    const result=await night('Result',{hash:item.hash})
+    if(result)await acceptNightResult(item.hash,e,result)
+    e.hash=item.hash
+   }
+   e.state=item.state
+  }
+  nightActive=status.running
+  active=entries.find(e=>e.path===status.current)
+  if(status.running){running=true;progress=status.progress}
+  else if(!foreground){running=false;progress=status.progress}
+  update()
+ }catch{progress='סנכרון תוצאות הלילה נכשל. התוצאות נשמרו במכשיר';update()}
+ finally{refreshing=false;if(refreshAgain){refreshAgain=false;void syncNight()}}
+}
+export async function initQueue(){
+ if(nativeQueue){
+  await syncNight()
+  window.addEventListener('flow-night',syncNight)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncNight()})
+ }
+ await resumeChargingQueue()
+}
 function pauseQueue(){
+ if(nativeQueue){void night('Pause');nightActive=false;active=undefined}
  paused=true;localStorage.setItem('queue-paused','yes')
  running=false;automatic=false;progress='התור מושהה'
  controller?.abort();update()
@@ -68,11 +103,24 @@ if(windows)setInterval(()=>{if(charging&&entries.some(e=>e.state===pending))void
 export function foregroundAnalysis(on:boolean){
  foreground=on
  if(!on&&!processing&&!running)hold(false)
- if(on){hold(true);controller?.abort()}
+ if(on){
+  if(nativeQueue&&nightActive){void night('Pause');nightActive=false}
+  hold(true);controller?.abort()
+ }
  else void pump()
 }
 async function pump(){
  if(!running||processing||foreground)return
+ if(nativeQueue){
+  if(nightActive)return
+  nightActive=true
+  try{
+   await night('Start',{items:entries,automatic,hidden:localStorage.getItem('private')==='yes'})
+   await syncNight()
+  }catch{nightActive=false;running=false;progress='לא ניתן להפעיל את שירות הלילה. פתחו את האפליקציה ולחצו על הפעלה.';update()}
+  finally{if(!foreground)hold(false)}
+  return
+ }
  processing=true
  try{
   while(running&&!foreground){
@@ -132,14 +180,15 @@ export function Queue({open}:{open:(file:File)=>void}){
  }
  return <>
  <p>ניתוח ללא השמעה, שיר אחד בכל פעם. יש להשאיר את היישום פתוח. כיבוי המסך עשוי להשהות את העיבוד.</p>
- <nav><button onClick={add}>הוסף</button>
+ <nav><button disabled={nativeQueue&&running} onClick={add}>הוסף</button>
  <button onClick={()=>set(checked.length?[]:entries.map(e=>e.path))}>{checked.length?'בטל בחירה':'בחר הכול'}</button>
- <button disabled={!checked.length} onClick={()=>{
+ <button disabled={!checked.length||(nativeQueue&&running)} onClick={()=>{
   if(active&&checked.includes(active.path))controller?.abort()
   entries=entries.filter(e=>!checked.includes(e.path));set([]);update()
  }}>מחק מהתור</button></nav>
  <label><input type="checkbox" checked={charging} onChange={e=>{
   charging=e.target.checked;localStorage.setItem('charging',charging?'yes':'no')
+  if(!charging&&automatic&&nativeQueue)pauseQueue()
   if(!charging)automatic=false
   paused=false;localStorage.removeItem('queue-paused')
   update();void resumeChargingQueue()
@@ -160,11 +209,11 @@ export function Queue({open}:{open:(file:File)=>void}){
  {entries.map((e,i)=><div className="queueRow" key={e.path}>
   <label><input type="checkbox" checked={checked.includes(e.path)} onChange={ev=>set(ev.target.checked?[...checked,e.path]:checked.filter(p=>p!==e.path))}/>{e.name}</label>
   <small>{active===e?'מנתח':e.state}</small>
-  {i>0&&<button onClick={()=>{entries.splice(i,1);entries.unshift(e);update()}}>לראש התור</button>}
+  {i>0&&!(nativeQueue&&running)&&<button onClick={()=>{entries.splice(i,1);entries.unshift(e);update()}}>לראש התור</button>}
   {(done(e)||e.state==='אקורדים בלבד')&&<button onClick={async()=>{
    try{open(await readSource(e))}catch{alert('הקובץ אינו זמין. יש לפתוח אותו ידנית.')}
   }}>פתיחה</button>}
-  {!done(e)&&e.state!==pending&&<button onClick={()=>{e.state=pending;update()}}>נסה שוב</button>}
+  {!done(e)&&e.state!==pending&&!(nativeQueue&&running)&&<button onClick={()=>{e.state=pending;update()}}>נסה שוב</button>}
  </div>)}
  </>
 }

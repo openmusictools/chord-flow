@@ -1,7 +1,7 @@
 import {assign,PlayBar,LocalPlayer,type Player} from './Player'
 import {Menu} from './Menu'
-import {foregroundAnalysis,resumeChargingQueue} from './Queue'
-import {notify,connect,nativeFiles,sources,readSource} from './platform'
+import {foregroundAnalysis,initQueue} from './Queue'
+import {nativeQueue,night,notify,connect,nativeFiles,sources,readSource} from './platform'
 import {notation} from './music'
 import {missing} from './check'
 import {Offline} from './Offline'
@@ -68,7 +68,7 @@ function App(){
      if(busy)return alert("יש להמתין לסיום הניתוח")
    const count=await cacheCount()
      if(!count)return alert('המטמון ריק')
-     if(confirm('מחיקת כל הניתוחים השמורים ('+count+')? בפתיחה הבאה השירים ינותחו מחדש.'))await clearCache()
+     if(confirm('מחיקת כל הניתוחים השמורים ('+count+')? בפתיחה הבאה השירים ינותחו מחדש.')){if(nativeQueue)await night('Clear');await clearCache()}
    }catch{alert('לא ניתן לגשת למטמון')}
  }
  const starts=React.useMemo(()=>rows.map(r=>r[0]),[rows])
@@ -129,7 +129,7 @@ function App(){
   window.addEventListener('flow-stop',stop)
   return ()=>window.removeEventListener('flow-stop',stop)
  },[])
- useEffect(()=>{void connect(f=>loadRef.current(f)).then(resumeChargingQueue)},[])
+ useEffect(()=>{void connect(f=>loadRef.current(f)).then(initQueue)},[])
  async function pick(){
   if(!nativeFiles)return picker.current?.click()
   try{

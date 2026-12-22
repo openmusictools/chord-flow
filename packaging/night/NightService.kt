@@ -1,0 +1,145 @@
+package org.openmusictools.chordflow
+
+import android.app.*
+import android.content.*
+import android.net.Uri
+import android.os.*
+import org.json.*
+import java.io.File
+import java.util.concurrent.*
+import java.util.concurrent.atomic.AtomicInteger
+
+// No Activity, browser, JS timers, or network are required to advance the queue.
+class NightService:Service(){
+    companion object {
+        private val generation=AtomicInteger()
+        private val worker=Executors.newSingleThreadExecutor()
+        @Volatile var running=false
+        @Volatile var progress=""
+        @Volatile var current=""
+        @Volatile var signal:(()->Unit)?=null
+        fun prefs(ctx:Context)=ctx.getSharedPreferences("night-v1",Context.MODE_PRIVATE)
+        fun pause(ctx:Context){
+            generation.incrementAndGet()
+            running=false
+            current="";progress=""
+            ctx.stopService(Intent(ctx,NightService::class.java))
+            signal?.invoke()
+        }
+        fun snapshot(ctx:Context)=JSONObject().put("running",running).put("progress",progress)
+            .put("current",current).put("jobs",JSONArray(prefs(ctx).getString("jobs","[]")!!))
+        fun start(ctx:Context,items:JSONArray,automatic:Boolean,hidden:Boolean){
+            val next=generation.incrementAndGet()
+            check(prefs(ctx).edit().putString("jobs",items.toString()).commit())
+            val intent=Intent(ctx,NightService::class.java).putExtra("auto",automatic)
+                .putExtra("private",hidden).putExtra("generation",next)
+            if(Build.VERSION.SDK_INT>=26)ctx.startForegroundService(intent) else ctx.startService(intent)
+            running=true
+        }
+    }
+    private var wake:PowerManager.WakeLock?=null
+    private var mine=0
+    private val handler=Handler(Looper.getMainLooper())
+    private val nm by lazy {getSystemService(NotificationManager::class.java)}
+    private val power by lazy {getSystemService(PowerManager::class.java)}
+    private val open by lazy {PendingIntent.getActivity(this,3,Intent(this,CheckWebView::class.java),PendingIntent.FLAG_IMMUTABLE)}
+    private fun note(channel:String,title:String,text:String):Notification.Builder{
+        if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel(channel,title,NotificationManager.IMPORTANCE_LOW))
+        val b=if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,channel) else Notification.Builder(this)
+        return b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText(text).setContentIntent(open).setOnlyAlertOnce(true)
+    }
+    private fun ongoing(text:String):Notification{
+        val stop=PendingIntent.getService(this,4,Intent(this,NightService::class.java).setAction("pause"),PendingIntent.FLAG_IMMUTABLE)
+        return note("analysis","Chord Flow · תור ניתוח",text).setOngoing(true)
+            .addAction(android.R.drawable.ic_media_pause,"השהיה",stop).build()
+    }
+    override fun onBind(intent:Intent?)=null
+    override fun onStartCommand(intent:Intent?,flags:Int,id:Int):Int{
+        if(intent?.action=="pause"){pause(this);return START_NOT_STICKY}
+        val token=intent?.getIntExtra("generation",-1)?:-1
+        startForeground(43,ongoing("מכין את התור"))
+        if(generation.get()!=token){stopSelf(id);return START_NOT_STICKY}
+        mine=token
+        val auto=intent?.getBooleanExtra("auto",false)==true
+        val hidden=intent?.getBooleanExtra("private",false)==true
+        if(wake==null){
+            wake=power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"ChordFlow:night").apply{acquire(21600000L)}
+            handler.postDelayed({pause(this)},21590000L)
+        }
+        worker.execute{
+            var message=""
+            try{process(token,auto,hidden)}
+            catch(_:CancellationException){message="התור מושהה"}
+            catch(e:Throwable){message="העיבוד הופסק · בדקו הרשאות ומקום פנוי";android.util.Log.e("FlowNight",e.javaClass.simpleName)}
+            finally{
+                handler.post{
+                    if(generation.get()==token){
+                        running=false;current="";progress=message
+                        signal?.invoke()
+                        stopSelf(id)
+                    }
+                }
+            }
+        }
+        return START_NOT_STICKY
+    }
+    private fun process(token:Int,auto:Boolean,hidden:Boolean){
+        val battery=getSystemService(BatteryManager::class.java)
+        var lastCheck=0L
+        fun guard(){
+            if(token!=generation.get())throw CancellationException()
+            val now=SystemClock.elapsedRealtime()
+            if(now-lastCheck>1500){
+                lastCheck=now
+                if(auto&&!battery.isCharging)throw CancellationException()
+                if(Build.VERSION.SDK_INT>=29&&power.currentThermalStatus>=PowerManager.THERMAL_STATUS_SEVERE)throw CancellationException()
+            }
+        }
+        val queue=JSONArray(prefs(this).getString("jobs","[]")!!)
+        var ok=0
+        for(i in 0 until queue.length()){
+            guard()
+            val item=queue.getJSONObject(i)
+            if(item.optString("state")!="ממתין"){
+                if(item.optString("state") in listOf("הושלם","כבר נשמר"))ok++
+                continue
+            }
+            val path=item.getString("path")
+            val uri=Uri.parse(path)
+            val title=if(hidden)"Chord Flow" else item.getString("name")
+            current=path
+            val engine=NightAnalysis(this,::guard){stage->
+                guard()
+                progress=stage
+                android.util.Log.i("FlowNight","item $i $stage")
+                runCatching{nm.notify(43,ongoing("${i+1}/${queue.length()} · $stage"))}
+                signal?.invoke()
+            }
+            try{
+                require(filesDir.usableSpace>64L*1024*1024)
+                val hash=engine.digest(uri)
+                item.put("hash",hash)
+                item.put("state",engine.process(uri,hash))
+                ok++
+            }catch(e:CancellationException){throw e}
+             catch(e:Exception){
+                if(filesDir.usableSpace<=64L*1024*1024)throw e
+                android.util.Log.w("FlowNight",e.javaClass.simpleName)
+                item.put("state",if(File(filesDir,"night/"+item.optString("hash")+".json").exists())"אקורדים בלבד" else "נכשל")
+            }
+            guard()
+            check(prefs(this).edit().putString("jobs",queue.toString()).commit())
+            android.util.Log.i("FlowNight","item $i "+item.optString("state"))
+            runCatching{nm.notify(300+i,note("item","ניתוח קובץ",title+" · "+item.getString("state")).setAutoCancel(true).build())}
+            signal?.invoke()
+        }
+        runCatching{nm.notify(2,note("queue","סיום התור","הושלמו $ok מתוך "+queue.length()).setAutoCancel(true).build())}
+    }
+    override fun onTimeout(startId:Int,fgsType:Int){pause(this)}
+    override fun onDestroy(){
+        if(generation.compareAndSet(mine,mine+1))running=false
+        handler.removeCallbacksAndMessages(null)
+        wake?.let{if(it.isHeld)it.release()}
+        super.onDestroy()
+    }
+}

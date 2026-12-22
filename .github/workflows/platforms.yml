@@ -129,10 +129,12 @@ jobs:
           unzip -Z1 unsigned.apk > files.txt
           grep '^lib/arm64-v8a/libonnxruntime.so$' files.txt
           grep '^lib/arm64-v8a/libonnxruntime4j_jni.so$' files.txt
+          grep -F "lib/arm64-v8a/libflownight.so" files.txt
+          grep -F "assets/night/p50.bin" files.txt
           ! grep -E 'ort-wasm.*wasm$' files.txt
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt" dump badging unsigned.apk > metadata.txt
-          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='40005'" metadata.txt
+          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='40006'" metadata.txt
           grep -F "application-label:'Chord Flow Native'" metadata.txt
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -164,7 +166,7 @@ jobs:
           PASS=$(printf %s "$PASS" | tr -d '[:space:]')
           test "$PASS" = "$KEY_PASS"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          apk=Chord-Flow-Native-0.4.0-dev5-arm64.apk
+          apk=Chord-Flow-Native-0.4.0-dev6-arm64.apk
           "$tools/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
           "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$ALIAS" --ks-pass env:PASS --key-pass env:KEY_PASS --out "$apk" aligned.apk
           "$tools/apksigner" verify --verbose --print-certs "$apk" > cert.txt

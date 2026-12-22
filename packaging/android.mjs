@@ -22,7 +22,7 @@ const gradle=dir+'/../../build.gradle.kts'
 const original=readFileSync(gradle,'utf8')
 if(!original.includes('onnxruntime-android')){
  const updated=original.replace('applicationId = "org.openmusictools.chordflow"','applicationId = "org.openmusictools.chordflow.native03"')
-  .replace(/versionCode = .*/, 'versionCode = 40005')
+  .replace(/versionCode = .*/, 'versionCode = 40006')
   .replace('dependencies {','dependencies {\n    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")\n    implementation("androidx.webkit:webkit:1.12.1")')
  if(!updated.includes('chordflow.native03"'))throw Error('Unexpected Gradle app ID')
  writeFileSync(gradle,updated)
@@ -66,3 +66,19 @@ if(!xml.includes('android.intent.action.SEND')){
  </intent-filter>`)
  writeFileSync(manifest,xml)
 }
+
+// Night jobs have no dependency on WebView assets, JS or network.
+import {execFileSync} from 'node:child_process'
+for(const file of ['NightAnalysis','NightAudio','NightService'])
+ copyFileSync('packaging/night/'+file+'.kt',kotlin+'/'+file+'.kt')
+execFileSync(process.execPath,['packaging/night/plans.mjs',dir+'/assets/night'],{stdio:'inherit'})
+const abi=dir+'/jniLibs/arm64-v8a'
+mkdirSync(abi,{recursive:true})
+const host=process.platform==='darwin'?'darwin-x86_64':process.platform==='win32'?'windows-x86_64':'linux-x86_64'
+const clang=process.env.NDK_HOME+'/toolchains/llvm/prebuilt/'+host+'/bin/clang++'+(process.platform==='win32'?'.exe':'')
+execFileSync(clang,['--target=aarch64-linux-android24','-std=c++17','-O3','-ffp-contract=off','-fPIC','-shared','-static-libstdc++','-Wl,-z,max-page-size=16384','-Wl,-soname,libflownight.so','-s','packaging/night/engine.cpp','-o',abi+'/libflownight.so'],{stdio:'inherit'})
+if(!xml.includes('.NightService')){
+ xml=xml.replace('</application>','<service android:name=".NightService" android:exported="false" android:foregroundServiceType="dataSync"/></application>')
+ writeFileSync(manifest,xml)
+}
+writeFileSync(dir+'/../../flow.pro','-keep class org.openmusictools.chordflow.NightDSP { *; }\n',{flag:'a'})

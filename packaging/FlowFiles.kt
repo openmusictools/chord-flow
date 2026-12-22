@@ -83,6 +83,7 @@ class FlowFiles(private val host: MainActivity) {
         runCatching{host.unbindService(connection)}
         runCatching{host.unregisterReceiver(powerEvents)}
         host.stopService(Intent(host,AnalysisService::class.java))
+        NightService.signal=null
         AnalysisService.signal=null
         pool.shutdown();web=null
     }
@@ -115,6 +116,9 @@ class FlowFiles(private val host: MainActivity) {
     fun attach(view:WebView){
         web=view
         host.bindService(Intent(host,PlaybackService::class.java),connection,Context.BIND_AUTO_CREATE)
+        NightService.signal={
+            host.runOnUiThread {web?.evaluateJavascript("window.dispatchEvent(new Event('flow-night'))",null)}
+        }
         AnalysisService.signal={name->view.evaluateJavascript("window.dispatchEvent(new Event('$name'))",null)}
         host.registerReceiver(powerEvents,IntentFilter().apply{
             addAction(Intent.ACTION_POWER_CONNECTED)
@@ -127,6 +131,33 @@ class FlowFiles(private val host: MainActivity) {
             fun reply(value:Any){r.postMessage(JSONObject().put("id",id).put("value",value).toString())}
             try{
                 when(q.getString("op")){
+                    "nightStart" -> {
+                        val items=q.getJSONArray("items")
+                        val stored=cr.persistedUriPermissions.filter{it.isReadPermission}.map{it.uri.toString()}.toSet()
+                        for(i in 0 until items.length()){
+                            val item=items.getJSONObject(i)
+                            val path=item.getString("path")
+                            if(item.getString("state")=="ממתין"&&path !in grants&&path !in stored)item.put("state","נדרשת בחירה מחדש")
+                        }
+                        NightService.start(host,items,q.optBoolean("automatic"),q.optBoolean("hidden"))
+                        reply(true)
+                    }
+                    "nightPause" -> {NightService.pause(host);reply(true)}
+                    "nightStatus" -> reply(NightService.snapshot(host))
+                    "nightResult" -> {
+                        val hash=q.getString("hash")
+                        require(hash.matches(Regex("[a-f0-9]{64}")))
+                        pool.execute{
+                            val value=runCatching{JSONObject(java.io.File(host.filesDir,"night/$hash.json").readText())}.getOrNull()
+                            host.runOnUiThread{reply(value?:JSONObject.NULL)}
+                        }
+                    }
+                    "nightClear" -> {
+                        require(!NightService.running)
+                        java.io.File(host.filesDir,"night").listFiles()?.forEach{it.delete()}
+                        NightService.prefs(host).edit().clear().apply()
+                        reply(true)
+                    }
                     "player" -> {
                         if(q.getString("cmd")=="load"){
                             val path=q.getString("path")
