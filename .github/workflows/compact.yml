@@ -1,7 +1,14 @@
 name: Compact Windows installer
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Platform build ID
+        required: true
+        type: string
 permissions:
   contents: read
+  actions: read
 jobs:
   compact:
     runs-on: ubuntu-latest
@@ -11,24 +18,47 @@ jobs:
           persist-credentials: false
       - name: Package standalone build with NSIS
         env:
+          BUILD: ${{ inputs.build }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sudo apt-get update -q
           sudo apt-get install -y nsis
           version=$(jq -r .version src-tauri/tauri.conf.json)
-          gh release download "v$version-preview.1" -p Chord-Flow-Standalone-WebView2-required.zip -p SHA256SUMS.txt
-          grep '  Chord-Flow-Standalone-WebView2-required.zip$' SHA256SUMS.txt | sha256sum -c -
-          unzip Chord-Flow-Standalone-WebView2-required.zip app.exe
+          [[ "$BUILD" =~ ^[0-9]+$ ]]
+          gh run watch "$BUILD" --interval 30
+          gh run download "$BUILD" -n Chord-Flow-Standalone-WebView2-required
+          test -s onnxruntime.dll
           stat -c '%n %s' app.exe
           mkdir downloads
-          makensis -NOCD "-DVERSION=$version" packaging/compact.nsi
+          makensis -NOCD "-DVERSION=$version" "-DFILEVERSION=${version/-dev./.}" packaging/compact.nsi
           stat -c '%n %s' downloads/*.exe
           test "$(stat -c %s downloads/Chord-Flow-Windows-x64-Compact.exe)" -lt 30000000
           7z x downloads/*.exe -overify
+          cmp onnxruntime.dll verify/onnxruntime.dll
           cmp app.exe 'verify/Chord Flow.exe'
       - uses: actions/upload-artifact@v4
         with:
           name: Chord-Flow-Compact
           path: downloads/*.exe
           if-no-files-found: error
+
+  smoke:
+    needs: compact
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Chord-Flow-Compact
+      - run: |
+          $dest = "$env:RUNNER_TEMP\Compact"
+          Start-Process .\Chord-Flow-Windows-x64-Compact.exe -ArgumentList "/S /D=$dest" -Wait
+          if (!(Test-Path "$dest/flow.installed")) { throw "Missing marker" }
+          if (!(Test-Path "HKCU:\Software\Classes\ChordFlowCompact.Audio\shell\open\command")) { throw "Missing Open With" }
+          $p = Start-Process "$dest/Chord Flow.exe" -PassThru
+          Start-Sleep -Seconds 8
+          $p.Refresh()
+          if ($p.HasExited -or !$p.MainWindowHandle -or !$p.Responding) { throw "Window unavailable" }
+          $p.CloseMainWindow()
+          $p.WaitForExit(8000)
+          Start-Process "$dest/Uninstall Chord Flow.exe" -ArgumentList /S -Wait
