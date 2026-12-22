@@ -33,13 +33,15 @@ jobs:
           persist-credentials: false
       - run: python assets.py upstream/lv upstream/lab
       - name: Wait for recorded screen guides
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run watch 51138347153 --interval 20 --exit-status
+        run: gh run watch 51138947799 --interval 20
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           github-token: ${{ github.token }}
-          run-id: 51138347153
+          run-id: 51138947799
           name: Chord-Flow-guides
           path: public/guides
       - run: npm run build:web

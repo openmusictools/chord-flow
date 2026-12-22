@@ -11,7 +11,7 @@ function hold(on:boolean){
  held=on
  void background(on,preventSleep).catch(()=>{held=false;progress='לא ניתן להפעיל עיבוד ברקע';update()})
 }
-let automatic=false,connected=false,paused=localStorage.getItem('queue-paused')==='yes'
+let automatic=false,connected:boolean|undefined,paused=localStorage.getItem('queue-paused')==='yes'
 let probe=0
 function pauseQueue(){
  paused=true;localStorage.setItem('queue-paused','yes')
@@ -55,6 +55,7 @@ export async function resumeChargingQueue(){
  try{
   const power=await isCharging()
   if(current!==probe||!charging)return
+  if(connected===false&&power){paused=false;localStorage.removeItem('queue-paused')}
   connected=power
   if(!power){
    paused=false;localStorage.removeItem('queue-paused')
