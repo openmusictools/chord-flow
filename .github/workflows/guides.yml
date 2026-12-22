@@ -1,0 +1,22 @@
+name: Hebrew tutorial narration
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/flow-1]
+    paths: ['guides/voice.py', '.github/workflows/guides.yml']
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 guides/voice.py
+        env:
+          GEMINI: ${{ secrets.GEMINI }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hebrew-voice
+          path: '*.wav'
