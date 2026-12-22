@@ -139,7 +139,7 @@ class FlowFiles(private val host: MainActivity) {
                             val path=item.getString("path")
                             if(item.getString("state")=="ממתין"&&path !in grants&&path !in stored)item.put("state","נדרשת בחירה מחדש")
                         }
-                        NightService.start(host,items,q.optBoolean("automatic"),q.optBoolean("hidden"))
+                        NightService.start(host,items,q.optBoolean("automatic"),q.optBoolean("hidden"),q.optBoolean("single"))
                         reply(true)
                     }
                     "nightPause" -> {NightService.pause(host);reply(true)}
@@ -150,6 +150,34 @@ class FlowFiles(private val host: MainActivity) {
                         pool.execute{
                             val value=runCatching{JSONObject(java.io.File(host.filesDir,"night/$hash.json").readText())}.getOrNull()
                             host.runOnUiThread{reply(value?:JSONObject.NULL)}
+                        }
+                    }
+                    "nightFrame" -> {
+                        val hash=q.getString("hash")
+                        require(hash.matches(Regex("[a-f0-9]{64}")))
+                        pool.execute{
+                            val scores=runCatching{
+                                val result=JSONObject()
+                                for((suffix,widths) in listOf("lv" to listOf(73,13,4,4,3,3),"bt" to listOf(1,1))){
+                                    val file=java.io.File(host.filesDir,"night/$hash.$suffix")
+                                    if(!file.exists())continue
+                                    java.io.RandomAccessFile(file,"r").use{data->
+                                        val total=data.length()/4/widths.sum()
+                                        val frame=q.getInt(suffix).toLong().coerceIn(0L,total-1)
+                                        var base=0L
+                                        val heads=JSONArray()
+                                        for(width in widths){
+                                            data.seek((base+frame*width)*4)
+                                            val values=JSONArray()
+                                            repeat(width){values.put(Float.fromBits(Integer.reverseBytes(data.readInt())).toDouble())}
+                                            heads.put(values);base+=total*width
+                                        }
+                                        result.put(suffix,heads)
+                                    }
+                                }
+                                result
+                            }.getOrNull()
+                            host.runOnUiThread{reply(scores?:false)}
                         }
                     }
                     "nightClear" -> {
@@ -211,18 +239,20 @@ class FlowFiles(private val host: MainActivity) {
                         val path=q.getString("path")
                         val uri=Uri.parse(path)
                         require(path in grants || cr.persistedUriPermissions.any{it.uri==uri&&it.isReadPermission})
+                        val metadataOnly=q.optBoolean("metadataOnly")
                         pool.execute{
                             try {
                                 val digest=java.security.MessageDigest.getInstance("SHA-256")
+                                var size=0L
                                 cr.openInputStream(uri)!!.use { stream ->
                                     val buf=ByteArray(196608)
-                                    var size=0L
                                     while(true){
                                         val len=stream.read(buf)
                                         if(len<0)break
                                         size+=len
                                         require(size<=536870912)
                                         digest.update(buf,0,len)
+                                        if(metadataOnly)continue
                                         val payload=java.nio.ByteBuffer.allocate(4+len).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(id).put(buf,0,len).array()
                                         // Keep at most four buffers waiting for the UI thread.
                                         slots.acquire()
@@ -230,6 +260,7 @@ class FlowFiles(private val host: MainActivity) {
                                     }
                                 }
                                 val hex=digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}
+                                require(size>0L)
                                 host.runOnUiThread {reply(hex)}
                             }catch(e:Exception){host.runOnUiThread {reply(false)}}
                         }

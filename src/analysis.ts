@@ -1,3 +1,5 @@
+import {nativeSong} from './nativeSong'
+import {nativeQueue,readSource,type Source} from './platform'
 import {lookup,lookupRhythm,associate} from './cache.js'
 import type {Segment} from './music'
 
@@ -79,6 +81,9 @@ function decode(bytes:ArrayBuffer,signal:AbortSignal){
 
 export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,show:(rows:Segment[])=>void,
  compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{},fromCache=()=>{},refresh=false){
+ const sourceFile=file as File&{source:Source,digest:string}
+ if(nativeQueue&&sourceFile.source&&!compact)return nativeSong(sourceFile,signal,msg,show,remember,storage,refresh)
+ if(nativeQueue&&sourceFile.source&&compact&&!file.size)file=await readSource(sourceFile.source,false)
  let samples:Float32Array|undefined
  let hit=false
  let key=retryKey

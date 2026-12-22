@@ -15,6 +15,7 @@ class NightService:Service(){
         private val generation=AtomicInteger()
         private val worker=Executors.newSingleThreadExecutor()
         @Volatile var running=false
+        @Volatile var single=false
         @Volatile var progress=""
         @Volatile var current=""
         @Volatile var signal:(()->Unit)?=null
@@ -26,13 +27,17 @@ class NightService:Service(){
             ctx.stopService(Intent(ctx,NightService::class.java))
             signal?.invoke()
         }
-        fun snapshot(ctx:Context)=JSONObject().put("running",running).put("progress",progress)
+        fun snapshot(ctx:Context)=JSONObject().put("running",running&&!single).put("progress",if(single)"" else progress)
+            .put("singleActive",single&&running).put("singleStage",if(single)progress else "")
+            .put("singleJobs",JSONArray(prefs(ctx).getString("song","[]")!!))
             .put("current",current).put("jobs",JSONArray(prefs(ctx).getString("jobs","[]")!!))
-        fun start(ctx:Context,items:JSONArray,automatic:Boolean,hidden:Boolean){
+        fun start(ctx:Context,items:JSONArray,automatic:Boolean,hidden:Boolean,one:Boolean){
             val next=generation.incrementAndGet()
-            check(prefs(ctx).edit().putString("jobs",items.toString()).commit())
+            single=one
+            current="";progress="מכין שמע לניתוח"
+            check(prefs(ctx).edit().putString(if(one)"song" else "jobs",items.toString()).commit())
             val intent=Intent(ctx,NightService::class.java).putExtra("auto",automatic)
-                .putExtra("private",hidden).putExtra("generation",next)
+                .putExtra("one",one).putExtra("private",hidden).putExtra("generation",next)
             if(Build.VERSION.SDK_INT>=26)ctx.startForegroundService(intent) else ctx.startService(intent)
             running=true
         }
@@ -50,16 +55,17 @@ class NightService:Service(){
     }
     private fun ongoing(text:String):Notification{
         val stop=PendingIntent.getService(this,4,Intent(this,NightService::class.java).setAction("pause"),PendingIntent.FLAG_IMMUTABLE)
-        return note("analysis","Chord Flow · תור ניתוח",text).setOngoing(true)
+        return note("analysis",if(single)"Chord Flow · ניתוח שיר" else "Chord Flow · תור ניתוח",text).setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause,"השהיה",stop).build()
     }
     override fun onBind(intent:Intent?)=null
     override fun onStartCommand(intent:Intent?,flags:Int,id:Int):Int{
         if(intent?.action=="pause"){pause(this);return START_NOT_STICKY}
         val token=intent?.getIntExtra("generation",-1)?:-1
-        startForeground(43,ongoing("מכין את התור"))
+        startForeground(43,ongoing(if(single)"מכין את השיר" else "מכין את התור"))
         if(generation.get()!=token){stopSelf(id);return START_NOT_STICKY}
         mine=token
+        val one=intent?.getBooleanExtra("one",false)==true
         val auto=intent?.getBooleanExtra("auto",false)==true
         val hidden=intent?.getBooleanExtra("private",false)==true
         if(wake==null){
@@ -68,7 +74,7 @@ class NightService:Service(){
         }
         worker.execute{
             var message=""
-            try{process(token,auto,hidden)}
+            try{process(token,auto,hidden,one)}
             catch(_:CancellationException){message="התור מושהה"}
             catch(e:Throwable){message="העיבוד הופסק · בדקו הרשאות ומקום פנוי";android.util.Log.e("FlowNight",e.javaClass.simpleName)}
             finally{
@@ -83,7 +89,7 @@ class NightService:Service(){
         }
         return START_NOT_STICKY
     }
-    private fun process(token:Int,auto:Boolean,hidden:Boolean){
+    private fun process(token:Int,auto:Boolean,hidden:Boolean,one:Boolean){
         val battery=getSystemService(BatteryManager::class.java)
         var lastCheck=0L
         fun guard(){
@@ -95,7 +101,8 @@ class NightService:Service(){
                 if(Build.VERSION.SDK_INT>=29&&power.currentThermalStatus>=PowerManager.THERMAL_STATUS_SEVERE)throw CancellationException()
             }
         }
-        val queue=JSONArray(prefs(this).getString("jobs","[]")!!)
+        val storage=if(one)"song" else "jobs"
+        val queue=JSONArray(prefs(this).getString(storage,"[]")!!)
         var ok=0
         for(i in 0 until queue.length()){
             guard()
@@ -118,6 +125,7 @@ class NightService:Service(){
             try{
                 require(filesDir.usableSpace>64L*1024*1024)
                 val hash=engine.digest(uri)
+                if(one)require(item.getString("hash")==hash)
                 item.put("hash",hash)
                 item.put("state",engine.process(uri,hash))
                 ok++
@@ -128,12 +136,12 @@ class NightService:Service(){
                 item.put("state",if(File(filesDir,"night/"+item.optString("hash")+".json").exists())"אקורדים בלבד" else "נכשל")
             }
             guard()
-            check(prefs(this).edit().putString("jobs",queue.toString()).commit())
+            check(prefs(this).edit().putString(storage,queue.toString()).commit())
             android.util.Log.i("FlowNight","item $i "+item.optString("state"))
             runCatching{nm.notify(300+i,note("item","ניתוח קובץ",title+" · "+item.getString("state")).setAutoCancel(true).build())}
             signal?.invoke()
         }
-        runCatching{nm.notify(2,note("queue","סיום התור","הושלמו $ok מתוך "+queue.length()).setAutoCancel(true).build())}
+        if(!one)runCatching{nm.notify(2,note("queue","סיום התור","הושלמו $ok מתוך "+queue.length()).setAutoCancel(true).build())}
     }
     override fun onTimeout(startId:Int,fgsType:Int){pause(this)}
     override fun onDestroy(){

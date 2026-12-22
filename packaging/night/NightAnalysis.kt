@@ -91,7 +91,17 @@ internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(Strin
     fun process(uri:Uri,hash:String):String{
         val file=File(dir,"$hash.json")
         val result=if(file.exists())JSONObject(file.readText()) else JSONObject()
-        if(result.has("beats"))return "כבר נשמר"
+        if(result.has("beats")&&result.has("frames"))return "כבר נשמר"
+        if(!result.has("frames")){result.remove("chords");result.remove("beats")}
+        fun binary(name:String,data:ByteBuffer){
+            val temp=File(dir,"$hash.$name.tmp")
+            FileOutputStream(temp).use{out->
+                val source=data.duplicate()
+                source.rewind()
+                while(source.hasRemaining())out.channel.write(source)
+            }
+            require(temp.renameTo(File(dir,"$hash.$name")))
+        }
         stage("פענוח שמע")
         val pcm=NightAudio(ctx,check).decode(uri,ctx.cacheDir)
         val n=pcm.capacity()/4
@@ -122,6 +132,8 @@ internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(Strin
                 if(end>start*512)chords.put(JSONArray().put(start*512/22050.0).put(end/22050.0).put(names.getString(ids.getInt(start*4))))
                 start=i
             }
+            binary("lv",heads)
+            result.put("frames",frames)
             result.put("chords",chords).put("tuning",(bin-50)/100.0)
             save()
         }
@@ -138,6 +150,8 @@ internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(Strin
             if(kind>0)beats.put(t/50.0)
             if(kind==2)down.put(t/50.0)
         }
+        binary("bt",logits)
+        result.put("beatFrames",frames)
         result.put("beats",beats).put("downbeats",down)
         save()
         return "הושלם"

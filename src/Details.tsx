@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import {estimate,label,notation,type Segment} from './music'
-import {saveText} from './platform'
+import {night,saveText} from './platform'
 import {serialize} from './export'
 import {activeIndex} from './rhythm.js'
 
@@ -15,20 +15,32 @@ function category(h:number,n:number){
 function Frames({lv,beat,rows,time}:{lv:any,beat:any,rows:Segment[],time:number}){
  const [at,set]=useState(time)
  const i=Math.max(0,Math.min(lv.frames-1,Math.floor(at/lv.frameDurationSeconds)))
- const j=beat?Math.max(0,Math.min(beat.beatLogits.length-1,Math.round(at*beat.fps))):0
+ const j=beat?Math.max(0,Math.min((beat.frames??beat.beatLogits.length)-1,Math.round(at*beat.fps))):0
+ const [scores,receive]=useState<any>()
+ React.useEffect(()=>{
+  if(!lv.native&&!beat?.native)return
+  let live=true
+  const timer=setTimeout(()=>night('Frame',{hash:lv.native||beat.native,lv:i,bt:j})
+    .then(value=>{if(live)receive(value)}).catch(()=>{if(live)receive({})}),45)
+  return ()=>{live=false;clearTimeout(timer)}
+ },[lv,beat,i,j])
+ const logit=beat?.native?scores?.bt?.[0]?.[0]:beat?.beatLogits?.[j]
+ const down=beat?.native?scores?.bt?.[1]?.[0]:beat?.downbeatLogits?.[j]
  const ch=rows[Math.max(0,activeIndex(rows.map(r=>r[0]),at))][2]
  return <>
  <p>נתוני מקור לפני טרנספוזיציה. הערכים מתארים את פלט המודל בכל רגע ואינם מדד לדיוק הזיהוי.</p>
  <label>מיקום · {at.toFixed(2)} שניות<input dir="ltr" type="range" min="0" step=".01" max={lv.durationSeconds} value={at} onChange={e=>set(+e.target.value)}/></label>
  <p>אקורד לאחר פענוח <bdi dir="ltr">{label(ch,0)}</bdi> · {ch}</p>
  {heads.map((key,h)=>{
-  const data:Float32Array=lv.probabilities[key]
-  const width=data.length/lv.frames
-  const values=Array.from(data.subarray(i*width,(i+1)*width),(v,n)=>({v,n})).sort((a,b)=>b.v-a.v)
+  if(lv.native&&!scores?.lv)return null
+  const data:Float32Array=lv.native?Float32Array.from(scores.lv[h]):lv.probabilities[key]
+  const width=lv.native?data.length:data.length/lv.frames
+  const offset=lv.native?0:i*width
+  const values=Array.from(data.subarray(offset,offset+width),(v,n)=>({v,n})).sort((a,b)=>b.v-a.v)
   return <details key={key}><summary>{names[h]} · <bdi dir="ltr">{category(h,values[0].n)}</bdi></summary>
    {values.map(({n,v})=><div className="distribution" key={n} dir="ltr"><span>{category(h,n)}</span><meter min={0} max={1} value={v}/><span>{v.toFixed(5)}</span></div>)}</details>
  })}
- {beat&&<p>ציונים גולמיים (logits) · פעימה {beat.beatLogits[j].toFixed(3)} · ראש תיבה {beat.downbeatLogits[j].toFixed(3)}</p>}
+ {logit!=null&&down!=null&&<p>ציונים גולמיים (logits) · פעימה {logit.toFixed(3)} · ראש תיבה {down.toFixed(3)}</p>}
  <p dir="ltr">LV-Chordia · {lv.dictionary} · {lv.sampleRate} Hz<br/>{lv.frames} frames × {(lv.frameDurationSeconds*1000).toFixed(3)} ms · {lv.analyzedDurationSeconds.toFixed(3)} s<br/>{beat&&'Beat This! · '+beat.fps+' fps · '+beat.durationSeconds.toFixed(3)+' s'}</p>
  </>
 }

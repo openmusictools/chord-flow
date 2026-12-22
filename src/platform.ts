@@ -33,10 +33,10 @@ export async function sources(op:string,multiple=false):Promise<Source[]>{
  const paths=await invoke<string[]>('flow_'+op,{multiple})
  return paths.map(path=>({path,name:path.split(/[\\/]/).pop()!}))
 }
-export async function readSource(source:Source){
+export async function readSource(source:Source,metadataOnly=nativeQueue){
  let file:File,digest:string
  if(mobile){
-  const result=await call('read',{path:source.path})
+  const result=await call('read',{path:source.path,metadataOnly})
   digest=result.digest
   file=new File(result.parts,source.name)
  }else{
@@ -44,7 +44,7 @@ export async function readSource(source:Source){
   digest=Array.from(new Uint8Array(buffer,0,32),n=>n.toString(16).padStart(2,'0')).join('')
   file=new File([new Uint8Array(buffer,32)],source.name)
  }
- if(!file.size)throw Error('קובץ ריק')
+ if(!file.size&&!(metadataOnly&&typeof digest==='string'&&digest.length===64))throw Error('קובץ ריק')
  return Object.assign(file,{source,digest})
 }
 export async function connect(open:(f:File)=>void){

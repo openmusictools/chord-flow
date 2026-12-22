@@ -30,13 +30,14 @@ jobs:
           gh run watch "$run" --interval 30
           gh run download "$run" -n Chord-Flow-Native-signed
           sha256sum -c SHA256SUMS.txt
-          mv Chord-Flow-Native-0.4.0-dev6-arm64.apk app.apk
+          mv Chord-Flow-Native-0.4.0-dev7-arm64.apk app.apk
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs app.apk | grep -i d0e23ac8c1d512a655cb75ba940956ff080b0746964a64cabcf357366819c30e
           "$tools/aapt" dump badging app.apk > report/apk.txt
           grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:)' report/apk.txt
           grep -qx "sdkVersion:'24'" report/apk.txt
           sudo setfacl -m u:"$USER":rw /dev/kvm || sudo chown "$USER" /dev/kvm
+      - run: bash tests/sender/build.sh
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api }}

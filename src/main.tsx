@@ -106,7 +106,7 @@ function App(){
     if(!signal.aborted){set(rows);markLimited(compact)}
    },compact,retry?chordKey.current:'',key=>{if(!signal.aborted)chordKey.current=key},
    error=>{if(!signal.aborted)warn(error)},undefined,refresh)
-   if(!signal.aborted){if(nativeFiles)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');setRaw(result);if(compact)markLimited(true)}
+   if(!signal.aborted){if(nativeFiles&&!nativeQueue)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');setRaw(result);if(compact)markLimited(true)}
   }catch(e){
    if(job.current!==controller)return
    const rhythm=!!chordKey.current

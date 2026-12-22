@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Chord Flow",
-  "version": "0.4.0-dev.6",
+  "version": "0.4.0-dev.7",
   "identifier": "org.openmusictools.chordflow",
   "build": {
     "frontendDist": "../dist",

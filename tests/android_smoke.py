@@ -83,19 +83,23 @@ try:
         uri="content://media/external/audio/media/"+match[1]
         print(shell("am","start","-W","-a","android.intent.action.VIEW","--grant-read-uri-permission","-d",uri,"-t","audio/wav","-n",package+"/org.openmusictools.chordflow.CheckWebView"))
         def events():
-            return adb("logcat","-d","-s","FlowAnalysis:I").decode()
-        for _ in range(50):
-            if "service started" in events():break
-            time.sleep(.2)
-        else:raise AssertionError("No analysis wake lock")
-        shell("input","keyevent","223")
-        time.sleep(2)
-        for _ in range(150):
-            if "service released" in events():break
-            time.sleep(1)
-        print("Screen off events",events(),flush=True)
-        off=events()
-        assert "service released" in off and "completed item" in off,off
+            return adb("logcat","-d","-s","FlowNight:I").decode()
+        def finish_off(count):
+            for _ in range(60):
+                if "item 0" in events():break
+                time.sleep(.25)
+            else:raise AssertionError("Native service did not start: "+events())
+            shell("input","keyevent","223")
+            time.sleep(2)
+            for _ in range(360):
+                if all("item "+str(i)+" הושלם" in events() for i in range(count)):break
+                if "נכשל" in events():break
+                time.sleep(1)
+            power=shell("dumpsys","power")
+            print("Screen off analysis",events(),flush=True)
+            assert "mWakefulness=Asleep" in power or "mWakefulness=Dozing" in power
+            assert all("item "+str(i)+" הושלם" in events() for i in range(count))
+        finish_off(1)
         shell("input","keyevent","224")
         shell("wm","dismiss-keyguard")
         wait_text("native-result",["ניתוח הקצב הושלם","ניתוח הקצב נכשל","ניתוח האקורדים נכשל"])
@@ -105,6 +109,32 @@ try:
             snapshot("diagnostics")
             raise AssertionError("Native analysis failed")
         assert "BPM" in xml or "ניתוח הקצב הושלם" in xml
+        # No WebView action between the first and second queued file.
+        adb("install","-g","helper/sender.apk")
+        uris=[]
+        for k in (1,2):
+            name="queue%d.wav"%k
+            sample=bytearray(Path("CFtest.wav").read_bytes())
+            sample[-20]=k
+            Path(name).write_bytes(sample)
+            adb("push",name,"/sdcard/Download/"+name)
+            shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Download/"+name)
+            for _ in range(20):
+                files=shell("content","query","--uri","content://media/external/audio/media","--projection","_id:_display_name")
+                found=re.search(r"_id=(\d+), _display_name="+re.escape(name),files)
+                if found:break
+                time.sleep(.5)
+            assert found,files
+            uris.append("content://media/external/audio/media/"+found[1])
+        shell("am","start","-W","-n","org.openmusictools.flowtest/.Send","--es","first",uris[0],"--es","second",uris[1])
+        adb("logcat","-c")
+        tap(wait_text("queue-start",["הפעל ניתוח כעת"]))
+        finish_off(2)
+        shell("input","keyevent","224")
+        shell("wm","dismiss-keyguard")
+        wait_text("queue-result",["2 מתוך 2"])
+        tap(wait_text("queue-close",["סגירת תפריט"]))
+        print("Both queue entries completed in the dark",flush=True)
         shell("input","swipe","520","1750","520","470","250")
         tap(wait_text("playback",["נגינה"]))
         time.sleep(1)
@@ -116,10 +146,10 @@ try:
         assert "id=42 " in shell("dumpsys","notification")
         shell("input","keyevent","223")
         shell("input","keyevent","127")
-        time.sleep(.6)
+        time.sleep(1.2)
         assert re.search(r"state=(PAUSED|2)",media())
         shell("input","keyevent","126")
-        time.sleep(.6)
+        time.sleep(1.2)
         assert re.search(r"state=(PLAYING|3)",media())
         shell("input","keyevent","224")
         shell("wm","dismiss-keyguard")

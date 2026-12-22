@@ -21,6 +21,7 @@ async function syncNight(){
  refreshing=true
  try{
   const status=await night('Status')
+  if(status.singleActive||foreground)return
   for(const item of status.jobs as Item[]){
    const e=entries.find(x=>x.path===item.path)
    if(!e||e.state!==pending||item.state===pending)continue
@@ -105,7 +106,8 @@ export function foregroundAnalysis(on:boolean){
  if(!on&&!processing&&!running)hold(false)
  if(on){
   if(nativeQueue&&nightActive){void night('Pause');nightActive=false}
-  hold(true);controller?.abort()
+  if(!nativeQueue)hold(true)
+  controller?.abort()
  }
  else void pump()
 }

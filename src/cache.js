@@ -150,11 +150,29 @@ export async function importLibrary(doc){
 // A previous full result (including frame-level output) always wins.
 export async function acceptNightResult(digest,source,value){
  if(!/^[0-9a-f]{64}$/.test(digest)||!valid(value.chords))throw Error('Invalid native result')
+ attachNativeDetails(digest,value)
  const units=[{engine:version,version:1,data:value.chords}]
  if(value.beats){
   const {beats,downbeats,duration}=value
-  units.push({engine:rhythmVersion,version:1,data:{beats,downbeats,duration}})
+  units.push({engine:rhythmVersion,version:1,data:{beats,downbeats,duration,detail:value.detail}})
  }
  await importLibrary({format:'flow-1',songs:[{digest,name:source.name,units}]})
  await associate(version+':'+digest,{name:source.name,source})
+}
+
+export async function savedSong(digest){
+ const key=version+':'+digest
+ return database(async db=>{
+  const rows=unpack(await read(db,key))
+  const raw=unpack(await read(db,rhythmVersion+':'+digest))
+  return valid(rows)&&validRhythm(raw)?{rows,raw,key}:null
+ })
+}
+
+export function attachNativeDetails(hash,value){
+ if(!value.frames)return
+ const frames=value.frames,seconds=512/22050
+ value.chords.detail={native:hash,frames,frameDurationSeconds:seconds,durationSeconds:value.duration,
+  analyzedDurationSeconds:frames*seconds,sampleRate:22050,tuning:value.tuning,dictionary:'submission'}
+ if(value.beatFrames)value.detail={native:hash,frames:value.beatFrames,fps:50,durationSeconds:value.duration}
 }
