@@ -43,7 +43,26 @@ for path in ([] if "--android-only" in sys.argv else [Path("app.exe"), *Path("do
         compare(icons / "icon.ico", ico, path)
 
 with ZipFile(next(Path("downloads").glob("*.apk"))) as apk:
+    # R8 may shorten resource paths and remove unused legacy variants.
+    # Compare decoded artwork, never rely on a filename inside the archive.
+    candidates = {}
+    for name in apk.namelist():
+        if not name.startswith("res/") or not name.endswith((".png", ".webp")):
+            continue
+        data = apk.read(name)
+        with Image.open(BytesIO(data)) as image:
+            candidates.setdefault(image.size, []).append((name,data))
+    matched = set()
     for source in (icons / "android").glob("mipmap-*/*.png"):
-        name, = [n for n in apk.namelist() if n.startswith("res/" + source.parent.name + "/")
-                 or n.startswith("res/" + source.parent.name + "-v") if n.endswith("/" + source.name)]
-        compare(source, apk.read(name), name)
+        with Image.open(source) as image:
+            variants = candidates.get(image.size, [])
+        for name,data in variants:
+            try:
+                compare(source,data,name)
+            except ValueError:
+                continue
+            print("Verified",source,"as",name)
+            matched.add(source.name)
+            break
+    if "ic_launcher_foreground.png" not in matched or not {"ic_launcher.png","ic_launcher_round.png"} & matched:
+        raise ValueError(f"Missing Android launcher artwork: {matched}, sizes: {list(candidates)}")

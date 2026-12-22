@@ -32,7 +32,7 @@ function Frames({lv,beat,rows,time}:{lv:any,beat:any,rows:Segment[],time:number}
  <p dir="ltr">LV-Chordia · {lv.dictionary} · {lv.sampleRate} Hz<br/>{lv.frames} frames × {(lv.frameDurationSeconds*1000).toFixed(3)} ms · {lv.analyzedDurationSeconds.toFixed(3)} s<br/>{beat&&'Beat This! · '+beat.fps+' fps · '+beat.durationSeconds.toFixed(3)+' s'}</p>
  </>
 }
-export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,player}:any){
+export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,player,busy,refresh}:any){
  const [format,choose]=useState('json')
  const [technical,expand]=useState(false)
  const durations=new Map<string,number>()
@@ -59,6 +59,8 @@ export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,playe
  <p>כל הפעימות</p><div dir="ltr">{raw.beats.map((t:number)=>t.toFixed(2)).join(' · ')}</div></details>}
  {lv&&<p>סטיית כיוון משוערת <bdi dir="ltr">{Math.round(lv.tuning*100)} ¢</bdi></p>}
  <details onToggle={e=>expand(e.currentTarget.open)}><summary>פלט המודלים לפי זמן</summary>
+ {!busy&&(!lv||!raw?.detail)&&<button onClick={refresh}>ניתוח מחדש להשלמת נתונים חסרים</button>}
+ {busy&&<p>הניתוח מתבצע…</p>}
  {technical&&(lv?<Frames lv={lv} beat={raw?.detail} rows={rows} time={player.current.currentTime}/>:<p>בניתוח שמור זה אין נתוני מודל מפורטים.</p>)}</details>
  </div>
 }

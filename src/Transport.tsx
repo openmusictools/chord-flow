@@ -23,7 +23,7 @@ export function Transport({player,rows,index,seek}:{player:PlayerRef,rows:Segmen
    function play(){cancelAnimationFrame(frame);tick()}
    function key(e:KeyboardEvent){
      if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]')||
-       (e.target as HTMLElement).closest('input,select,textarea,audio,button'))return
+       (e.target as HTMLElement).closest('input,select,textarea,audio,button,summary'))return
      if(e.code==='Space')p.paused?void p.play():p.pause()
      else if(e.key==='ArrowRight')jump(p.currentTime+5)
      else if(e.key==='ArrowLeft')jump(p.currentTime-5)

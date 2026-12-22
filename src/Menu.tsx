@@ -1,3 +1,4 @@
+import {Licenses} from './Licenses'
 import React,{useEffect,useRef,useState} from 'react'
 import {Queue} from './Queue'
 import {android,windows,saveText,installed,permissions,permission,readSource} from './platform'
@@ -70,14 +71,8 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict}:any){
  <p>רווח לניגון ולהשהיה, חצים לדילוג של חמש שניות, M להשתקה. במקרה של כשל נסו שוב במקטעים. ייתכנו הבדלים בזמני המעברים.</p>
  <p>ניתוחים נשמרים מקומית. ייצוא מהספרייה כולל שמות ונתוני ניתוח בלבד. לייבוא בחרו את קובץ הספרייה ולאחר מכן פתחו את השמע המקורי.</p>
  <p>Chord Flow 0.4 · גרסת פיתוח</p></>}
- {view==='רישיונות קוד פתוח'&&<><p>ההסברים בעברית הם תקצירים לא מחייבים. הנוסח המקורי הוא הקובע.</p>
- {Object.entries({'MIT':'מותר להשתמש, להעתיק ולשנות בכפוף לשמירת הודעת הזכויות והרישיון. התוכנה נמסרת ללא אחריות.','ISC':'השימוש, ההעתקה, השינוי וההפצה מותרים עם הודעת הזכויות וההרשאה. אין אחריות.','LGPL 2.1':'הפצת הספרייה ושינויים בה כפופה לתנאי הרישיון, לרבות גישה לקוד המקור ואפשרות להחלפה או קישור מחדש בהתאם לאופן ההפצה.'}).map(([k,v])=><p key={k}>{k} · {v}</p>)}
- {['lv/LICENSE','lv/THIRD_PARTY_NOTICES.md','lv/COPYING.LESSER','beat/LICENSE','beat/LICENSE.infer','lab/LICENSE'].map(path=><License key={path} path={path}/>)}</>}
+ {view==='רישיונות קוד פתוח'&&<Licenses/>}
  </dialog></>
-}
-function License({path}:{path:string}){
- const [text,set]=useState('')
- return <details onToggle={e=>{if(e.currentTarget.open&&!text)fetch('./'+path).then(r=>r.text()).then(set).catch(()=>set('לא זמין'))}}><summary dir="ltr">{path}</summary><pre dir="ltr">{text}</pre></details>
 }
 
 function Guide(){

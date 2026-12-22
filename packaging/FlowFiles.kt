@@ -15,6 +15,7 @@ import java.util.concurrent.Executors
 
 class FlowFiles(private val host: MainActivity) {
     private val cr = host.contentResolver
+    private val slots=java.util.concurrent.Semaphore(4)
     private val pool = Executors.newSingleThreadExecutor()
     private val pending = mutableListOf<String>()
     private val grants = mutableSetOf<String>()
@@ -181,6 +182,7 @@ class FlowFiles(private val host: MainActivity) {
                         require(path in grants || cr.persistedUriPermissions.any{it.uri==uri&&it.isReadPermission})
                         pool.execute{
                             try {
+                                val digest=java.security.MessageDigest.getInstance("SHA-256")
                                 cr.openInputStream(uri)!!.use { stream ->
                                     val buf=ByteArray(196608)
                                     var size=0L
@@ -189,12 +191,16 @@ class FlowFiles(private val host: MainActivity) {
                                         if(len<0)break
                                         size+=len
                                         require(size<=536870912)
+                                        digest.update(buf,0,len)
                                         val payload=java.nio.ByteBuffer.allocate(4+len).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(id).put(buf,0,len).array()
-                                        view.post {r.postMessage(payload)}
+                                        // Keep at most four buffers waiting for the UI thread.
+                                        slots.acquire()
+                                        host.runOnUiThread {try{r.postMessage(payload)}finally{slots.release()}}
                                     }
                                 }
-                                view.post {reply(true)}
-                            }catch(e:Exception){view.post {reply(false)}}
+                                val hex=digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}
+                                host.runOnUiThread {reply(hex)}
+                            }catch(e:Exception){host.runOnUiThread {reply(false)}}
                         }
                     }
                     "hot" -> reply(Build.VERSION.SDK_INT>=29 && host.getSystemService(android.os.PowerManager::class.java).currentThermalStatus>=android.os.PowerManager.THERMAL_STATUS_SEVERE)

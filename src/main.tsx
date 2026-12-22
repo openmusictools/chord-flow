@@ -79,14 +79,14 @@ function App(){
  const [failure,report]=useState(''),[storage,warn]=useState('')
  const chordKey=useRef('')
  const [limited,markLimited]=useState(false)
- async function load(f?:File,compact=false,retry=false){
+ async function load(f?:File,compact=false,retry=false,refresh=false){
   if(!f)return
   foregroundAnalysis(true)
   job.current?.abort()
   const controller=job.current=new AbortController()
   const {signal}=controller
   report('');loading(true)
-  if(!retry){
+  if(!retry&&!refresh){
    setTags({})
    assign(player,audio.current!,f)
    chordKey.current=''
@@ -105,7 +105,7 @@ function App(){
    const result=await analyze(f,signal,update,rows=>{
     if(!signal.aborted){set(rows);markLimited(compact)}
    },compact,retry?chordKey.current:'',key=>{if(!signal.aborted)chordKey.current=key},
-   error=>{if(!signal.aborted)warn(error)})
+   error=>{if(!signal.aborted)warn(error)},undefined,refresh)
    if(!signal.aborted){if(nativeFiles)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');setRaw(result);if(compact)markLimited(true)}
   }catch(e){
    if(job.current!==controller)return
@@ -156,7 +156,7 @@ function App(){
   })}catch{}
   return ()=>{p.removeEventListener('play',present);for(const action of actions)try{session.setActionHandler(action,null)}catch{};session.metadata=null}
  },[file,hidden])
- const info=rows.length?<Details {...{file,tags,rows,raw,grid,shift,simple,sol,override,player}}/>:null
+ const info=rows.length?<Details {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
  const sync=React.useCallback((t:number)=>seek(old=>{
    if(player.current?.paused||activeIndex(starts,t)!==activeIndex(starts,old))return t
    if(grid&&activeIndex(grid.beats,t)!==activeIndex(grid.beats,old))return t

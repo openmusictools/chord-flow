@@ -69,7 +69,19 @@ async fn flow_read(app:tauri::AppHandle,path:String)->Result<Response,String>{
  let store=app.path().app_local_data_dir().map_err(|e|e.to_string())?.join("sources.json");
  let known:Vec<String>=serde_json::from_slice(&std::fs::read(store).unwrap_or_default()).unwrap_or_default();
  if !known.contains(&path)||!allowed(Path::new(&path)){return Err("File unavailable".into())}
- std::fs::read(path).map(Response::new).map_err(|e|e.to_string())
+ tauri::async_runtime::spawn_blocking(move||{
+  use sha2::{Digest,Sha256};
+  use std::io::Read;
+  let mut file=std::fs::File::open(path).map_err(|e|e.to_string())?;
+  let size=file.metadata().map_err(|e|e.to_string())?.len();
+  if size>536870912{return Err(String::from("File too large"))}
+  let mut bytes=Vec::with_capacity(size as usize+32);
+  bytes.resize(32,0);
+  file.read_to_end(&mut bytes).map_err(|e|e.to_string())?;
+  let digest=Sha256::digest(&bytes[32..]);
+  bytes[..32].copy_from_slice(&digest);
+  Ok(Response::new(bytes))
+ }).await.map_err(|e|e.to_string())?
 }
 #[tauri::command]
 fn flow_open()->Vec<String>{std::mem::take(&mut *OPEN.lock().unwrap())}

@@ -183,3 +183,9 @@ pre{white-space:pre-wrap;user-select:text}
 .drawer>button.queueAction:disabled{opacity:1;background:var(--wash);color:var(--muted);box-shadow:none;cursor:default}
 .drawer>button.queueAction:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .drawer>progress{display:block;margin-top:12px}
+.playbar button{display:grid;place-items:center;flex-shrink:0}
+.playbar button:first-child{color:white;background:#5945cd;border-color:transparent}
+.playbar button:first-child:hover{background:#4934bb}
+.playbar span{min-width:4ch;font-variant-numeric:tabular-nums}
+.playbar input{cursor:pointer;min-height:32px}
+.drawer>nav:first-child{position:sticky;top:-16px;background:var(--surface);z-index:1}

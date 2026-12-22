@@ -3,6 +3,14 @@ import {android,mediaCommand} from './platform'
 
 export type Player=Pick<HTMLAudioElement,'play'|'pause'|'duration'|'currentTime'|'paused'|'ended'|'muted'|'addEventListener'|'removeEventListener'|'dispatchEvent'>
 export type PlayerRef=React.RefObject<Player|null>
+function SymbolIcon({name}:{name:'play'|'pause'|'speaker'|'muted'}){
+ return <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  {name==='play'?<path d="M6 3.8a1 1 0 0 1 1.5-.86l13 8.2a1 1 0 0 1 0 1.72l-13 8.2A1 1 0 0 1 6 20.2z"/>:
+   name==='pause'?<path d="M5 4h5v16H5zM14 4h5v16h-5z"/>:
+   <><path d="M2 9h4l6-5v16l-6-5H2z"/>
+   <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d={name==='muted'?'M16 9l6 6m0-6-6 6':'M16 9q3 3 0 6M19 6q6 6 0 12'}/></>}
+ </svg>
+}
 let token=0
 export class LocalPlayer extends EventTarget {
  duration=0
@@ -61,7 +69,7 @@ export function PlayBar({player,file,seek}:{player:PlayerRef,file:File,seek:(t:n
  useEffect(()=>{
   const p=player.current!
   error(false)
-  function update(){seek(p.currentTime);refresh(n=>n+1)}
+  function update(){error(false);seek(p.currentTime);refresh(n=>n+1)}
   function fail(){error(true)}
   const events=['play','pause','timeupdate','loadedmetadata','seeked']
   events.forEach(e=>p.addEventListener(e,update))
@@ -72,10 +80,10 @@ export function PlayBar({player,file,seek}:{player:PlayerRef,file:File,seek:(t:n
  const p=player.current!
  const duration=Number.isFinite(p.duration)?p.duration:0
  return <><nav className="playbar" dir="ltr">
-  <button aria-label={p.paused?'נגינה':'השהיה'} onClick={()=>p.paused?void p.play().catch(()=>error(true)):p.pause()}>{p.paused?'▶':'Ⅱ'}</button>
+  <button aria-label={p.paused?'נגינה':'השהיה'} onClick={()=>p.paused?void p.play().catch(()=>error(true)):p.pause()}><SymbolIcon name={p.paused?'play':'pause'}/></button>
   <span>{clock(p.currentTime||0)}</span>
   <input type="range" aria-label="מיקום בשיר" min="0" max={duration} step=".01" value={p.currentTime||0} onChange={e=>{p.currentTime=+e.target.value;p.dispatchEvent(new Event('systemseek'));refresh(n=>n+1)}}/>
   <span>{clock(duration)}</span>
-  <button aria-label={p.muted?'הפעלת שמע':'השתקה'} onClick={()=>{p.muted=!p.muted;refresh(n=>n+1)}}>{p.muted?'🔇':'🔊'}</button>
+  <button aria-label={p.muted?'הפעלת שמע':'השתקה'} onClick={()=>{p.muted=!p.muted;refresh(n=>n+1)}}><SymbolIcon name={p.muted?'muted':'speaker'}/></button>
  </nav>{failed&&<p role="alert">לא ניתן לנגן את הקובץ במכשיר זה.</p>}</>
 }

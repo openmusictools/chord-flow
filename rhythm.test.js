@@ -49,3 +49,9 @@ test('windowed retry never replaces full rhythm',async()=>{
  assert.notEqual(a.key,b.key)
  assert.equal(b.cached,false)
 })
+test('meter survives an early outlier, equal evidence remains unknown',()=>{
+ const grid=rhythmGrid({...raw,downbeats:[.5,2,4,6,8,10]})
+ assert.equal(grid.meter,4)
+ assert.deepEqual(grid.bars,[0,2,4,6,8,10])
+ assert.equal(rhythmGrid({...raw,downbeats:[0,1.5,3.5]}).meter,0)
+})

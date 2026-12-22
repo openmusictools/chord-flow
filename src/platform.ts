@@ -16,7 +16,7 @@ if(mobile)mobile.onmessage=({data}:MessageEvent)=>{
 function call(op:string,params:object={}):Promise<any>{
  return new Promise((resolve,reject)=>{
   const id=++serial,parts:ArrayBuffer[]=[]
-  requests.set(id,{parts,resolve:value=>value===false&&op!=='charging'&&op!=='hot'?reject(Error('גישה לא זמינה')):resolve(op==='read'?parts:value)})
+  requests.set(id,{parts,resolve:value=>value===false&&op!=='charging'&&op!=='hot'?reject(Error('גישה לא זמינה')):resolve(op==='read'?{parts,digest:value}:value)})
   mobile.postMessage(JSON.stringify({id,op,...params}))
  })
 }
@@ -34,10 +34,18 @@ export async function sources(op:string,multiple=false):Promise<Source[]>{
  return paths.map(path=>({path,name:path.split(/[\\/]/).pop()!}))
 }
 export async function readSource(source:Source){
- const parts=mobile?await call('read',{path:source.path}):[await invoke<ArrayBuffer>('flow_read',{path:source.path})]
- const file=new File(parts,source.name)
+ let file:File,digest:string
+ if(mobile){
+  const result=await call('read',{path:source.path})
+  digest=result.digest
+  file=new File(result.parts,source.name)
+ }else{
+  const buffer=await invoke<ArrayBuffer>('flow_read',{path:source.path})
+  digest=Array.from(new Uint8Array(buffer,0,32),n=>n.toString(16).padStart(2,'0')).join('')
+  file=new File([new Uint8Array(buffer,32)],source.name)
+ }
  if(!file.size)throw Error('קובץ ריק')
- return Object.assign(file,{source})
+ return Object.assign(file,{source,digest})
 }
 export async function connect(open:(f:File)=>void){
  const receive=async()=>{

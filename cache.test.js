@@ -63,3 +63,34 @@ test('unavailable storage does not discard computed chords',async()=>{
   assert.equal(value.chords[0][2],'D')
  }finally{globalThis.indexedDB=old}
 })
+
+import {associate, library, exportLibrary, importLibrary} from './src/cache.js'
+test('native SHA-256 shares cache with web bytes, keeps binary model data and never exports paths',async()=>{
+ await clearCache()
+ const bytes=new TextEncoder().encode('same bytes')
+ const digest=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex')
+ const rows=Object.assign([[0,1,'C:maj']],{detail:{frames:1,probabilities:{bass:Float32Array.of(.25,.75)}}})
+ const initial=await lookup(bytes,async()=>rows)
+ const second=await lookup(digest,async()=>{throw Error('unexpected native reanalysis')})
+ assert.equal(second.key,initial.key)
+ assert.deepEqual(second.chords.detail,rows.detail)
+ for(const path of ['content://music/priv1','C:/priv2/song.wav']){
+  await associate(initial.key,{name:'song.wav',source:{path}})
+ }
+ assert.equal((await library())[0].paths.length,2)
+ const json=JSON.stringify(await exportLibrary())
+ assert(!json.includes('priv1')&&!json.includes('priv2'))
+ await clearCache()
+ await importLibrary(JSON.parse(json))
+ assert.deepEqual((await library())[0].paths,[])
+ assert.equal((await lookup(bytes,async()=>[])).cached,true)
+})
+test('explicit details refresh leaves an older cache usable after interruption',async()=>{
+ const bytes=new Uint8Array([77])
+ const basic=await lookup(bytes,async()=>[[0,1,'C']])
+ await assert.rejects(lookup(bytes,async()=>{throw Error('cancel')},undefined,undefined,true))
+ assert.deepEqual((await lookup(bytes,assert.fail)).chords,basic.chords)
+ const fresh=await lookup(bytes,async()=>Object.assign([[0,1,'C']],{detail:{frames:43}}),undefined,undefined,true)
+ assert.equal(fresh.chords.detail.frames,43)
+ assert.equal((await lookup(bytes,assert.fail,undefined,undefined,true)).cached,true)
+})

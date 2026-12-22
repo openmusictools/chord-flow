@@ -49,7 +49,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("playing","נגינה",NotificationManager.IMPORTANCE_LOW))
     }
-    private fun publish(){
+    private fun publish(starting:Boolean=false){
         val p=player ?: return
         if(!ready)return
         val name=if(privateTitle)"Chord Flow" else title
@@ -75,7 +75,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
                 .setContentIntent(open).setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0))
                 .addAction(if(playing)android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,if(playing)"השהיה" else "המשך",toggle)
                 .addAction(android.R.drawable.ic_menu_close_clear_cancel,"עצירה",stop).build()
-            if(playing)startForeground(42,notification)
+            if(playing||starting)startForeground(42,notification)
             else{
                 stopForeground(STOP_FOREGROUND_DETACH)
                 getSystemService(NotificationManager::class.java).notify(42,notification)
@@ -117,13 +117,27 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         requested=true
         val p=player ?: return
         if(!ready)return
-        if(manager.requestAudioFocus(this,AudioManager.STREAM_MUSIC,AudioManager.AUDIOFOCUS_GAIN)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){requested=false;send("error");return}
-        session.isActive=true
-        ended=false
-        startService(Intent(this,PlaybackService::class.java))
-        p.start()
-        publish()
-        handler.removeCallbacks(tick);handler.post(tick)
+        try{
+            // Android 15 can deny focus when resuming from the lock screen
+            // unless the media playback service is already in the foreground.
+            val intent=Intent(this,PlaybackService::class.java)
+            if(Build.VERSION.SDK_INT>=26)startForegroundService(intent) else startService(intent)
+            session.isActive=true
+            publish(true)
+            val focus=manager.requestAudioFocus(this,AudioManager.STREAM_MUSIC,AudioManager.AUDIOFOCUS_GAIN)
+            if(focus!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){
+                pause()
+                send("error")
+                return
+            }
+            ended=false
+            p.start()
+            publish()
+            handler.removeCallbacks(tick);handler.post(tick)
+        }catch(e:Exception){
+            stopPlayback()
+            send("error")
+        }
     }
     private fun pause(transient:Boolean=false){
         resume=transient&&requested
@@ -159,7 +173,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
         p.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK)
         p.setOnPreparedListener{if(player===it){ready=true;publish();if(requested)play()}}
-        p.setOnSeekCompleteListener{if(player===it){publish();send("seeked");handler.removeCallbacks(tick);handler.post(tick)}}
+        p.setOnSeekCompleteListener{if(player===it){if(session.isActive)publish();send("seeked");handler.removeCallbacks(tick);handler.post(tick)}}
         p.setOnCompletionListener{if(player===it){if(a>=0&&b>a){seek(a);play()}else{ended=true;pause()}}}
         p.setOnErrorListener{_,_,_->ready=false;stopPlayback();send("error");true}
         p.setDataSource(this,uri);p.prepareAsync()

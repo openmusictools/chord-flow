@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.4.0-dev.4"
+version = "0.4.0-dev.5"
 description = "A Tauri App"
 authors = ["you"]
 license = ""
@@ -29,3 +29,4 @@ ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "
 rfd = "0.15"
 tauri-plugin-single-instance = "2"
 notify-rust = "4"
+sha2 = "0.10"

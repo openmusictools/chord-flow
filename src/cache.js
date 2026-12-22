@@ -33,17 +33,18 @@ function write(db,action,signal){
 }
 export const clearCache=()=>database(db=>write(db,s=>s.clear()))
 export const cacheCount=()=>database(db=>request(db.transaction('analysis').objectStore('analysis').count()))
-export async function lookup(bytes, analyze, engine=version,signal) {
-  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
-  const key=engine+':'+Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('')
-  const r=await cachedResult(key,analyze,valid,signal)
+export async function lookup(bytes, analyze, engine=version,signal,refresh=false) {
+  const digest=typeof bytes==='string'&&/^[0-9a-f]{64}$/.test(bytes)?bytes:
+    Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
+  const key=engine+':'+digest
+  const r=await cachedResult(key,analyze,valid,signal,refresh)
   return {...r,chords:r.value}
 }
-export function lookupRhythm(chordKey,analyze,signal,compact=false){
+export function lookupRhythm(chordKey,analyze,signal,compact=false,refresh=false){
   const digest=chordKey.slice(chordKey.lastIndexOf(':')+1)
-  return cachedResult((compact?rhythmVersion+"-window-400-80":rhythmVersion)+':'+digest,analyze,validRhythm,signal)
+  return cachedResult((compact?rhythmVersion+"-window-400-80":rhythmVersion)+':'+digest,analyze,validRhythm,signal,refresh)
 }
-async function cachedResult(key,analyze,validate,signal){
+async function cachedResult(key,analyze,validate,signal,refresh){
   signal?.throwIfAborted()
   if(owners.get(key)?.aborted){pending.delete(key);owners.delete(key)}
   if(!pending.has(key)){
@@ -53,7 +54,7 @@ async function cachedResult(key,analyze,validate,signal){
       catch(e){storageError=String(e)}
       signal?.throwIfAborted()
       cached=unpack(cached)
-      if(validate(cached))return {key,value:cached,cached:true}
+      if(validate(cached)&&(!refresh||cached.detail))return {key,value:cached,cached:true}
       const value=await analyze()
       signal?.throwIfAborted()
       if(!validate(value))throw Error('תוצאת ניתוח לא תקינה')

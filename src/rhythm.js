@@ -11,9 +11,19 @@ export function rhythmGrid(raw,override=0,first=null){
  const beats=raw.beats.filter(t=>t<raw.duration-.06)
  const starts=new Set(raw.downbeats)
  const indices=beats.flatMap((t,i)=>starts.has(t)?[i]:[])
- const gap=indices[1]-indices[0]
- const meter=override||([3,4].includes(gap)?gap:0)
- const anchor=first??indices[0]??0
+ // Vote across all complete bars. An isolated missed beat should not
+ // determine the meter or shift every subsequent bar.
+ const gaps=indices.slice(1).map((n,i)=>n-indices[i])
+ const triple=gaps.filter(n=>n===3).length
+ const common=gaps.filter(n=>n===4).length
+ const meter=override||(triple>common?3:common>triple?4:0)
+ let anchor=first??indices[0]??0
+ if(first==null&&meter&&!override){
+  const votes=Array(meter).fill(0)
+  for(const i of indices)votes[i%meter]++
+  const winning=Math.max(...votes)
+  anchor=indices.find(i=>votes[i%meter]===winning)??0
+ }
  const bars=meter?beats.filter((_,i)=>(i-anchor)%meter===0):[]
  // Median over four-beat spans reduces sensitivity to 20ms frame rounding.
  const span=Math.min(4,beats.length-1)
