@@ -4,6 +4,7 @@ from pathlib import Path
 from struct import pack, unpack_from
 from zipfile import ZipFile
 
+import sys
 import pefile
 from PIL import Image, ImageChops, ImageStat
 
@@ -28,7 +29,7 @@ def resource(entry):
     return pe.get_data(data.OffsetToData, data.Size)
 
 
-for path in [Path("app.exe"), *Path("downloads").glob("*.exe")]:
+for path in ([] if "--android-only" in sys.argv else [Path("app.exe"), *Path("downloads").glob("*.exe")]):
     with pefile.PE(str(path), fast_load=True) as pe:
         pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]])
         resources = {entry.id: entry.directory.entries for entry in pe.DIRECTORY_ENTRY_RESOURCE.entries}

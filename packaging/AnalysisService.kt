@@ -31,12 +31,14 @@ class AnalysisService: Service() {
             wake=getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"ChordFlow:analysis").apply{acquire(limit)}
             handler.postDelayed(expire,limit-5000)
         }
+        android.util.Log.i("FlowAnalysis","service started")
         return START_NOT_STICKY
     }
     override fun onTimeout(startId:Int,fgsType:Int){finishWork()}
     override fun onDestroy(){
         handler.removeCallbacks(expire)
         wake?.let{if(it.isHeld)it.release()}
+        android.util.Log.i("FlowAnalysis","service released")
         super.onDestroy()
     }
 }

@@ -32,11 +32,14 @@ jobs:
           path: upstream/lab
           persist-credentials: false
       - run: python assets.py upstream/lv upstream/lab
+      - name: Wait for recorded screen guides
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run watch 51138347153 --interval 20 --exit-status
       - uses: actions/download-artifact@v4
-        continue-on-error: true
         with:
           github-token: ${{ github.token }}
-          run-id: 51078091235
+          run-id: 51138347153
           name: Chord-Flow-guides
           path: public/guides
       - run: npm run build:web
@@ -117,6 +120,10 @@ jobs:
           test ! -d dist/ort
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' -print -quit)
           cp "$apk" unsigned.apk
+          mkdir downloads
+          cp unsigned.apk downloads/
+          pip install pillow pefile
+          python packaging/check_icons.py --android-only
           unzip -Z1 unsigned.apk > files.txt
           grep '^lib/arm64-v8a/libonnxruntime.so$' files.txt
           grep '^lib/arm64-v8a/libonnxruntime4j_jni.so$' files.txt

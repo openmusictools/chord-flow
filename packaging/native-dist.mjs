@@ -24,3 +24,7 @@ for(const worker of ['worker.js','rhythm-worker.js']){
  replace(worker,'runtime(ort,data.compact)','nativeRuntime('+(worker==='rhythm-worker.js')+',data.compact)')
 }
 rmSync('dist/ort',{recursive:true})
+// A suspended WebView can throttle zero-delay timers for minutes. These
+// modules already run off the UI thread and cancellation terminates the worker.
+for(const module of ['lv/index.js','beat/index.js'])
+ replace(module,/const nextTask\s*=.*?;/,'const nextTask=()=>Promise.resolve();')

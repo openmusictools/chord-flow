@@ -97,6 +97,10 @@ class FlowFiles(private val host: MainActivity) {
         for(id in channels.keys)result.put(id,nm.areNotificationsEnabled()&&(Build.VERSION.SDK_INT<26||nm.getNotificationChannel(id).importance>0))
         return result
     }
+    private var analyzing=false
+    fun keepProcessing(){
+        if(analyzing)web?.let{it.onResume();it.resumeTimers()}
+    }
     fun refreshPermissions(){web?.evaluateJavascript("window.dispatchEvent(new Event('flow-permissions'))",null)}
     private fun notify(kind:String, text:String){
         val name=channels.getValue(kind)
@@ -149,7 +153,9 @@ class FlowFiles(private val host: MainActivity) {
                     }
                     "background" -> {
                         val service=Intent(host,AnalysisService::class.java)
-                        if(q.getBoolean("active")){
+                        analyzing=q.getBoolean("active")
+                        if(analyzing){
+                            keepProcessing()
                             if(Build.VERSION.SDK_INT>=26) host.startForegroundService(service) else host.startService(service)
                         }else host.stopService(service)
                         reply(true)
@@ -193,7 +199,7 @@ class FlowFiles(private val host: MainActivity) {
                     }
                     "hot" -> reply(Build.VERSION.SDK_INT>=29 && host.getSystemService(android.os.PowerManager::class.java).currentThermalStatus>=android.os.PowerManager.THERMAL_STATUS_SEVERE)
                     "charging" -> reply(host.getSystemService(BatteryManager::class.java).isCharging)
-                    "notify" -> { notify(q.getString("kind"),q.getString("text")); reply(true) }
+                    "notify" -> { android.util.Log.i("FlowAnalysis","completed "+q.getString("kind")); notify(q.getString("kind"),q.getString("text")); reply(true) }
                     "statuses" -> reply(statuses())
                     "settings" -> {
                         host.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+host.packageName)))

@@ -13,6 +13,8 @@ import java.util.concurrent.Executors
 
 class MainActivity : TauriActivity() {
     private val filesApi by lazy { FlowFiles(this) }
+    override fun onPause(){super.onPause();filesApi.keepProcessing()}
+    override fun onStop(){super.onStop();filesApi.keepProcessing()}
     override fun onResume(){super.onResume();filesApi.refreshPermissions()}
     override fun onNewIntent(intent: android.content.Intent) {super.onNewIntent(intent); filesApi.receive(intent)}
     override fun onActivityResult(requestCode:Int, resultCode:Int, data: android.content.Intent?) {
@@ -47,8 +49,10 @@ class MainActivity : TauriActivity() {
                     return@execute
                 }
                 try {
+                    android.util.Log.i("FlowAnalysis","inference start $kind")
                     val output = infer(job, kind, buffer)
-                    webView.post { runCatching { reply.postMessage(output) } }
+                    android.util.Log.i("FlowAnalysis","inference complete $kind")
+                    runOnUiThread { runCatching { reply.postMessage(output) } }
                 } catch (error: Throwable) {
                     release()
                     val failure = "$job:" + error.toString().take(450)

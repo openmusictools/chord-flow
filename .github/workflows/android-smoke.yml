@@ -16,7 +16,7 @@ jobs:
       EXPECT_LEGACY: ${{ inputs.api == '30' }}
       FLOW_PACKAGE: org.openmusictools.chordflow.native03
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v6
         with:

@@ -82,16 +82,20 @@ try:
         assert match,listing
         uri="content://media/external/audio/media/"+match[1]
         print(shell("am","start","-W","-a","android.intent.action.VIEW","--grant-read-uri-permission","-d",uri,"-t","audio/wav","-n",package+"/org.openmusictools.chordflow.CheckWebView"))
+        def events():
+            return adb("logcat","-d","-s","FlowAnalysis:I").decode()
         for _ in range(50):
-            if "ChordFlow:analysis" in shell("dumpsys","power"):break
+            if "service started" in events():break
             time.sleep(.2)
         else:raise AssertionError("No analysis wake lock")
         shell("input","keyevent","223")
         time.sleep(2)
-        for _ in range(90):
-            if "ChordFlow:analysis" not in shell("dumpsys","power"):break
+        for _ in range(150):
+            if "service released" in events():break
             time.sleep(1)
-        else:raise AssertionError("Analysis did not release lock with screen off")
+        print("Screen off events",events(),flush=True)
+        off=events()
+        assert "service released" in off and "completed item" in off,off
         shell("input","keyevent","224")
         shell("wm","dismiss-keyguard")
         wait_text("native-result",["ניתוח הקצב הושלם","ניתוח הקצב נכשל","ניתוח האקורדים נכשל"])
@@ -101,6 +105,26 @@ try:
             snapshot("diagnostics")
             raise AssertionError("Native analysis failed")
         assert "BPM" in xml or "ניתוח הקצב הושלם" in xml
+        shell("input","swipe","520","1750","520","470","250")
+        tap(wait_text("playback",["נגינה"]))
+        time.sleep(1)
+        def media():
+            state=shell("dumpsys","media_session")
+            print([line for line in state.splitlines() if "state=" in line or package in line][:8],flush=True)
+            return state
+        assert package in media()
+        assert "id=42 " in shell("dumpsys","notification")
+        shell("input","keyevent","223")
+        shell("input","keyevent","127")
+        time.sleep(.6)
+        assert re.search(r"state=(PAUSED|2)",media())
+        shell("input","keyevent","126")
+        time.sleep(.6)
+        assert re.search(r"state=(PLAYING|3)",media())
+        shell("input","keyevent","224")
+        shell("wm","dismiss-keyguard")
+        shell("am","start","-W","-a","android.intent.action.SEND","--grant-read-uri-permission","--eu","android.intent.extra.STREAM",uri,"-t","audio/wav","-n",package+"/org.openmusictools.chordflow.CheckWebView")
+        wait_text("shared",["הקצב נטען מהמטמון"])
     else:
         x,y,right,bottom = wait_text("home", ["מילון אקורדים"])
         shell("input", "tap", str((x+right)//2), str((y+bottom)//2))
