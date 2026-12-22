@@ -1,6 +1,6 @@
 import {Menu} from './Menu'
 import {foregroundAnalysis,resumeChargingQueue} from './Queue'
-import {connect,nativeFiles,sources,readSource} from './platform'
+import {saveText,connect,nativeFiles,sources,readSource} from './platform'
 import {notation} from './music'
 import {missing} from './check'
 import {Offline} from './Offline'
@@ -117,6 +117,11 @@ function App(){
  }
  const loadRef=useRef(load)
  loadRef.current=load
+ useEffect(()=>{
+  const stop=()=>job.current?.abort()
+  window.addEventListener('flow-stop',stop)
+  return ()=>window.removeEventListener('flow-stop',stop)
+ },[])
  useEffect(()=>{void connect(f=>loadRef.current(f)).then(resumeChargingQueue)},[])
  async function pick(){
   if(!nativeFiles)return picker.current?.click()
@@ -158,9 +163,7 @@ function App(){
  }),[starts,grid])
  const [format,choose]=useState('json')
  function save(){
- const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([serialize(format,file!.name,rows,shift,simple,grid?{...grid,manual:!!override,original:raw}:undefined)]))
- link.download=file?.name+'.'+format;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ void saveText(file!.name+'.'+format,serialize(format,file!.name,rows,shift,simple,grid?{...grid,manual:!!override,original:raw}:undefined))
  }
  return <main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
  <header><div className="brand"><img src="./flow.svg" width="46" height="46" alt=""/><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><button onClick={()=>show(true)}>מילון אקורדים</button>

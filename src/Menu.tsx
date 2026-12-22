@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Queue} from './Queue'
-import {installed,permissions,permission,readSource} from './platform'
+import {saveText,installed,permissions,permission,readSource} from './platform'
 import {library,importLibrary,exportLibrary} from './cache.js'
 
 function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
@@ -9,9 +9,8 @@ function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
  const refresh=()=>library().then(set).catch(()=>warn('אין גישה לאחסון'))
  useEffect(()=>{void refresh()},[])
  async function download(){
-  const url=URL.createObjectURL(new Blob([JSON.stringify(await exportLibrary())],{type:'application/json'}))
-  const a=document.createElement('a');a.href=url;a.download='Chord-Flow-Analyses.json';a.click()
-  setTimeout(()=>URL.revokeObjectURL(url),30000)
+  try{await saveText('Chord-Flow-Analyses.json',JSON.stringify(await exportLibrary()))}
+  catch{warn('קריאת הניתוחים לייצוא נכשלה')}
  }
  return <>
  <nav><button onClick={download}>ייצוא ללא נתיבים</button>

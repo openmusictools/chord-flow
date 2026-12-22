@@ -15,7 +15,7 @@ class MainActivity : TauriActivity() {
     private val filesApi by lazy { FlowFiles(this) }
     override fun onNewIntent(intent: android.content.Intent) {super.onNewIntent(intent); filesApi.receive(intent)}
     override fun onActivityResult(requestCode:Int, resultCode:Int, data: android.content.Intent?) {
-        if(requestCode==811) filesApi.picked(data) else super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==814) filesApi.saved(if(resultCode==RESULT_OK)data?.data else null) else if(requestCode==811) filesApi.picked(data) else super.onActivityResult(requestCode,resultCode,data)
     }
     override fun onCreate(state: android.os.Bundle?) {
         enableEdgeToEdge()

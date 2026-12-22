@@ -36,6 +36,20 @@ class FlowFiles(private val host: MainActivity) {
         intent.data=null
         web?.evaluateJavascript("window.dispatchEvent(new Event('flow-open'))",null)
     }
+    private var saving: Pair<String,(Any)->Unit>? = null
+    fun saved(uri: Uri?) {
+        val (text,reply)=saving ?: return
+        saving=null
+        if(uri==null){reply("cancelled");return}
+        pool.execute {
+            val result:Any=try {
+                require(uri.scheme=="content")
+                cr.openOutputStream(uri,"wt")!!.bufferedWriter(Charsets.UTF_8).use {it.write(text)}
+                "saved"
+            }catch(e:Exception){false}
+            host.runOnUiThread {reply(result)}
+        }
+    }
     fun picked(data: Intent?){
         val list=JSONArray()
         data?.data?.let { if(it.scheme=="content") list.put(info(it)) }
@@ -46,7 +60,17 @@ class FlowFiles(private val host: MainActivity) {
         picker?.invoke(list)
         picker=null
     }
-    fun close(){pool.shutdown();web=null}
+    private val powerEvents=object:BroadcastReceiver(){
+        override fun onReceive(context:Context,intent:Intent){
+            AnalysisService.signal?.invoke("flow-power")
+        }
+    }
+    fun close(){
+        runCatching{host.unregisterReceiver(powerEvents)}
+        host.stopService(Intent(host,AnalysisService::class.java))
+        AnalysisService.signal=null
+        pool.shutdown();web=null
+    }
     private fun notify(kind:String, text:String){
         val nm=host.getSystemService(NotificationManager::class.java)
         val name=channels.getValue(kind)
@@ -57,6 +81,11 @@ class FlowFiles(private val host: MainActivity) {
     }
     fun attach(view:WebView){
         web=view
+        AnalysisService.signal={name->view.evaluateJavascript("window.dispatchEvent(new Event('$name'))",null)}
+        host.registerReceiver(powerEvents,IntentFilter().apply{
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        })
         WebViewCompat.addWebMessageListener(view,"FlowFiles",setOf("https://tauri.localhost")) { _,m,_,main,r ->
             if(!main)return@addWebMessageListener
             val q=JSONObject(m.data?:"{}")
@@ -64,6 +93,30 @@ class FlowFiles(private val host: MainActivity) {
             fun reply(value:Any){r.postMessage(JSONObject().put("id",id).put("value",value).toString())}
             try{
                 when(q.getString("op")){
+                    "save" -> {
+                        check(saving==null)
+                        val name=q.getString("name")
+                        saving=q.getString("text") to ::reply
+                        try {
+                            host.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type=when(name.substringAfterLast('.')){
+                                    "json"->"application/json"
+                                    "csv"->"text/csv"
+                                    "txt"->"text/plain"
+                                    else->"application/octet-stream"
+                                }
+                                putExtra(Intent.EXTRA_TITLE,name)
+                            },814)
+                        }catch(e:Exception){saving=null;reply(false)}
+                    }
+                    "background" -> {
+                        val service=Intent(host,AnalysisService::class.java)
+                        if(q.getBoolean("active")){
+                            if(Build.VERSION.SDK_INT>=26) host.startForegroundService(service) else host.startService(service)
+                        }else host.stopService(service)
+                        reply(true)
+                    }
                     "pick" -> {
                         check(picker==null)
                         picker={ reply(it) }
@@ -101,6 +154,7 @@ class FlowFiles(private val host: MainActivity) {
                             }catch(e:Exception){view.post {reply(false)}}
                         }
                     }
+                    "hot" -> reply(Build.VERSION.SDK_INT>=29 && host.getSystemService(android.os.PowerManager::class.java).currentThermalStatus>=android.os.PowerManager.THERMAL_STATUS_SEVERE)
                     "charging" -> reply(host.getSystemService(BatteryManager::class.java).isCharging)
                     "notify" -> { notify(q.getString("kind"),q.getString("text")); reply(true) }
                     "media" -> {

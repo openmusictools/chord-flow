@@ -1,9 +1,23 @@
 import React,{useEffect,useState} from 'react'
-import {installed,sources,readSource,isCharging,notify,type Source} from './platform'
+import {background,windows,hot,installed,sources,readSource,isCharging,notify,type Source} from './platform'
 import {analyze} from './analysis'
 type Item=Source&{state:string}
 const key='flow-queue-1'
 let entries:Item[]=JSON.parse(localStorage.getItem(key)||'[]')
+let preventSleep=localStorage.getItem('flow-awake')==='yes'
+let held=false
+function hold(on:boolean){
+ if(held===on)return
+ held=on
+ void background(on,preventSleep).catch(()=>{held=false;progress='לא ניתן להפעיל עיבוד ברקע';update()})
+}
+window.addEventListener('flow-stop',()=>{running=false;controller?.abort();hold(false);update()})
+window.addEventListener('flow-power',async()=>{
+ if(charging&&running){
+  if(!(await isCharging()))controller?.abort()
+  else void pump()
+ }
+})
 let running=false,foreground=false,processing=false
 let charging=localStorage.getItem('charging')==='yes'
 let active:Item|undefined,controller:AbortController|undefined
@@ -18,7 +32,8 @@ export function resumeChargingQueue(){
 }
 export function foregroundAnalysis(on:boolean){
  foreground=on
- if(on)controller?.abort()
+ if(!on&&!processing&&!running)hold(false)
+ if(on){hold(true);controller?.abort()}
  else void pump()
 }
 async function pump(){
@@ -32,12 +47,18 @@ async function pump(){
     void notify('queue','התור הסתיים. הושלמו '+entries.filter(e=>e.state==='הושלם').length+' מתוך '+entries.length)
     break
    }
+   if(await hot()){
+    progress='ממתין להתקררות המכשיר'
+    setTimeout(pump,30000)
+    break
+   }
    if(charging&&!(await isCharging())){
     progress='ממתין לחיבור מטען'
     setTimeout(pump,15000)
     break
    }
    if(!running||foreground||!entries.includes(item))continue
+   hold(true)
    active=item
    const signal=(controller=new AbortController()).signal
    let savedKey='',storageProblem=false
@@ -60,7 +81,7 @@ async function pump(){
     active=undefined;controller=undefined;progress='';update()
    }
   }
- }finally{processing=false;update()}
+ }catch{running=false;progress='בדיקת מצב המכשיר נכשלה'}finally{processing=false;if(!foreground)hold(false);update()}
 }
 export function Queue(){
  const [,refresh]=useState(0)
@@ -92,6 +113,11 @@ export function Queue(){
   if(charging&&entries.some(e=>e.state===pending))running=true
   update();void pump()
  }}/> הפעל ניתוח בעת טעינה בלבד</label>
+ {windows&&<label><input type="checkbox" checked={preventSleep} onChange={e=>{
+  preventSleep=e.target.checked;localStorage.setItem('flow-awake',preventSleep?'yes':'no')
+  if(held)void background(true,preventSleep)
+  update()
+ }}/> מניעת שינה בזמן עיבוד בלבד</label>}
  <button className="primary" disabled={!entries.length} onClick={()=>{
   running=!running
   if(!running)controller?.abort()

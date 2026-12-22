@@ -89,11 +89,37 @@ pub fn configure(builder:tauri::Builder<tauri::Wry>)->tauri::Builder<tauri::Wry>
  builder.plugin(tauri_plugin_single_instance::init(|app,args,_|{
   queue(app,args);
   if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.set_focus();}
- })).invoke_handler(tauri::generate_handler![flow_infer,flow_pick,flow_read,flow_open,flow_installed,flow_notify])
+ })).invoke_handler(tauri::generate_handler![flow_infer,flow_pick,flow_read,flow_open,flow_installed,flow_notify,flow_save,flow_sleep])
 }
 pub fn init(app:&tauri::AppHandle)->Result<(),Box<dyn std::error::Error>>{
  let dll=std::env::current_exe()?.with_file_name("onnxruntime.dll");
  ort::init_from(dll.to_string_lossy()).commit()?;
  queue(app,std::env::args().collect());
  Ok(())
+}
+
+#[tauri::command]
+async fn flow_save(name:String,text:String)->Result<bool,String>{
+ let Some(file)=rfd::AsyncFileDialog::new().set_file_name(name).save_file().await else{return Ok(false)};
+ file.write(text.as_bytes()).await.map_err(|e|e.to_string())?;
+ Ok(true)
+}
+
+// SetThreadExecutionState is thread-local. Keep the requesting thread alive
+// until completion, cancellation, or process exit. Never keep the display on.
+static POWER:Mutex<Option<std::sync::mpsc::Sender<()>>>=Mutex::new(None);
+#[tauri::command]
+fn flow_sleep(active:bool){
+ let mut sender=POWER.lock().unwrap();
+ if !active{sender.take();return}
+ if sender.is_some(){return}
+ let (tx,rx)=std::sync::mpsc::channel();
+ *sender=Some(tx);
+ std::thread::spawn(move||{
+  #[link(name="kernel32")]
+  unsafe extern "system"{fn SetThreadExecutionState(flags:u32)->u32;}
+  unsafe{SetThreadExecutionState(0x80000001);}
+  let _=rx.recv();
+  unsafe{SetThreadExecutionState(0x80000000);}
+ });
 }

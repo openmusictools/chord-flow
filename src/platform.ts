@@ -16,7 +16,7 @@ if(mobile)mobile.onmessage=({data}:MessageEvent)=>{
 function call(op:string,params:object={}):Promise<any>{
  return new Promise((resolve,reject)=>{
   const id=++serial,parts:ArrayBuffer[]=[]
-  requests.set(id,{parts,resolve:value=>value===false?reject(Error('גישה לא זמינה')):resolve(op==='read'?parts:value)})
+  requests.set(id,{parts,resolve:value=>value===false&&op!=='charging'&&op!=='hot'?reject(Error('גישה לא זמינה')):resolve(op==='read'?parts:value)})
   mobile.postMessage(JSON.stringify({id,op,...params}))
  })
 }
@@ -59,3 +59,30 @@ export async function connect(open:(f:File)=>void){
  }
  w.launchQueue?.setConsumer(async({files}:any)=>{if(files.length)open(await files[0].getFile())})
 }
+
+export async function saveText(name:string,text:string){
+ try{
+  name=name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_')
+  if(mobile){
+   const result=await call('save',{name,text})
+   if(result==='saved')alert('הקובץ נשמר')
+  }else if(desktop){
+   if(await invoke('flow_save',{name,text}))alert('הקובץ נשמר')
+  }else{
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}))
+   a.download=name
+   document.body.appendChild(a)
+   a.click()
+   a.remove()
+   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  }
+ }catch{alert('השמירה נכשלה. בדקו מקום פנוי ובחרו תיקייה עם הרשאת כתיבה.')}
+}
+export async function background(active:boolean,preventSleep=false){
+ if(mobile)await call('background',{active})
+ if(desktop)await invoke('flow_sleep',{active:active&&preventSleep})
+}
+
+export const hot=async()=>mobile?Boolean(await call('hot')):false
+export const windows=desktop

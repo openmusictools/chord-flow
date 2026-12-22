@@ -22,7 +22,7 @@ const gradle=dir+'/../../build.gradle.kts'
 const original=readFileSync(gradle,'utf8')
 if(!original.includes('onnxruntime-android')){
  const updated=original.replace('applicationId = "org.openmusictools.chordflow"','applicationId = "org.openmusictools.chordflow.native03"')
-  .replace(/versionCode = .*/, 'versionCode = 40001')
+  .replace(/versionCode = .*/, 'versionCode = 40002')
   .replace('dependencies {','dependencies {\n    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")\n    implementation("androidx.webkit:webkit:1.12.1")')
  if(!updated.includes('chordflow.native03"'))throw Error('Unexpected Gradle app ID')
  writeFileSync(gradle,updated)
@@ -40,5 +40,13 @@ if(!xml.includes('android.permission.READ_MEDIA_AUDIO')){
  <intent-filter><action android:name="android.intent.action.VIEW"/>
  <category android:name="android.intent.category.DEFAULT"/>
  <data android:scheme="content" android:mimeType="audio/*"/></intent-filter>`)
+ writeFileSync(manifest,xml)
+}
+copyFileSync('packaging/AnalysisService.kt',kotlin+'/AnalysisService.kt')
+if(!xml.includes('.AnalysisService')){
+ xml=xml.replace('<application',`<uses-permission android:name="android.permission.WAKE_LOCK"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+ <application`).replace('</application>',`<service android:name=".AnalysisService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="dataSync"/></application>`)
  writeFileSync(manifest,xml)
 }
