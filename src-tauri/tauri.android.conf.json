@@ -2,10 +2,13 @@
   "app": {
     "windows": [
       {
-        "title": "Chord Flow",
+        "title": "Chord Flow Native",
         "useHttpsScheme": true,
         "dragDropEnabled": false
       }
     ]
+  },
+  "build": {
+    "beforeBuildCommand": "npm run build:native"
   }
 }

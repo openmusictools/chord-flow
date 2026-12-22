@@ -1,0 +1,8 @@
+{
+ "build":{"beforeBuildCommand":"npm run build:native"},
+ "bundle":{
+   "resources":{"onnxruntime.dll":"onnxruntime.dll"},
+   "fileAssociations":[{"ext":["mp3","wav","m4a","flac","ogg","opus"],"name":"Audio","role":"Viewer"}],
+   "windows":{"nsis":{"installerHooks":"installed.nsh"},"webviewInstallMode":{"type":"skip"}}
+ }
+}

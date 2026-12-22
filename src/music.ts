@@ -28,3 +28,9 @@ export function estimate(rows:Segment[],offset:number){
  return notes.map((_,i)=>({key:notes[(i+offset+12)%12]+(m?'m':''),score:p.reduce((s,x,j)=>s+(x-avg)*bins[(i+j)%12],0)/norm}))
  }).sort((a,b)=>b.score-a.score)[0].key
 }
+
+export function notation(value:string,sol:boolean){
+ if(!sol)return value
+ const names:Record<string,string>={C:'דו',D:'רה',E:'מי',F:'פה',G:'סול',A:'לה',B:'סי'}
+ return value.replace(/(^|\/)([A-G])/g,(_,prefix,n)=>prefix+'\u2067'+names[n]+'\u2069')
+}

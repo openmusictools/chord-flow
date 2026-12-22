@@ -18,7 +18,7 @@ export function Transport({player,rows,index,seek}:{player:RefObject<HTMLAudioEl
    }
    function play(){cancelAnimationFrame(frame);tick()}
    function key(e:KeyboardEvent){
-     if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog')||
+     if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]')||
        (e.target as HTMLElement).closest('input,select,textarea,audio,button'))return
      if(e.code==='Space')p.paused?void p.play():p.pause()
      else if(e.key==='ArrowRight')jump(p.currentTime+5)
@@ -31,7 +31,7 @@ export function Transport({player,rows,index,seek}:{player:RefObject<HTMLAudioEl
    p.addEventListener('play',play)
    document.addEventListener('keydown',key)
    return ()=>{cancelAnimationFrame(frame);p.removeEventListener('play',play);document.removeEventListener('keydown',key)}
- },[a,b])
+ },[a,b,seek])
  return <nav dir="ltr" aria-label="ניווט ולולאה">
  <button disabled={index<=0} onClick={()=>jump(rows[index-1][0])}>הקודם</button>
  <button onClick={()=>jump(player.current!.currentTime-5)}>−5s</button>

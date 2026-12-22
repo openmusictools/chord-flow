@@ -16,6 +16,7 @@ import {readdirSync,writeFileSync} from 'node:fs'
 const dir='web-dist/'
 const manifest={
   name:'Chord Flow',short_name:'Chord Flow',lang:'he',dir:'rtl',
+  file_handlers:[{action:'./',accept:{'audio/mpeg':['.mp3'],'audio/wav':['.wav'],'audio/flac':['.flac'],'audio/ogg':['.ogg','.opus'],'audio/mp4':['.m4a']}}],
   start_url:'./',scope:'./',display:'standalone',
   background_color:'#f5f7ff',theme_color:'#6554dc',
   icons:[192,512].map(n=>({src:'icons/'+n+'x'+n+'.png',sizes:n+'x'+n,type:'image/png'}))

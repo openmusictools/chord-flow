@@ -18,10 +18,11 @@
     "test": "node --test",
     "dev": "vite",
     "build:web": "vite build --base ./ --outDir ../web-dist && node prepare-web.js",
-    "android:init": "tauri android init --ci && node -e \"require('node:fs').cpSync('src-tauri/icons/android','src-tauri/gen/android/app/src/main/res',{recursive:true})\"",
-    "build:android": "tauri android build --debug --apk --target aarch64",
+    "android:init": "tauri android init --ci && node packaging/android.mjs",
+    "build:android": "tauri android build --apk --target aarch64",
     "build:windows": "tauri build --target x86_64-pc-windows-msvc --bundles nsis",
     "tauri": "tauri",
-    "build:site": "npm run build:web && node site.js"
+    "build:site": "npm run build:web && node site.js",
+    "build:native": "vite build --mode native && node packaging/native-dist.mjs"
   }
 }

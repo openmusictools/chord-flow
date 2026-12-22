@@ -64,7 +64,14 @@ jobs:
           rustup update stable
           rustup default stable
       - if: runner.os == 'Windows'
-        run: npm run build:windows
+        run: |
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.23.2/microsoft.ml.onnxruntime.1.23.2.nupkg -OutFile ort.zip
+          Expand-Archive ort.zip -DestinationPath ort-win
+          Copy-Item ort-win/runtimes/win-x64/native/onnxruntime.dll src-tauri/onnxruntime.dll
+          npm run build:windows
+          New-Item -ItemType Directory portable
+          Copy-Item src-tauri/target/x86_64-pc-windows-msvc/release/app.exe portable/
+          Copy-Item src-tauri/onnxruntime.dll portable/
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
@@ -76,7 +83,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Chord-Flow-Standalone-WebView2-required
-          path: src-tauri/target/x86_64-pc-windows-msvc/release/app.exe
+          path: portable/
           if-no-files-found: error
           retention-days: 7
       - if: runner.os == 'Linux'
@@ -89,15 +96,62 @@ jobs:
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run android:init
           npm run build:android
-      - name: Verify packaged frontend inputs
-        shell: bash
+      - name: Check native assets and package
+        if: runner.os == 'Linux'
         run: |
-          cmp web-dist/beat/small.onnx dist/beat/small.onnx
-          cmp web-dist/rhythm-worker.js dist/rhythm-worker.js
+          set -euo pipefail
+          grep -l FlowORT dist/assets/*.js
+          test ! -d dist/ort
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' -print -quit)
+          cp "$apk" unsigned.apk
+          unzip -Z1 unsigned.apk > files.txt
+          grep '^lib/arm64-v8a/libonnxruntime.so$' files.txt
+          grep '^lib/arm64-v8a/libonnxruntime4j_jni.so$' files.txt
+          ! grep -E 'ort-wasm.*wasm$' files.txt
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt" dump badging unsigned.apk > metadata.txt
+          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='40001'" metadata.txt
+          grep -F "application-label:'Chord Flow Native'" metadata.txt
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: Chord-Flow-Android-arm64-debug
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
-          retention-days: 7
+          name: native-input
+          path: unsigned.apk
+          retention-days: 1
+  sign:
+    needs: native
+    if: always() && !cancelled() && github.ref == 'refs/heads/dev/flow-1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-input
+      - name: Align, sign and verify package
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/signing.p12"
+          trap 'rm -f "$ks"' EXIT
+          printf %s "$STORE" | tr -d '[:space:]' | base64 -d > "$ks"
+          unset STORE
+          PASS=$(printf %s "$PASS" | tr -d '[:space:]')
+          test "$PASS" = "$KEY_PASS"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          apk=Chord-Flow-Native-0.4.0-dev1-arm64.apk
+          "$tools/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
+          "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$ALIAS" --ks-pass env:PASS --key-pass env:KEY_PASS --out "$apk" aligned.apk
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > cert.txt
+          grep -i 'certificate SHA-256 digest: d0e23ac8c1d512a655cb75ba940956ff080b0746964a64cabcf357366819c30e' cert.txt
+          sha256sum "$apk" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-Native-signed
+          path: |
+            Chord-Flow-Native-*.apk
+            SHA256SUMS.txt
+          retention-days: 14

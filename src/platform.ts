@@ -1,0 +1,61 @@
+import {invoke} from '@tauri-apps/api/core'
+import {listen} from '@tauri-apps/api/event'
+const w=window as any
+const mobile=w.FlowFiles
+const desktop=!!w.__TAURI_INTERNALS__&&!mobile&&/Windows/.test(navigator.userAgent)
+export type Source={path:string,name:string}
+let serial=0
+const requests=new Map<number,{parts:ArrayBuffer[],resolve:(a:any)=>void}>()
+if(mobile)mobile.onmessage=({data}:MessageEvent)=>{
+ if(typeof data==='string'){
+  const {id,value}=JSON.parse(data)
+  requests.get(id)?.resolve(value)
+  requests.delete(id)
+ }else requests.get(new Int32Array(data,0,1)[0])?.parts.push(data.slice(4))
+}
+function call(op:string,params:object={}):Promise<any>{
+ return new Promise((resolve,reject)=>{
+  const id=++serial,parts:ArrayBuffer[]=[]
+  requests.set(id,{parts,resolve:value=>value===false?reject(Error('גישה לא זמינה')):resolve(op==='read'?parts:value)})
+  mobile.postMessage(JSON.stringify({id,op,...params}))
+ })
+}
+export const permissions=mobile?['media','battery','notifications']:[]
+export const permission=(op:string)=>call(op)
+export const installed=()=>getComputedStyle(document.documentElement).getPropertyValue('--install').trim()==='true'
+export const nativeFiles=Boolean(mobile||desktop)
+export const isCharging=async()=>mobile?call('charging'):(await w.navigator.getBattery?.())?.charging??false
+export async function notify(kind:string,text:string){
+ try{if(mobile)await call('notify',{kind,text});else if(desktop)await invoke('flow_notify',{message:text})}catch{}
+}
+export async function sources(op:string,multiple=false):Promise<Source[]>{
+ if(mobile)return call(op,{multiple})
+ const paths=await invoke<string[]>('flow_'+op,{multiple})
+ return paths.map(path=>({path,name:path.split(/[\\/]/).pop()!}))
+}
+export async function readSource(source:Source){
+ const parts=mobile?await call('read',{path:source.path}):[await invoke<ArrayBuffer>('flow_read',{path:source.path})]
+ const file=new File(parts,source.name)
+ if(!file.size)throw Error('קובץ ריק')
+ return Object.assign(file,{source})
+}
+export async function connect(open:(f:File)=>void){
+ const receive=async()=>{
+  try{for(const s of await sources('open'))open(await readSource(s))}
+  catch{alert('אין גישה לקובץ. יש לפתוח אותו ידנית.')}
+ }
+ if(desktop){
+  w.FlowORT={postMessage(packet:ArrayBuffer){
+   const id=new Int32Array(packet,0,1)[0]
+   invoke<ArrayBuffer>('flow_infer',packet).then(data=>{if(data.byteLength)w.FlowORT.onmessage?.({data})})
+    .catch(e=>w.FlowORT.onmessage?.({data:id+':'+String(e)}))
+  }}
+  await listen('flow-open',receive)
+ }
+ if(mobile||desktop){
+  if(mobile||await invoke('flow_installed'))document.documentElement.style.setProperty('--install','true')
+  window.addEventListener('flow-open',receive)
+  await receive()
+ }
+ w.launchQueue?.setConsumer(async({files}:any)=>{if(files.length)open(await files[0].getFile())})
+}

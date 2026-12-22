@@ -69,7 +69,9 @@ with sync_playwright() as p:
  assert not external,external
  t.goto(base)
  t.set_viewport_size(dict(width=375,height=800))
- t.get_by_role('button',name='מצב כהה').click()
+ t.get_by_role('button',name='תפריט',exact=True).click()
+ t.get_by_text('החלפת מראה').click()
+ t.keyboard.press('Escape')
  t.wait_for_timeout(250)
  assert t.evaluate("document.documentElement.scrollWidth<=innerWidth")
  t.screenshot(path='/tmp/mobile.png')

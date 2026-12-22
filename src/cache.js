@@ -52,11 +52,12 @@ async function cachedResult(key,analyze,validate,signal){
       try{cached=await database(db=>request(db.transaction('analysis').objectStore('analysis').get(key)))}
       catch(e){storageError=String(e)}
       signal?.throwIfAborted()
+      cached=unpack(cached)
       if(validate(cached))return {key,value:cached,cached:true}
       const value=await analyze()
       signal?.throwIfAborted()
       if(!validate(value))throw Error('תוצאת ניתוח לא תקינה')
-      try{await database(db=>write(db,s=>s.put(value,key),signal))}
+      try{await database(db=>write(db,s=>s.put(pack(value),key),signal))}
       catch(e){signal?.throwIfAborted();storageError=String(e)}
       return {key,value,cached:false,storageError}
     }
@@ -66,4 +67,76 @@ async function cachedResult(key,analyze,validate,signal){
     pending.set(key,task)
   }
   return structuredClone(await pending.get(key))
+}
+
+// IndexedDB keeps typed arrays as binary. Frame boundaries are shared between
+// adjacent chords, so only end times and dictionary indices are needed.
+export function pack(value){
+ if(Array.isArray(value)){
+  const dictionary=[...new Set(value.map(r=>r[2]))]
+  const ids=new Map(dictionary.map((c,i)=>[c,i]))
+  return {v:1,type:'chords',dictionary,ends:Float64Array.from(value,r=>r[1]),ids:Uint16Array.from(value,r=>ids.get(r[2]))}
+ }
+ return {v:1,type:'rhythm',duration:value.duration,beats:Float64Array.from(value.beats),downbeats:Float64Array.from(value.downbeats)}
+}
+export function unpack(r){
+ if(r?.v!==1)return r
+ if(r.type==='chords')return Array.from(r.ends,(end,i)=>[i?r.ends[i-1]:0,end,r.dictionary[r.ids[i]]])
+ return {duration:r.duration,beats:Array.from(r.beats),downbeats:Array.from(r.downbeats)}
+}
+export async function associate(key,file){
+ const digest=key.split(':').pop()
+ const id='file:'+digest
+ await database(db=>write(db,s=>{
+  const req=s.get(id)
+  req.onsuccess=()=>{
+   const info=req.result??{paths:[]}
+   info.name=file.name.split(/[\\/]/).pop()
+   if(file.source?.path&&!info.paths.includes(file.source.path))info.paths.push(file.source.path)
+   s.put(info,id)
+  }
+ }))
+}
+const read=(db,k)=>request(db.transaction('analysis').objectStore('analysis').get(k))
+export async function library(){
+ return database(async db=>{
+  const keys=await request(db.transaction('analysis').objectStore('analysis').getAllKeys())
+  const digests=new Set(keys.filter(k=>!k.startsWith('file:')).map(k=>k.split(':').pop()))
+  return Promise.all([...digests].map(async digest=>({digest,paths:[],name:digest.slice(0,12),...await read(db,'file:'+digest)})))
+ })
+}
+const engines=[version,'lv-window-400-80-v1',rhythmVersion,rhythmVersion+'-window-400-80']
+export async function exportLibrary(){
+ const list=await library()
+ return database(async db=>({format:'flow-1',songs:await Promise.all(list.map(async({digest,name})=>{
+  const units=[]
+  for(const engine of engines){
+   const value=await read(db,engine+':'+digest)
+   if(value)units.push({engine,version:1,data:unpack(value)})
+  }
+  return {digest,name,units}
+ }))}))
+}
+export async function importLibrary(doc){
+ const invalid=()=>{throw Error('קובץ ניתוחים לא תקין או גרסה לא נתמכת')}
+ if(doc?.format!=='flow-1'||!Array.isArray(doc.songs))invalid()
+ const entries=[]
+ for(const {digest,name,units} of doc.songs){
+  if(!/^[a-f0-9]{64}$/.test(digest)||typeof name!=='string'||!Array.isArray(units)||!units.length)invalid()
+  for(const unit of units){
+   const i=engines.indexOf(unit.engine)
+   if(i<0||unit.version!==1)invalid()
+   if(i<2){
+    if(!valid(unit.data)||unit.data.length>100000||unit.data.some(row=>!/^[-A-Za-z0-9:#/(),+*.]{1,64}$/.test(row[2])))invalid()
+   }else if(!validRhythm(unit.data)||unit.data.beats.length>100000)invalid()
+   entries.push([unit.engine+':'+digest,pack(unit.data)])
+  }
+  entries.push(['file:'+digest,{paths:[],name:name.split(/[\\/]/).pop().slice(0,255)}])
+ }
+ await database(db=>write(db,s=>{
+  for(const [key,data] of entries){
+   const req=s.get(key)
+   req.onsuccess=()=>{if(!req.result)s.put(data,key)}
+  }
+ }))
 }
