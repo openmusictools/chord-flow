@@ -24,7 +24,7 @@ with sync_playwright() as p:
   queueMicrotask(()=>FlowFiles.onmessage({data:JSON.stringify({id:q.id,value})}))
  }}
  window.OfflineAudioContext=class {async decodeAudioData(bytes){
-  if(new Int32Array(bytes)[0]===18)throw Error('corrupt')
+  if(!window.repaired&&new Int32Array(bytes)[0]===18)throw Error('corrupt')
   return {duration:2,numberOfChannels:1,getChannelData:()=>new Float32Array(44100)}
  }}
  """)
@@ -64,4 +64,13 @@ with sync_playwright() as p:
  assert t.evaluate('locks.at(-1)===false && document.querySelector("audio").paused')
  t.get_by_text('שירים שהניתוח שלהם נכשל (1)',exact=True).click()
  t.get_by_text('שיר 18.wav',exact=True).wait_for()
+ t.locator('table.data input[type=checkbox]').check()
+ t.get_by_role('button',name='נסה שוב בחירה').click()
+ t.wait_for_function("alerts.filter(a=>a==='queue').length===2")
+ t.get_by_text('שירים שהניתוח שלהם נכשל (1)',exact=True).click()
+ t.evaluate('window.repaired=true')
+ t.get_by_role('button',name='נסה שוב הכול').click()
+ t.wait_for_function("alerts.filter(a=>a==='queue').length===3")
+ t.get_by_text('שירים שהניתוח שלהם נכשל (0)',exact=True).wait_for()
+ assert t.evaluate("JSON.parse(localStorage.getItem('flow-queue-1')).length===0")
  print('Passed: 20 items with duplicate and invalid input, power, foreground, notifications, no playback')

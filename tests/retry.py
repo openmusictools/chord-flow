@@ -32,7 +32,7 @@ with sync_playwright() as p:
     expect(page.locator('.chord')).to_have_count(2)
     expect(page.locator('pre')).to_contain_text('SIMULATED_ABORT')
     page.get_by_text('נסה שוב לנתח קצב בלבד').click()
-    expect(page.locator('.marks button')).to_have_count(4)
+    expect(page.locator('.score .chord')).to_have_count(4)
     assert calls==['worker.js','worker.js','rhythm-worker.js','rhythm-worker.js'],calls
     page.get_by_text('+',exact=True).click()
     assert 'סולם מקור (משוער)' in page.locator('body').inner_text()

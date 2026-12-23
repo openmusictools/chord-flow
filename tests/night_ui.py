@@ -22,6 +22,8 @@ with sync_playwright() as pw:
   if(q.op==='open')value=[]
   if(q.op==='pick')value=q.multiple?files.slice(1):files.slice(0,1)
   if(q.op==='read'){if(!q.metadataOnly)throw Error('Audio copied');value=files.find(f=>f.path===q.path).hash}
+  if(q.op==='nightAppend')statusData.jobs.push(...q.items)
+  if(q.op==='nightPause'){window.interrupt=q.interrupt;statusData.running=false}
   if(q.op==='nightStatus')value=statusData
   if(q.op==='nightStart'){
    if(q.single)Object.assign(statusData,{singleActive:true,singleStage:'ניתוח קצב',singleJobs:q.items})
@@ -41,6 +43,18 @@ with sync_playwright() as pw:
  expect(t.get_by_role('status')).to_contain_text('ניתוח קצב')
  t.evaluate("finish();document.dispatchEvent(new Event('visibilitychange'))")
  expect(t.get_by_role('status')).to_contain_text('ניתוח הקצב הושלם')
+ expect(t.locator('.score .chord')).to_have_count(4)
+ assert t.locator('.score .chord span').all_text_contents()==['C','/','Am','/']
+ click('הסתר אקורד מתנגן')
+ expect(t.locator('aside iframe')).to_have_count(0)
+ t.locator('.score .chord').nth(2).click()
+ expect(t.locator('.score .chord').nth(2)).to_have_attribute('aria-current','true')
+ click('הצג אקורד מתנגן')
+ expect(t.locator('aside iframe')).to_have_count(1)
+ click('תפריט')
+ t.get_by_role('switch',name='הצגת דרגות').check()
+ t.keyboard.press('Escape')
+ expect(t.locator('.score small')).to_have_count(2)
  click('פרטי השיר')
  t.get_by_text('פלט המודלים לפי זמן').click()
  t.get_by_text('ציונים גולמיים',exact=False).wait_for()
@@ -51,10 +65,18 @@ with sync_playwright() as pw:
  expect(t.locator('.grant[data-yes=true]')).to_have_count(2)
  click('חזרה');click('תור ניתוח');click('הוסף');click('הפעל ניתוח כעת')
  t.wait_for_function('statusData.running')
+ t.evaluate("files.push({name:'delta.wav',path:'content://3',hash:'4'.repeat(64)})")
+ click('הוסף')
+ t.wait_for_function("calls.includes('nightAppend')&&statusData.jobs.length===3")
+ click('סגירת תפריט')
+ click('פתיחת שיר')
+ t.wait_for_function("window.interrupt&&statusData.running&&calls.filter(o=>o==='nightStart').length===3")
+ assert t.evaluate("statusData.jobs.every(j=>j.state==='ממתין')")
+ click('תפריט');click('תור ניתוח')
  t.evaluate("finish();document.dispatchEvent(new Event('visibilitychange'))")
  t.get_by_text('נותרו 0 שירים',exact=False).wait_for()
  click('חזרה');click('ניתוחים שמורים')
  click('beta.wav')
  expect(t.get_by_role('status')).to_contain_text('הקצב נטען מהמטמון')
- assert t.evaluate('workers===0&&calls.filter(o=>o==="nightStart").length===2')
+ assert t.evaluate('workers===0&&calls.filter(o=>o==="nightStart").length===3')
  print('Native contract: chord-first, visibility restore, model frames, permissions, export, queue and cache passed')
