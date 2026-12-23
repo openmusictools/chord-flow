@@ -52,7 +52,7 @@ export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,playe
  for(const [a,b,c] of rows)if(c!=='N')durations.set(c,(durations.get(c)||0)+b-a)
  const lv=rows.detail
  const length=lv?.durationSeconds??raw?.duration??rows[rows.length-1][1]
- const metrics=[['משך',Math.floor(length/60)+':'+String(Math.floor(length%60)).padStart(2,'0')],['סולם משוער',notation(estimate(rows,0),sol)],['אקורדים',durations.size]]
+ const metrics=[['משך',Math.floor(length/60)+':'+String(Math.floor(length%60)).padStart(2,'0')],['סולם משוער',estimate(rows,0)],['אקורדים',durations.size]]
  if(grid)metrics.push(['קצב',grid.bpm?'≈ '+grid.bpm+' BPM':'—'],[override?'משקל ידני':'משקל משוער',meterText(grid)],['תיבות',grid.bars.length||'—'])
  function save(){
   const original=raw&&{beats:raw.beats,downbeats:raw.downbeats,duration:raw.duration}
@@ -65,7 +65,7 @@ export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,playe
  <button className="primary" onClick={save}>ייצוא</button></nav>
  {raw&&!raw.accents&&!busy&&<button onClick={refresh}>ניתוח מחדש לזיהוי חלוקת הפעימות</button>}
  <details><summary>משך האקורדים והיפוכים</summary>
- {[...durations].sort((x,y)=>y[1]-x[1]).map(([ch,t])=><div className="distribution" key={ch} dir="ltr"><bdi>{notation(label(ch,shift,false),sol)}</bdi><meter min={0} max={length} value={t}/><span>{t.toFixed(1)}s · {Math.round(t/length*100)}%</span></div>)}
+ {[...durations].sort((x,y)=>y[1]-x[1]).map(([ch,t])=><div className="distribution" key={ch} dir="ltr"><bdi>{label(ch,shift,false)}</bdi><meter min={0} max={length} value={t}/><span>{t.toFixed(1)}s · {Math.round(t/length*100)}%</span></div>)}
  <p>התו שאחרי הלוכסן הוא צליל הבס. האחוזים מציינים חלק ממשך השיר.</p></details>
  {raw&&<details><summary>פעימות וראשי תיבות · {raw.beats.length} פעימות</summary>
  <p>זמנים בשניות לפי הזיהוי המקורי, לפני שינוי ידני של המשקל.</p>

@@ -2,7 +2,7 @@
   "app": {
     "windows": [
       {
-        "title": "Chord Flow Native",
+        "title": "Chord Flow",
         "useHttpsScheme": true,
         "dragDropEnabled": false
       }

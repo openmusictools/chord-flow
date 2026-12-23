@@ -34,7 +34,7 @@ with sync_playwright() as p:
   assert t.locator('.track').count()
   t.wait_for_function("()=>!document.body.innerText.includes('ביטול ניתוח')",timeout=90000)
   assert "הקצב נכשל" not in t.locator("body").inner_text()
-  print(t.get_by_role("status").inner_text(),t.locator(".rhythm").inner_text(),flush=True)
+  print(t.locator('[role=status]').inner_text(),t.locator(".rhythm").inner_text(),flush=True)
   t.locator('.track .chord').last.click()
   t.frame_locator('iframe').locator('#chord-name').wait_for()
   expect(t.frame_locator('iframe').locator('#chord-name')).to_have_text('Am')

@@ -109,13 +109,13 @@ try:
         finish_off(1)
         shell("input","keyevent","224")
         shell("wm","dismiss-keyguard")
-        wait_text("native-result",["ניתוח הקצב הושלם","ניתוח הקצב נכשל","ניתוח האקורדים נכשל"])
+        wait_text("native-result",["BPM","ניתוח הקצב נכשל","ניתוח האקורדים נכשל"])
         xml=(report/"native-result.xml").read_text()
         if "נכשל" in xml:
             tap(wait_text("error",["פרטי התקלה"]))
             snapshot("diagnostics")
             raise AssertionError("Native analysis failed")
-        assert "BPM" in xml or "ניתוח הקצב הושלם" in xml
+        assert "BPM" in xml
         # No WebView action between the first and second queued file.
         adb("install","-g","helper/sender.apk")
         uris=[]
@@ -161,7 +161,7 @@ try:
         shell("input","keyevent","224")
         shell("wm","dismiss-keyguard")
         shell("am","start","-W","-a","android.intent.action.SEND","--grant-read-uri-permission","--eu","android.intent.extra.STREAM",uri,"-t","audio/wav","-n",package+"/org.openmusictools.chordflow.CheckWebView")
-        wait_text("shared",["הקצב נטען מהמטמון"])
+        wait_text("shared",["BPM"])
     else:
         x,y,right,bottom = wait_text("home", ["מילון אקורדים"])
         shell("input", "tap", str((x+right)//2), str((y+bottom)//2))

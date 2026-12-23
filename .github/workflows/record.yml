@@ -11,19 +11,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: gh run watch 51300066401 --interval 15 --exit-status
+      - run: gh run watch 51386989691 --interval 15 --exit-status
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 51300066401
+          run-id: 51386989691
           name: Hebrew-voice
           path: /tmp/voices
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 51145207193
+          run-id: 51310917998
           name: Chord-Flow-Web
           path: web-dist
       - uses: actions/setup-node@v4
@@ -38,8 +38,10 @@ jobs:
           pip install playwright numpy
           python -m playwright install chromium
           python -m http.server 5173 --bind 127.0.0.1 -d web-dist &
-          python guides/record.py phone
-          python guides/record.py desktop
+          python guides/record.py phone & phone=$!
+          python guides/record.py desktop & desktop=$!
+          wait "$phone"
+          wait "$desktop"
           for file in *.mp4; do ffprobe -v error -show_streams "$file"; done
       - uses: actions/upload-artifact@v4
         with:

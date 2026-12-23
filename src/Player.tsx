@@ -52,6 +52,7 @@ export class LocalPlayer extends EventTarget {
  async play(){await this.command('play')}
  pause(){void this.command('pause')}
  loop(a?:number,b?:number){void this.command('loop',{a:a==null?-1:Math.round(a*1000),b:b==null?-1:Math.round(b*1000)})}
+ pitch(steps:number){return mediaCommand({cmd:'pitch',token:this.id,steps})}
  privacy(value:boolean){void this.command('privacy',{value})}
 }
 export function assign(player:PlayerRef,audio:HTMLAudioElement,file:File){

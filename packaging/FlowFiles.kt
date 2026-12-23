@@ -93,7 +93,9 @@ class FlowFiles(private val host: MainActivity) {
     }
     private val powerEvents=object:BroadcastReceiver(){
         override fun onReceive(context:Context,intent:Intent){
-            AnalysisService.signal?.invoke("flow-power")
+            if(intent.action==Intent.ACTION_POWER_CONNECTED){
+                host.window.decorView.postDelayed({AnalysisService.signal?.invoke("flow-power")},1000)
+            }else AnalysisService.signal?.invoke("flow-power")
         }
     }
     fun close(){
@@ -150,7 +152,7 @@ class FlowFiles(private val host: MainActivity) {
             fun reply(value:Any){r.postMessage(JSONObject().put("id",id).put("value",value).toString())}
             try{
                 when(q.getString("op")){
-                    "nightStart","nightAppend" -> {
+                    "nightStart","nightAppend","nightPlan" -> {
                         val items=q.getJSONArray("items")
                         val stored=cr.persistedUriPermissions.filter{it.isReadPermission}.map{it.uri.toString()}.toSet()
                         for(i in 0 until items.length()){
@@ -158,7 +160,8 @@ class FlowFiles(private val host: MainActivity) {
                             val path=item.getString("path")
                             if(item.getString("state")=="ממתין"&&path !in grants&&path !in stored)item.put("state","נדרשת בחירה מחדש")
                         }
-                        if(q.getString("op")=="nightAppend")NightService.append(host,items)
+                        if(q.getString("op")=="nightPlan")NightService.plan(host,items,q.optBoolean("enabled"),q.optBoolean("hidden"))
+                        else if(q.getString("op")=="nightAppend")NightService.append(host,items)
                         else NightService.start(host,items,q.optBoolean("automatic"),q.optBoolean("hidden"),q.optBoolean("single"))
                         reply(true)
                     }
@@ -190,7 +193,11 @@ class FlowFiles(private val host: MainActivity) {
                                         for(width in widths){
                                             data.seek((base+frame*width)*4)
                                             val values=JSONArray()
-                                            repeat(width){values.put(Float.fromBits(Integer.reverseBytes(data.readInt())).toDouble())}
+                                            val count=if(suffix=="lv")minOf(q.optInt("count",1).coerceIn(1,32),(total-frame).toInt()) else 1
+                                            val bytes=ByteArray(count*width*4)
+                                            data.readFully(bytes)
+                                            val floats=java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                                            repeat(count*width){values.put(floats.get().toDouble())}
                                             heads.put(values);base+=total*width
                                         }
                                         result.put(suffix,heads)
@@ -289,7 +296,7 @@ class FlowFiles(private val host: MainActivity) {
                         }
                     }
                     "hot" -> reply(Build.VERSION.SDK_INT>=29 && host.getSystemService(android.os.PowerManager::class.java).currentThermalStatus>=android.os.PowerManager.THERMAL_STATUS_SEVERE)
-                    "charging" -> reply(host.getSystemService(BatteryManager::class.java).isCharging)
+                    "charging" -> reply(NightService.plugged(host))
                     "notify" -> { android.util.Log.i("FlowAnalysis","completed "+q.getString("kind")); notify(q.getString("kind"),q.getString("text")); reply(true) }
                     "statuses" -> reply(statuses())
                     "settings" -> {

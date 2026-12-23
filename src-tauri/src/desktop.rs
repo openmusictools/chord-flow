@@ -106,6 +106,29 @@ pub fn configure(builder:tauri::Builder<tauri::Wry>)->tauri::Builder<tauri::Wry>
 pub fn init(app:&tauri::AppHandle)->Result<(),Box<dyn std::error::Error>>{
  let dll=std::env::current_exe()?.with_file_name("onnxruntime.dll");
  ort::init_from(dll.to_string_lossy()).commit()?;
+ if flow_installed(){
+  use tauri::{menu::{Menu,MenuItem},tray::{TrayIconBuilder,TrayIconEvent,MouseButton,MouseButtonState}};
+  let show=MenuItem::with_id(app,"show","פתיחת Chord Flow",true,None::<&str>)?;
+  let quit=MenuItem::with_id(app,"quit","יציאה וסיום העיבוד",true,None::<&str>)?;
+  let menu=Menu::with_items(app,&[&show,&quit])?;
+  let icon=app.default_window_icon().ok_or("Missing tray icon")?.clone();
+  TrayIconBuilder::new().icon(icon).tooltip("Chord Flow").menu(&menu)
+   .show_menu_on_left_click(false)
+   .on_menu_event(|app,event|match event.id.as_ref(){
+     "quit"=>app.exit(0),"show"=>restore(app),_=>()
+   })
+   .on_tray_icon_event(|tray,event|{
+    if let TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}=event{restore(tray.app_handle())}
+   }).build(app)?;
+  if let Some(window)=app.get_webview_window("main"){
+   let handle=window.clone();
+   window.on_window_event(move |event|{
+    if let tauri::WindowEvent::CloseRequested{api,..}=event{
+     if handle.hide().is_ok(){api.prevent_close();}
+    }
+   });
+  }
+ }
  queue(app,std::env::args().collect());
  Ok(())
 }
@@ -145,4 +168,9 @@ fn flow_power()->bool{
  unsafe extern "system"{fn GetSystemPowerStatus(status:*mut PowerStatus)->i32;}
  let mut s=PowerStatus::default();
  unsafe{GetSystemPowerStatus(&mut s)!=0 && s.ac==1}
+}
+
+
+fn restore(app:&tauri::AppHandle){
+ if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.unminimize();let _=w.set_focus();}
 }

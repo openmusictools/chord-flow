@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.4.0-dev.10"
+version = "0.4.0-dev.11"
 description = "A Tauri App"
 authors = ["you"]
 license = ""
@@ -25,6 +25,7 @@ tauri = { version = "2.13.1" }
 tauri-plugin-log = "2"
 
 [target.'cfg(windows)'.dependencies]
+tauri = { version = "2.13.1", features = ["tray-icon"] }
 ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic", "ndarray"] }
 rfd = "0.15"
 tauri-plugin-single-instance = "2"

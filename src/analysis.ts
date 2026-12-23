@@ -120,6 +120,6 @@ export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,
  signal.throwIfAborted()
  if(hit&&rhythm.cached)fromCache()
  if(rhythm.storageError)storage(rhythm.storageError)
- msg(rhythm.cached?'הקצב נטען מהמטמון':'ניתוח הקצב הושלם')
+ msg('')
  return rhythm.value
 }

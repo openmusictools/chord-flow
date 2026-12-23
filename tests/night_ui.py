@@ -42,7 +42,7 @@ with sync_playwright() as pw:
  expect(t.locator('.track .chord')).to_have_count(2)
  expect(t.get_by_role('status')).to_contain_text('ניתוח קצב')
  t.evaluate("finish();document.dispatchEvent(new Event('visibilitychange'))")
- expect(t.get_by_role('status')).to_contain_text('ניתוח הקצב הושלם')
+ expect(t.locator('.rhythm b')).to_be_visible()
  expect(t.locator('.score .chord')).to_have_count(4)
  assert t.locator('.score .chord span').all_text_contents()==['C','/','Am','/']
  click('הסתר אקורד מתנגן')
@@ -77,7 +77,7 @@ with sync_playwright() as pw:
  t.get_by_text('נותרו 0 שירים',exact=False).wait_for()
  click('חזרה');click('ניתוחים שמורים')
  click('beta.wav')
- expect(t.get_by_role('status')).to_contain_text('הקצב נטען מהמטמון')
+ expect(t.locator('.rhythm b')).to_be_visible()
  assert t.evaluate('workers===0&&calls.filter(o=>o==="nightStart").length===3')
  print('Native contract: chord-first, visibility restore, model frames, permissions, export, queue and cache passed')
 
@@ -107,7 +107,7 @@ with sync_playwright() as pw:
  expect(t.locator('.drawer strong').first).to_have_text('ניתוחים שמורים')
  target('song',2)
  expect(t.locator('h2')).to_have_text('gamma.wav')
- expect(t.get_by_role('status')).to_contain_text('הקצב נטען מהמטמון')
+ expect(t.locator('.rhythm b')).to_be_visible()
  back()
  expect(t.locator('.drawer strong').first).to_have_text('ניתוחים שמורים')
  print('Notification routing and nested Back passed')

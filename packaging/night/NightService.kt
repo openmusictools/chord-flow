@@ -1,6 +1,7 @@
 package org.openmusictools.chordflow
 
 import android.app.*
+import android.app.job.*
 import android.content.*
 import android.net.Uri
 import android.os.*
@@ -10,8 +11,27 @@ import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicInteger
 
 // No Activity, browser, JS timers, or network are required to advance the queue.
-class NightService:Service(){
+class NightService:JobService(){
     companion object {
+        private const val ID=414
+        fun plugged(ctx:Context):Boolean{
+            val battery=ctx.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            return (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)?:0)!=0||
+                ctx.getSystemService(BatteryManager::class.java).isCharging
+        }
+        fun plan(ctx:Context,items:JSONArray,enabled:Boolean,hidden:Boolean){
+            val scheduler=ctx.getSystemService(JobScheduler::class.java)
+            val prefs=prefs(ctx)
+            prefs.edit().putBoolean("automatic",enabled).putBoolean("private",hidden).apply()
+            if(!enabled||items.length()==0){
+                scheduler.cancel(ID)
+                return
+            }
+            if(running&&!single)return
+            synchronized(lock){prefs.edit().putString("jobs",items.toString()).apply()}
+            val job=JobInfo.Builder(ID,ComponentName(ctx,NightService::class.java)).setRequiresCharging(true).build()
+            check(scheduler.schedule(job)==JobScheduler.RESULT_SUCCESS)
+        }
         private val generation=AtomicInteger()
         private val worker=Executors.newSingleThreadExecutor()
         @Volatile var running=false
@@ -33,6 +53,7 @@ class NightService:Service(){
             check(prefs(ctx).edit().putString("jobs",queue.toString()).commit())
         }
         fun pause(ctx:Context,interrupt:Boolean=false){
+            if(!interrupt)ctx.getSystemService(JobScheduler::class.java).cancel(ID)
             resumeQueue=interrupt&&(resumeQueue||running&&!single)
             generation.incrementAndGet()
             running=false
@@ -40,7 +61,7 @@ class NightService:Service(){
             ctx.stopService(Intent(ctx,NightService::class.java))
             signal?.invoke()
         }
-        fun snapshot(ctx:Context)=JSONObject().put("running",running&&!single).put("progress",if(single)"" else progress)
+        fun snapshot(ctx:Context)=JSONObject().put("automatic",chargingOnly&&!single&&running).put("running",running&&!single).put("progress",if(single)"" else progress)
             .put("singleActive",single&&running).put("singleStage",if(single)progress else "")
             .put("singleJobs",JSONArray(prefs(ctx).getString("song","[]")!!))
             .put("current",current).put("jobs",JSONArray(prefs(ctx).getString("jobs","[]")!!))
@@ -73,12 +94,38 @@ class NightService:Service(){
         return note("analysis",if(single)"Chord Flow · ניתוח שיר" else "Chord Flow · תור ניתוח",text,target).setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause,"השהיה",stop).build()
     }
-    override fun onBind(intent:Intent?)=null
+    private var scheduled:JobParameters?=null
+    override fun onStartJob(params:JobParameters):Boolean{
+        if(!prefs(this).getBoolean("automatic",false))return false
+        if(running){if(single){resumeQueue=true;chargingOnly=true};return false}
+        val jobs=JSONArray(prefs(this).getString("jobs","[]")!!)
+        if((0 until jobs.length()).none{jobs.getJSONObject(it).optString("state")=="ממתין"})return false
+        scheduled=params
+        val token=generation.incrementAndGet()
+        mine=token
+        running=true;single=false;chargingOnly=true
+        progress="הופעל בחיבור למטען"
+        signal?.invoke()
+        runAnalysis(token,true,prefs(this).getBoolean("private",true),false,0,params)
+        return true
+    }
+    override fun onStopJob(params:JobParameters):Boolean{
+        if(scheduled==null)return false
+        scheduled=null
+        if(generation.compareAndSet(mine,mine+1)){
+            running=false;current="";progress="התור מושהה"
+            nm.cancel(43)
+            signal?.invoke()
+        }
+        return prefs(this).getBoolean("automatic",false)
+    }
     override fun onStartCommand(intent:Intent?,flags:Int,id:Int):Int{
         if(intent?.action=="pause"){pause(this);return START_NOT_STICKY}
         val token=intent?.getIntExtra("generation",-1)?:-1
         startForeground(43,ongoing(if(single)"מכין את השיר" else "מכין את התור"))
         if(generation.get()!=token){stopSelf(id);return START_NOT_STICKY}
+        scheduled?.let{jobFinished(it,false)}
+        scheduled=null
         mine=token
         val one=intent?.getBooleanExtra("one",false)==true
         val auto=intent?.getBooleanExtra("auto",false)==true
@@ -87,6 +134,10 @@ class NightService:Service(){
             wake=power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"ChordFlow:night").apply{acquire(21600000L)}
             handler.postDelayed({pause(this)},21590000L)
         }
+        runAnalysis(token,auto,hidden,one,id,null)
+        return START_NOT_STICKY
+    }
+    private fun runAnalysis(token:Int,auto:Boolean,hidden:Boolean,one:Boolean,id:Int,params:JobParameters?){
         worker.execute{
             var message=""
             try{
@@ -106,12 +157,19 @@ class NightService:Service(){
                     if(generation.get()==token){
                         running=false;current="";progress=message
                         signal?.invoke()
-                        stopSelf(id)
+                        if(params!=null){
+                            scheduled=null
+                            nm.cancel(43)
+                            jobFinished(params,message.isNotEmpty())
+                        }else{
+                            if(chargingOnly&&message.isNotEmpty()&&prefs(this).getBoolean("automatic",false))
+                                plan(this,JSONArray(prefs(this).getString("jobs","[]")!!),true,hidden)
+                            stopSelf(id)
+                        }
                     }
                 }
             }
         }
-        return START_NOT_STICKY
     }
     private fun process(token:Int,auto:Boolean,hidden:Boolean,one:Boolean){
         val battery=getSystemService(BatteryManager::class.java)
@@ -121,7 +179,7 @@ class NightService:Service(){
             val now=SystemClock.elapsedRealtime()
             if(now-lastCheck>1500){
                 lastCheck=now
-                if(auto&&!battery.isCharging)throw CancellationException()
+                if(auto&&!plugged(this))throw CancellationException()
                 if(Build.VERSION.SDK_INT>=29&&power.currentThermalStatus>=PowerManager.THERMAL_STATUS_SEVERE)throw CancellationException()
             }
         }

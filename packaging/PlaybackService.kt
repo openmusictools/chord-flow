@@ -32,6 +32,8 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
     private var token=0
     private var a=-1
     private var b=-1
+    private var pitchApplied=false
+    private var pitch=1f
     private var muted=false
     var changed:((JSONObject)->Unit)?=null
     private val unplug=object:BroadcastReceiver(){
@@ -114,6 +116,15 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         ended=false
         if(Build.VERSION.SDK_INT>=26)p.seekTo(ms.toLong(),MediaPlayer.SEEK_CLOSEST) else p.seekTo(ms)
     }
+    private fun applyPitch(p:MediaPlayer){
+        try{
+            p.playbackParams=PlaybackParams().allowDefaults().setSpeed(1f).setPitch(pitch)
+            pitchApplied=pitch!=1f
+        }catch(e:Exception){
+            pitch=1f
+            send("pitchError")
+        }
+    }
     private fun play(){
         requested=true
         val p=player ?: return
@@ -133,6 +144,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
             }
             ended=false
             p.start()
+            if(pitch!=1f||pitchApplied)applyPitch(p)
             publish()
             handler.removeCallbacks(tick);handler.post(tick)
         }catch(e:Exception){
@@ -164,7 +176,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         stopPlayback()
         cover=null
         player?.release()
-        ready=false;ended=false;a=-1;b=-1;muted=false
+        pitchApplied=false;pitch=1f;ready=false;ended=false;a=-1;b=-1;muted=false
         token=q.getInt("token")
         title=q.getString("name").substringBeforeLast('.');artist="";album=""
         privateTitle=q.optBoolean("hidden")
@@ -208,6 +220,10 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
             "seek"->seek(q.getInt("ms"))
             "loop"->{a=q.optInt("a",-1);b=q.optInt("b",-1)}
             "mute"->{muted=q.getBoolean("value");val v=if(muted)0f else 1f;player?.setVolume(v,v)}
+            "pitch"->{
+                pitch=Math.pow(2.0,q.getInt("steps").coerceIn(-12,12)/12.0).toFloat()
+                if(ready&&player?.isPlaying==true)applyPitch(player!!)
+            }
             "privacy"->{privateTitle=q.getBoolean("value");publish()}
             "state"->send()
         }

@@ -39,7 +39,7 @@ export async function syncNight(){
   interrupted=false
   nightActive=status.running
   active=entries.find(e=>e.path===status.current)
-  if(status.running){running=true;progress=status.progress}
+  if(status.running){running=true;automatic=!!status.automatic;progress=status.progress}
   else if(!foreground){running=false;progress=status.progress}
   if(restart&&!paused)startQueue(automatic)
   update()
@@ -78,9 +78,18 @@ const done=(e:Item)=>['הושלם','כבר נשמר'].includes(e.state)
 function summary(){
  return "נותרו "+entries.filter(e=>e.state===pending).length+" שירים"
 }
+let lastPlan=''
 function update(){
  entries=entries.filter(e=>!done(e))
  localStorage.setItem(key,JSON.stringify(entries))
+ if(nativeQueue&&!running&&!foreground){
+  const plan={enabled:charging&&!paused,items:entries.filter(e=>e.state===pending),hidden:localStorage.getItem('private')==='yes'}
+  const snapshot=JSON.stringify(plan)
+  if(lastPlan!==snapshot){
+   lastPlan=snapshot
+   void night('Plan',plan).catch(()=>{lastPlan='';progress='תזמון התור נכשל. אפשר להפעיל ידנית';window.dispatchEvent(new Event('queue-change'))})
+  }
+ }
  window.dispatchEvent(new Event('queue-change'))
 }
 async function enqueue(items:Source[]){
@@ -113,7 +122,7 @@ export async function resumeChargingQueue(){
   update()
  }catch{progress='לא ניתן לבדוק חיבור למטען. אפשר להפעיל ידנית';update()}
 }
-if(windows)setInterval(()=>{if(charging&&entries.some(e=>e.state===pending))void resumeChargingQueue()},10000)
+if(windows||nativeQueue)setInterval(()=>{if(charging&&entries.some(e=>e.state===pending))void resumeChargingQueue()},10000)
 export function foregroundAnalysis(on:boolean){
  foreground=on
  if(!on&&!processing&&!running)hold(false)

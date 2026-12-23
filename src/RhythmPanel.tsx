@@ -1,3 +1,4 @@
+import {Choices} from './Choices'
 import {meterText} from './meter.js'
 import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useMemo,useEffect,useRef} from 'react'
@@ -5,20 +6,30 @@ import {activeIndex,beatCells,degree} from './rhythm.js'
 import {notation,label,estimate,rootIndex,type Segment} from './music'
 
 type Props={
- degrees:boolean,player:PlayerRef,sol:boolean,
+ degrees:boolean,player:PlayerRef,edit:(e:Segment)=>void,
  grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number,numerator:number,denominator:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
-export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shift,simple,player,sol,degrees}:Props){
+export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
+ const [selected,select]=React.useState<{a:number,b:number}>()
+ const timer=useRef(0),pressed=useRef(false)
+ function cancel(){clearTimeout(timer.current)}
+ useEffect(()=>cancel,[])
+ function choose(cell:{a:number,b:number}){
+  cancel()
+  if(!grid?.beats.length)return
+  pressed.current=true
+  select(cell)
+ }
  const rail=useRef<HTMLDivElement>(null)
  const [width,resize]=React.useState(300)
  const meter=grid?.meter||1
  const columns=meter*Math.max(1,Math.min(meter===1?16:4,Math.floor(width/(meter*66))))
  const cells=useMemo(()=>{
   const key=degrees?estimate(rows,shift):''
-  return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>({a,b,c,name:notation(label(c,shift,simple),sol),number:degrees?degree(key,rootIndex(c,shift)):''}))
- },[rows,grid,shift,simple,sol,degrees])
+  return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>({a,b,c,name:label(c,shift,simple),number:degrees?degree(key,rootIndex(c,shift)):''}))
+ },[rows,grid,shift,simple,degrees])
  const first=grid?.bars.length?grid.beats.indexOf(grid.bars[0])%meter:0
  const padding=(meter-first)%meter
  const lines=useMemo(()=>Array.from({length:Math.ceil((padding+cells.length)/columns)},(_,i)=>
@@ -36,6 +47,9 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
   let frame=0,hold=0,prev=-1
   const times=cells.map(c=>c.a)
   const buttons=el.querySelectorAll<HTMLElement>('.chord')
+  const tr=el.querySelectorAll('tr')
+  el.style.paddingBottom=''
+  if(tr.length>2)el.style.paddingBottom=Math.max(0,el.clientHeight-tr[0].offsetHeight*2)+'px'
   function draw(){
    cancelAnimationFrame(frame)
    const t=audio.currentTime,k=activeIndex(times,t)
@@ -44,15 +58,17 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
     const {a,b}=cells[k]
     if(!reduced.matches)button.style.setProperty('--fill',Math.min(100,100*(t-a)/(b-a))+'%')
     if(prev!==k&&performance.now()>hold){
-     const top=button.offsetTop
-     if(top<el.scrollTop||top+button.offsetHeight>el.scrollTop+el.clientHeight)
-      el.scrollTo({top:top-(el.clientHeight-button.offsetHeight)/2,behavior:reduced.matches?'auto':'smooth'})
+     const row=button.closest('tr')!
+     const before=row.previousElementSibling as HTMLElement|null
+     const top=before&&before.offsetHeight+row.offsetHeight<=el.clientHeight?before.offsetTop:row.offsetTop
+     if(prev<0||buttons[prev]?.closest('tr')!==row)
+      el.scrollTo({top,behavior:reduced.matches?'auto':'smooth'})
      prev=k
     }
    }
    if(!audio.paused&&!audio.ended)frame=requestAnimationFrame(draw)
   }
-  function suspend(){hold=performance.now()+1800}
+  function suspend(){prev=-1;hold=performance.now()+1800}
   function resume(){hold=0;prev=-1;draw()}
   for(const event of ['play','seeked','pause','ended'])audio.addEventListener(event,resume)
   for(const event of ['pointerdown','touchmove','wheel'])el.addEventListener(event,suspend,{passive:true})
@@ -74,6 +90,7 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
   {!!override&&<button onClick={()=>setMeter(0)}>איפוס</button>}
  {grid.denominator===8&&<small>{grid.meter} פעימות בתיבה · 3 שמיניות בפעימה</small>}
  </nav>:<span>לא זוהו מספיק פעימות להערכת הקצב</span>}</div>}
+ {selected&&<Choices {...selected} shift={shift} lv={(rows as any).detail} finish={e=>{select(undefined);if(e)edit(e)}}/>}
  <div className="track score" ref={rail} dir="ltr">
  <table aria-label={grid?.beats.length?'טבלת פעימות':'אקורדים לפי סדר הנגינה'}><tbody>{lines.map((line,r)=>
   <tr key={r}>{line.map((k,j)=>{
@@ -81,7 +98,14 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
    if(!cell)return <td key={j}/>
    const repeat=!!grid?.beats.length&&j>0&&cells[k-1]?.c===cell.c
    return <td key={j} className={j&&meter>1&&j%meter===0?'measure':''}>
-   <button className="chord" aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b} onClick={()=>jump(cell.a)}>
+   <button className="chord" aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b} onPointerDown={e=>{
+     cancel();pressed.current=false
+     if(e.button===0)timer.current=window.setTimeout(()=>choose(cell),520)
+    }}
+    onPointerUp={cancel} onPointerLeave={cancel} onPointerCancel={cancel}
+    onContextMenu={e=>{e.preventDefault();choose(cell)}}
+    onKeyDown={e=>{if(e.key==='F2'){e.preventDefault();choose(cell)}}}
+    onClick={e=>{if(!pressed.current||e.detail===0)jump(cell.a);pressed.current=false}}>
    {!repeat&&cell.number&&<small>{cell.number}</small>}
    <span style={{fontSize:Math.min(22,Math.max(9,width/columns/Math.max(3,cell.name.replace(/[\u2067\u2069]/g,'').length)*1.23))}}>{repeat?'/':cell.name}</span>
    </button></td>

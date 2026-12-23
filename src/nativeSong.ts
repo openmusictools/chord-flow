@@ -14,7 +14,7 @@ export async function nativeSong(file:File&{source:Source,digest:string},signal:
  if(cached&&!refresh){
   try{await associate(key,file)}catch(e){storage(String(e))}
   signal.throwIfAborted()
-  show(cached.rows);remember(key);msg('הקצב נטען מהמטמון')
+  show(cached.rows);remember(key);msg('')
   return cached.raw
  }
  return new Promise<any>((resolve,reject)=>{
@@ -48,7 +48,7 @@ export async function nativeSong(file:File&{source:Source,digest:string},signal:
      if(closed)return
      if(!result.beats||result.rhythmVersion!==2||!result.accents)throw Error('ניתוח הקצב הופסק')
      finish()
-     msg(item.state==='כבר נשמר'?'הקצב נטען מהמטמון':'ניתוח הקצב הושלם')
+     msg('')
      resolve({accents:result.accents,detail:result.detail,duration:result.duration,beats:result.beats,downbeats:result.downbeats})
     }
    }catch(e){finish();reject(e)}

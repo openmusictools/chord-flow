@@ -15,14 +15,14 @@ if(!xml.includes('.CheckWebView')){
 }
 // Give the side-by-side test build a distinct label.
 const strings=dir+'/res/values/strings.xml'
-writeFileSync(strings,readFileSync(strings,'utf8').replace(/(name="app_name">)[^<]*/, '$1Chord Flow Native'))
+writeFileSync(strings,readFileSync(strings,'utf8').replace(/(name="app_name">)[^<]*/, '$1Chord Flow'))
 
 copyFileSync('packaging/MainActivity.kt',kotlin+'/MainActivity.kt')
 const gradle=dir+'/../../build.gradle.kts'
 const original=readFileSync(gradle,'utf8')
 if(!original.includes('onnxruntime-android')){
  const updated=original.replace('applicationId = "org.openmusictools.chordflow"','applicationId = "org.openmusictools.chordflow.native03"')
-  .replace(/versionCode = .*/, 'versionCode = 40010')
+  .replace(/versionCode = .*/, 'versionCode = 40011')
   .replace('dependencies {','dependencies {\n    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")\n    implementation("androidx.webkit:webkit:1.12.1")')
  if(!updated.includes('chordflow.native03"'))throw Error('Unexpected Gradle app ID')
  writeFileSync(gradle,updated)
@@ -78,7 +78,7 @@ const host=process.platform==='darwin'?'darwin-x86_64':process.platform==='win32
 const clang=process.env.NDK_HOME+'/toolchains/llvm/prebuilt/'+host+'/bin/clang++'+(process.platform==='win32'?'.exe':'')
 execFileSync(clang,['--target=aarch64-linux-android24','-std=c++17','-O3','-ffp-contract=off','-fPIC','-shared','-static-libstdc++','-Wl,-z,max-page-size=16384','-Wl,-soname,libflownight.so','-s','packaging/night/engine.cpp','-o',abi+'/libflownight.so'],{stdio:'inherit'})
 if(!xml.includes('.NightService')){
- xml=xml.replace('</application>','<service android:name=".NightService" android:exported="false" android:foregroundServiceType="dataSync"/></application>')
+ xml=xml.replace('</application>','<service android:name=".NightService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" android:foregroundServiceType="dataSync"/></application>')
  writeFileSync(manifest,xml)
 }
 writeFileSync(dir+'/../../flow.pro','-keep class org.openmusictools.chordflow.NightDSP { *; }\n',{flag:'a'})

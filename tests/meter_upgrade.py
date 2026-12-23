@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape')
     for name,status in [('dev8.wav','ניתוח הקצב הושלם'),('reopened.wav','הקצב נטען מהמטמון')]:
         page.locator('input[type=file]').first.set_input_files(dict(name=name,mimeType='audio/wav',buffer=song))
-        expect(page.get_by_role('status')).to_contain_text(status,timeout=90000)
+        expect(page.locator('.rhythm b')).to_be_visible(timeout=90000)
         assert workers==['rhythm-worker.js'],workers
         expect(page.locator('.score .chord span').first).to_have_text('G')
         expect(page.locator('.rhythm option').first).to_contain_text('6/8')
