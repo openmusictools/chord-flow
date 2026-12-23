@@ -49,7 +49,7 @@ export async function nativeSong(file:File&{source:Source,digest:string},signal:
      if(!result.beats)throw Error('ניתוח הקצב הופסק')
      finish()
      msg(item.state==='כבר נשמר'?'הקצב נטען מהמטמון':'ניתוח הקצב הושלם')
-     resolve({detail:result.detail,duration:result.duration,beats:result.beats,downbeats:result.downbeats})
+     resolve({accents:result.accents,detail:result.detail,duration:result.duration,beats:result.beats,downbeats:result.downbeats})
     }
    }catch(e){finish();reject(e)}
    finally{checking=false;if(again){again=false;void check()}}

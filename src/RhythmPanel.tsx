@@ -1,3 +1,4 @@
+import {meterText} from './meter.js'
 import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useMemo,useEffect,useRef} from 'react'
 import {activeIndex,beatCells,degree} from './rhythm.js'
@@ -5,7 +6,7 @@ import {notation,label,estimate,rootIndex,type Segment} from './music'
 
 type Props={
  degrees:boolean,player:PlayerRef,sol:boolean,
- grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number}|null,
+ grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number,numerator:number,denominator:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
@@ -66,10 +67,12 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
  {grid&&<div className="rhythm">{grid.bpm?<nav aria-label="קצב ומשקל">
   <b dir="ltr">≈ {grid.bpm} BPM</b>
   <select aria-label="משקל" value={override} onChange={e=>setMeter(Number(e.target.value))}>
-   <option value="0">{override?'משקל אוטומטי':grid.meter?'משקל משוער '+grid.meter+'/4':'משקל לא ידוע'}</option>
+   <option value="0">{override?'משקל אוטומטי':(grid.denominator?'משקל משוער ':'')+meterText(grid)}</option>
    {[2,3,4,5,7].map(n=><option key={n} value={n}>{n}/4</option>)}
+   {[6,9,12].map(n=><option key={n} value={n}>{n}/8</option>)}
   </select>
   {!!override&&<button onClick={()=>setMeter(0)}>איפוס</button>}
+ {grid.denominator===8&&<small>{grid.meter} פעימות בתיבה · 3 שמיניות בפעימה</small>}
  </nav>:<span>לא זוהו מספיק פעימות להערכת הקצב</span>}</div>}
  <div className="track score" ref={rail} dir="ltr">
  <table aria-label={grid?.beats.length?'טבלת פעימות':'אקורדים לפי סדר הנגינה'}><tbody>{lines.map((line,r)=>

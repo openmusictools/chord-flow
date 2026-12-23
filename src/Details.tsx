@@ -1,3 +1,4 @@
+import {meterText} from './meter.js'
 import React,{useState} from 'react'
 import {estimate,label,notation,type Segment} from './music'
 import {night,saveText} from './platform'
@@ -52,7 +53,7 @@ export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,playe
  const lv=rows.detail
  const length=lv?.durationSeconds??raw?.duration??rows[rows.length-1][1]
  const metrics=[['משך',Math.floor(length/60)+':'+String(Math.floor(length%60)).padStart(2,'0')],['סולם משוער',notation(estimate(rows,0),sol)],['אקורדים',durations.size]]
- if(grid)metrics.push(['קצב',grid.bpm?'≈ '+grid.bpm+' BPM':'—'],[override?'משקל ידני':'משקל משוער',grid.meter?grid.meter+'/4':'—'],['תיבות',grid.bars.length||'—'])
+ if(grid)metrics.push(['קצב',grid.bpm?'≈ '+grid.bpm+' BPM':'—'],[override?'משקל ידני':'משקל משוער',meterText(grid)],['תיבות',grid.bars.length||'—'])
  function save(){
   const original=raw&&{beats:raw.beats,downbeats:raw.downbeats,duration:raw.duration}
   void saveText(file.name+'.'+format,serialize(format,file.name,rows,shift,simple,grid?{...grid,manual:!!override,original}:undefined))
@@ -62,6 +63,7 @@ export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,playe
  <div className="metrics">{metrics.map(([k,v])=><div key={k}><small>{k}</small><strong dir="ltr">{v}</strong></div>)}</div>
  <nav><select aria-label="פורמט ייצוא" value={format} onChange={e=>choose(e.target.value)}>{['json','csv','txt','lab'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select>
  <button className="primary" onClick={save}>ייצוא</button></nav>
+ {raw&&!raw.accents&&!busy&&<button onClick={refresh}>ניתוח מחדש לזיהוי חלוקת הפעימות</button>}
  <details><summary>משך האקורדים והיפוכים</summary>
  {[...durations].sort((x,y)=>y[1]-x[1]).map(([ch,t])=><div className="distribution" key={ch} dir="ltr"><bdi>{notation(label(ch,shift,false),sol)}</bdi><meter min={0} max={length} value={t}/><span>{t.toFixed(1)}s · {Math.round(t/length*100)}%</span></div>)}
  <p>התו שאחרי הלוכסן הוא צליל הבס. האחוזים מציינים חלק ממשך השיר.</p></details>

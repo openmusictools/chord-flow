@@ -6,6 +6,7 @@ import ai.onnxruntime.*
 import org.json.*
 import java.io.*
 import java.nio.*
+import kotlin.math.roundToInt
 import java.security.MessageDigest
 
 internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(String)->Unit){
@@ -88,10 +89,42 @@ internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(Strin
         }
         return output
     }
+    // Keep the same six spectral flux peaks per beat as public/beat/accents.js.
+    private fun accents(pcm:ByteBuffer,features:ByteBuffer,frames:Int,beats:JSONArray):JSONArray {
+        val samples=pcm.asFloatBuffer()
+        val mel=features.asFloatBuffer()
+        val flux=FloatArray(frames)
+        for(t in 1 until frames){
+            if(t%512==0)check()
+            var sum=0f
+            for(k in t*128 until (t+1)*128)sum+=maxOf(0f,mel.get(k)-mel.get(k-128))
+            flux[t]=sum
+        }
+        val out=JSONArray()
+        fun frame(i:Int)=(beats.getDouble(i)*50).roundToInt()
+        for(i in 0 until beats.length()){
+            val start=frame(i)
+            val span=if(i+1<beats.length())frame(i+1)-start else start-frame(maxOf(0,i-1))
+            val radius=((span-1)/12).coerceIn(0,2)
+            for(j in 0..5){
+                val at=start+(span*j+3)/6
+                var peak=0f
+                for(k in maxOf(1,at-radius)..minOf(frames-1,at+radius))peak=maxOf(peak,flux[k])
+                val half=minOf(1102,span*441/12)
+                var energy=0.0
+                for(k in maxOf(0,at*441-half) until minOf(samples.limit(),at*441+half) step 4){
+                    val sample=samples.get(k).toDouble()
+                    energy+=sample*sample
+                }
+                out.put((kotlin.math.sqrt(peak*energy)*100).roundToInt())
+            }
+        }
+        return out
+    }
     fun process(uri:Uri,hash:String):String{
         val file=File(dir,"$hash.json")
         val result=if(file.exists())JSONObject(file.readText()) else JSONObject()
-        if(result.has("beats")&&result.has("frames"))return "כבר נשמר"
+        if(result.has("beats")&&result.has("frames")&&result.has("accents"))return "כבר נשמר"
         if(!result.has("frames")){result.remove("chords");result.remove("beats")}
         fun binary(name:String,data:ByteBuffer){
             val temp=File(dir,"$hash.$name.tmp")
@@ -150,6 +183,7 @@ internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(Strin
             if(kind>0)beats.put(t/50.0)
             if(kind==2)down.put(t/50.0)
         }
+        result.put("accents",accents(pcm,features,frames,beats))
         binary("bt",logits)
         result.put("beatFrames",frames)
         result.put("beats",beats).put("downbeats",down)

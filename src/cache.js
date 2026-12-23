@@ -54,7 +54,7 @@ async function cachedResult(key,analyze,validate,signal,refresh){
       catch(e){storageError=String(e)}
       signal?.throwIfAborted()
       cached=unpack(cached)
-      if(validate(cached)&&(!refresh||cached.detail))return {key,value:cached,cached:true}
+      if(validate(cached)&&(!refresh||(cached.detail&&(Array.isArray(cached)||cached.accents))))return {key,value:cached,cached:true}
       const value=await analyze()
       signal?.throwIfAborted()
       if(!validate(value))throw Error('תוצאת ניתוח לא תקינה')
@@ -78,12 +78,12 @@ export function pack(value){
   const ids=new Map(dictionary.map((c,i)=>[c,i]))
   return {v:1,detail:value.detail,type:'chords',dictionary,ends:Float64Array.from(value,r=>r[1]),ids:Uint16Array.from(value,r=>ids.get(r[2]))}
  }
- return {v:1,detail:value.detail,type:'rhythm',duration:value.duration,beats:Float64Array.from(value.beats),downbeats:Float64Array.from(value.downbeats)}
+ return {v:1,detail:value.detail,type:'rhythm',...(value.accents?{accents:Uint32Array.from(value.accents)}:{}),duration:value.duration,beats:Float64Array.from(value.beats),downbeats:Float64Array.from(value.downbeats)}
 }
 export function unpack(r){
  if(r?.v!==1)return r
  if(r.type==='chords')return Object.assign(Array.from(r.ends,(end,i)=>[i?r.ends[i-1]:0,end,r.dictionary[r.ids[i]]]),r.detail?{detail:r.detail}:{})
- return {...(r.detail?{detail:r.detail}:{}),duration:r.duration,beats:Array.from(r.beats),downbeats:Array.from(r.downbeats)}
+ return {...(r.detail?{detail:r.detail}:{}),...(r.accents?{accents:Array.from(r.accents)}:{}),duration:r.duration,beats:Array.from(r.beats),downbeats:Array.from(r.downbeats)}
 }
 export async function associate(key,file){
  const digest=key.split(':').pop()
@@ -141,7 +141,7 @@ export async function importLibrary(doc){
  await database(db=>write(db,s=>{
   for(const [key,data] of entries){
    const req=s.get(key)
-   req.onsuccess=()=>{if(!req.result)s.put(data,key)}
+   req.onsuccess=()=>{if(!req.result||(data.type==='rhythm'&&data.accents&&!req.result.accents))s.put(data,key)}
   }
  }))
 }
@@ -154,7 +154,7 @@ export async function acceptNightResult(digest,source,value){
  const units=[{engine:version,version:1,data:value.chords}]
  if(value.beats){
   const {beats,downbeats,duration}=value
-  units.push({engine:rhythmVersion,version:1,data:{beats,downbeats,duration,detail:value.detail}})
+  units.push({engine:rhythmVersion,version:1,data:{beats,downbeats,duration,accents:value.accents,detail:value.detail}})
  }
  await importLibrary({format:'flow-1',songs:[{digest,name:source.name,units}]})
  await associate(version+':'+digest,{name:source.name,source})
