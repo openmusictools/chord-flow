@@ -2,8 +2,9 @@ import React,{useEffect,useState} from 'react'
 import {night,nativeQueue,background,windows,hot,installed,sources,readSource,isCharging,notify,type Source} from './platform'
 import {acceptNightResult} from './cache.js'
 import {analyze} from './analysis'
-type Item=Source&{state:string,hash?:string}
+type Item=Source&{state:string,hash?:string,request?:string}
 const key='flow-queue-1'
+const requestId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
 let entries:Item[]=JSON.parse(localStorage.getItem(key)||'[]')
 let preventSleep=localStorage.getItem('flow-awake')==='yes'
 let held=false
@@ -14,7 +15,7 @@ function hold(on:boolean){
 }
 let automatic=false,connected:boolean|undefined,paused=localStorage.getItem('queue-paused')==='yes'
 let probe=0
-let nightActive=false,refreshing=false,refreshAgain=false
+let interrupted=false,nightActive=false,refreshing=false,refreshAgain=false
 async function syncNight(){
  if(!nativeQueue)return
  if(refreshing){refreshAgain=true;return}
@@ -24,7 +25,7 @@ async function syncNight(){
   if(status.singleActive||foreground)return
   for(const item of status.jobs as Item[]){
    const e=entries.find(x=>x.path===item.path)
-   if(!e||e.state!==pending||item.state===pending)continue
+   if(!e||e.request!==item.request||e.state!==pending||item.state===pending)continue
    if(item.hash){
     const result=await night('Result',{hash:item.hash})
     if(result)await acceptNightResult(item.hash,e,result)
@@ -32,10 +33,15 @@ async function syncNight(){
    }
    e.state=item.state
   }
+  if(foreground)return
+  const missing=entries.some(e=>e.state===pending&&!status.jobs.some((j:Item)=>j.path===e.path))
+  const restart=running&&!status.running&&(interrupted||missing&&nightActive&&!status.progress)
+  interrupted=false
   nightActive=status.running
   active=entries.find(e=>e.path===status.current)
   if(status.running){running=true;progress=status.progress}
   else if(!foreground){running=false;progress=status.progress}
+  if(restart&&!paused)startQueue(automatic)
   update()
  }catch{progress='סנכרון תוצאות הלילה נכשל. התוצאות נשמרו במכשיר';update()}
  finally{refreshing=false;if(refreshAgain){refreshAgain=false;void syncNight()}}
@@ -49,7 +55,7 @@ export async function initQueue(){
  await resumeChargingQueue()
 }
 function pauseQueue(){
- if(nativeQueue){void night('Pause');nightActive=false;active=undefined}
+ if(nativeQueue){interrupted=false;void night(foreground?'NoResume':'Pause');nightActive=false;active=undefined}
  paused=true;localStorage.setItem('queue-paused','yes')
  running=false;automatic=false;progress='התור מושהה'
  controller?.abort();update()
@@ -70,21 +76,28 @@ let progress=''
 const pending='ממתין'
 const done=(e:Item)=>['הושלם','כבר נשמר'].includes(e.state)
 function summary(){
- const count=(status:string)=>entries.filter(e=>e.state===status).length
- return [doneCount()+' מתוך '+entries.length+' הושלמו',...['כבר נשמר','אקורדים בלבד','נכשל','שגיאת אחסון'].filter(count).map(s=>s+' · '+count(s))].join('  |  ')
+ return "נותרו "+entries.filter(e=>e.state===pending).length+" שירים"
 }
-const doneCount=()=>entries.filter(done).length
 function update(){
+ entries=entries.filter(e=>!done(e))
  localStorage.setItem(key,JSON.stringify(entries))
  window.dispatchEvent(new Event('queue-change'))
 }
-window.addEventListener('flow-enqueue',e=>{
- for(const item of (e as CustomEvent<Source[]>).detail){
-  if(!entries.some(old=>old.path===item.path))entries.push({...item,state:pending})
+async function enqueue(items:Source[]){
+ const added:Item[]=[]
+ for(const item of items){
+  if(!entries.some(old=>old.path===item.path)){
+   const entry={...item,state:pending,request:requestId()}
+   entries.push(entry);added.push(entry)
+  }
  }
  update()
- resumeChargingQueue()
-})
+ if(nativeQueue&&running&&added.length){
+  try{await night('Append',{items:added});await syncNight()}catch{progress='השירים נשמרו להפעלה הבאה';update()}
+ }
+ await resumeChargingQueue()
+}
+window.addEventListener('flow-enqueue',e=>void enqueue((e as CustomEvent<Source[]>).detail))
 export async function resumeChargingQueue(){
  const current=++probe
  if(!installed()||!charging)return
@@ -104,11 +117,14 @@ if(windows)setInterval(()=>{if(charging&&entries.some(e=>e.state===pending))void
 export function foregroundAnalysis(on:boolean){
  foreground=on
  if(!on&&!processing&&!running)hold(false)
+ if(!on)update()
  if(on){
-  if(nativeQueue&&nightActive){void night('Pause');nightActive=false}
+  if(nativeQueue&&nightActive){interrupted=true;void night('Pause',{interrupt:true});nightActive=false;active=undefined}
   if(!nativeQueue)hold(true)
+  update()
   controller?.abort()
  }
+ else if(nativeQueue&&interrupted)void syncNight()
  else void pump()
 }
 async function pump(){
@@ -157,13 +173,14 @@ async function pump(){
     if(!signal.aborted)item.state=savedKey?'אקורדים בלבד':'נכשל'
    }finally{
     if(storageProblem){pauseQueue();item.state='שגיאת אחסון'}
-    if(!signal.aborted)void notify('item',(localStorage.getItem('private')==='yes'?'Chord Flow':item.name)+' · '+item.state)
+    if(!signal.aborted&&!cached)void notify('item',(localStorage.getItem('private')==='yes'?'Chord Flow':item.name)+' · '+item.state)
     active=undefined;controller=undefined;progress='';update()
    }
   }
  }catch{running=false;progress='בדיקת מצב המכשיר נכשלה'}finally{processing=false;if(!foreground)hold(false);update()}
 }
-export function Queue({open}:{open:(file:File)=>void}){
+export function Queue(){
+ const [failed,showFailed]=useState(false)
  const [,refresh]=useState(0)
  const [checked,set]=useState<string[]>([])
  useEffect(()=>{
@@ -173,29 +190,33 @@ export function Queue({open}:{open:(file:File)=>void}){
  },[])
  async function add(){
   try{
-   for(const item of await sources('pick',true)){
-    if(!entries.some(e=>e.path===item.path))entries.push({...item,state:pending})
-   }
-   update()
-   resumeChargingQueue()
+   await enqueue(await sources('pick',true))
   }catch{alert('לא ניתן לגשת לקבצים')}
  }
+ const failures=entries.filter(e=>e.state!==pending)
+ const visible=failed?failures:entries.filter(e=>e.state===pending)
+ const selected=visible.filter(e=>checked.includes(e.path))
+ function retry(list:Item[]){
+  for(const e of list){e.state=pending;e.request=requestId();delete e.hash}
+  set([]);showFailed(false);update()
+  if(!running)startQueue()
+ }
  return <>
- <p>ניתוח ללא השמעה, שיר אחד בכל פעם. יש להשאיר את היישום פתוח. כיבוי המסך עשוי להשהות את העיבוד.</p>
- <nav><button disabled={nativeQueue&&running} onClick={add}>הוסף</button>
- <button onClick={()=>set(checked.length?[]:entries.map(e=>e.path))}>{checked.length?'בטל בחירה':'בחר הכול'}</button>
- <button disabled={!checked.length||(nativeQueue&&running)} onClick={()=>{
-  if(active&&checked.includes(active.path))controller?.abort()
-  entries=entries.filter(e=>!checked.includes(e.path));set([]);update()
- }}>מחק מהתור</button></nav>
- <label><input type="checkbox" checked={charging} onChange={e=>{
+ <nav>{failed?<button onClick={()=>{set([]);showFailed(false)}}>חזרה לתור</button>:<>
+ <button onClick={add}>הוסף</button>
+ <button onClick={()=>{set([]);showFailed(true)}}>שירים שהניתוח שלהם נכשל ({failures.length})</button></>}</nav>
+ {failed&&<nav>
+ <button disabled={!failures.length||running} onClick={()=>retry(failures)}>נסה שוב הכול</button>
+ <button disabled={!selected.length||running} onClick={()=>retry(selected)}>נסה שוב בחירה</button></nav>}
+ {!failed&&<>
+ <label><input type="checkbox" role="switch" checked={charging} onChange={e=>{
   charging=e.target.checked;localStorage.setItem('charging',charging?'yes':'no')
   if(!charging&&automatic&&nativeQueue)pauseQueue()
   if(!charging)automatic=false
   paused=false;localStorage.removeItem('queue-paused')
   update();void resumeChargingQueue()
  }}/> הפעלה אוטומטית בחיבור למטען</label>
- {windows&&<label><input type="checkbox" checked={preventSleep} onChange={e=>{
+ {windows&&<label><input type="checkbox" role="switch" checked={preventSleep} onChange={e=>{
   preventSleep=e.target.checked;localStorage.setItem('flow-awake',preventSleep?'yes':'no')
   if(held)void background(true,preventSleep)
   update()
@@ -206,16 +227,18 @@ export function Queue({open}:{open:(file:File)=>void}){
  {running?<path d="M4 3h4v14H4zM12 3h4v14h-4z"/>:<path d="M5 2l13 8-13 8z"/>}</svg>
  {running?'השהה':'הפעל ניתוח כעת'}</button>
  {charging&&<small>{running?(automatic?'הופעל אוטומטית · יושהה בניתוק המטען':'הופעל ידנית · ימשיך גם ללא מטען'):paused?'מושהה עד להפעלה ידנית או חיבור מחדש':!connected?'אפשר להפעיל ידנית גם ללא מטען':''}</small>}
- <progress max={entries.length||1} value={doneCount()}/>
- <p>{summary()}</p><p>{foreground?'ממתין לניתוח ידני':progress}</p>
- {entries.map((e,i)=><div className="queueRow" key={e.path}>
-  <label><input type="checkbox" checked={checked.includes(e.path)} onChange={ev=>set(ev.target.checked?[...checked,e.path]:checked.filter(p=>p!==e.path))}/>{e.name}</label>
-  <small>{active===e?'מנתח':e.state}</small>
-  {i>0&&!(nativeQueue&&running)&&<button onClick={()=>{entries.splice(i,1);entries.unshift(e);update()}}>לראש התור</button>}
-  {(done(e)||e.state==='אקורדים בלבד')&&<button onClick={async()=>{
-   try{open(await readSource(e))}catch{alert('הקובץ אינו זמין. יש לפתוח אותו ידנית.')}
-  }}>פתיחה</button>}
-  {!done(e)&&e.state!==pending&&!(nativeQueue&&running)&&<button onClick={()=>{e.state=pending;update()}}>נסה שוב</button>}
- </div>)}
+ <p aria-live="polite">{summary()} · {foreground?'ממתין לסיום ניתוח השיר':progress}</p>
+ <small>שירים שהושלמו עוברים לניתוחים שמורים</small></>}
+ {!!visible.length&&<nav>
+ <button onClick={()=>set(selected.length?[]:visible.map(e=>e.path))}>{selected.length?'בטל בחירה':'בחר הכול'}</button>
+ <button disabled={!selected.length||nativeQueue&&running} onClick={()=>{
+  if(active&&selected.includes(active))controller?.abort()
+  entries=entries.filter(e=>!selected.includes(e));set([]);update()
+ }}>מחק מהתור</button></nav>}
+ <table className="data"><tbody>{visible.map((e,i)=><tr key={e.path}>
+  <td><label><input type="checkbox" checked={checked.includes(e.path)} onChange={ev=>set(ev.target.checked?[...checked,e.path]:checked.filter(p=>p!==e.path))}/><bdi>{e.name}</bdi></label>
+  <small> · {active===e?'מנתח':e.state}</small>
+  {!failed&&i>0&&!(nativeQueue&&running)&&<button onClick={()=>{entries.splice(entries.indexOf(e),1);entries.unshift(e);update()}}>לראש התור</button>}</td>
+ </tr>)}</tbody></table>
  </>
 }

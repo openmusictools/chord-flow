@@ -20,7 +20,20 @@ class NightService:Service(){
         @Volatile var current=""
         @Volatile var signal:(()->Unit)?=null
         fun prefs(ctx:Context)=ctx.getSharedPreferences("night-v1",Context.MODE_PRIVATE)
-        fun pause(ctx:Context){
+        @Volatile var resumeQueue=false
+        @Volatile var chargingOnly=false
+        private val lock=Any()
+        fun append(ctx:Context,items:JSONArray)=synchronized(lock){
+            val queue=JSONArray(prefs(ctx).getString("jobs","[]")!!)
+            val paths=(0 until queue.length()).map{queue.getJSONObject(it)}.filter{it.optString("state")=="ממתין"}.map{it.getString("path")}.toMutableSet()
+            for(i in 0 until items.length()){
+                val item=items.getJSONObject(i)
+                if(paths.add(item.getString("path")))queue.put(item)
+            }
+            check(prefs(ctx).edit().putString("jobs",queue.toString()).commit())
+        }
+        fun pause(ctx:Context,interrupt:Boolean=false){
+            resumeQueue=interrupt&&(resumeQueue||running&&!single)
             generation.incrementAndGet()
             running=false
             current="";progress=""
@@ -33,9 +46,10 @@ class NightService:Service(){
             .put("current",current).put("jobs",JSONArray(prefs(ctx).getString("jobs","[]")!!))
         fun start(ctx:Context,items:JSONArray,automatic:Boolean,hidden:Boolean,one:Boolean){
             val next=generation.incrementAndGet()
+            if(!one){resumeQueue=false;chargingOnly=automatic}
             single=one
             current="";progress="מכין שמע לניתוח"
-            check(prefs(ctx).edit().putString(if(one)"song" else "jobs",items.toString()).commit())
+            synchronized(lock){check(prefs(ctx).edit().putString(if(one)"song" else "jobs",items.toString()).commit())}
             val intent=Intent(ctx,NightService::class.java).putExtra("auto",automatic)
                 .putExtra("one",one).putExtra("private",hidden).putExtra("generation",next)
             if(Build.VERSION.SDK_INT>=26)ctx.startForegroundService(intent) else ctx.startService(intent)
@@ -74,7 +88,16 @@ class NightService:Service(){
         }
         worker.execute{
             var message=""
-            try{process(token,auto,hidden,one)}
+            try{
+                process(token,auto,hidden,one)
+                if(one&&resumeQueue&&generation.get()==token){
+                    resumeQueue=false
+                    single=false
+                    progress="ממשיך בתור"
+                    signal?.invoke()
+                    process(token,chargingOnly,hidden,false)
+                }
+            }
             catch(_:CancellationException){message="התור מושהה"}
             catch(e:Throwable){message="העיבוד הופסק · בדקו הרשאות ומקום פנוי";android.util.Log.e("FlowNight",e.javaClass.simpleName)}
             finally{
@@ -102,9 +125,11 @@ class NightService:Service(){
             }
         }
         val storage=if(one)"song" else "jobs"
-        val queue=JSONArray(prefs(this).getString(storage,"[]")!!)
+        var queue=JSONArray(prefs(this).getString(storage,"[]")!!)
         var ok=0
-        for(i in 0 until queue.length()){
+        var next=0
+        while(next<queue.length()){
+            val i=next++
             guard()
             val item=queue.getJSONObject(i)
             if(item.optString("state")!="ממתין"){
@@ -119,7 +144,9 @@ class NightService:Service(){
                 guard()
                 progress=stage
                 android.util.Log.i("FlowNight","item $i $stage")
-                runCatching{nm.notify(43,ongoing("${i+1}/${queue.length()} · $stage"))}
+                val remaining=(i until queue.length()).count{queue.getJSONObject(it).optString("state")=="ממתין"}
+                val label=if(one)"$stage · $title" else "נותרו $remaining · $stage · $title"
+                runCatching{nm.notify(43,ongoing(label))}
                 signal?.invoke()
             }
             try{
@@ -136,9 +163,14 @@ class NightService:Service(){
                 item.put("state",if(File(filesDir,"night/"+item.optString("hash")+".json").exists())"אקורדים בלבד" else "נכשל")
             }
             guard()
-            check(prefs(this).edit().putString(storage,queue.toString()).commit())
+            synchronized(lock){
+                guard()
+                queue=JSONArray(prefs(this).getString(storage,"[]")!!)
+                queue.put(i,item)
+                check(prefs(this).edit().putString(storage,queue.toString()).commit())
+            }
             android.util.Log.i("FlowNight","item $i "+item.optString("state"))
-            runCatching{nm.notify(300+i,note("item","ניתוח קובץ",title+" · "+item.getString("state")).setAutoCancel(true).build())}
+            if(item.optString("state")!="כבר נשמר")runCatching{nm.notify(300+i,note("item","ניתוח קובץ",title+" · "+item.getString("state")).setAutoCancel(true).build())}
             signal?.invoke()
         }
         if(!one)runCatching{nm.notify(2,note("queue","סיום התור","הושלמו $ok מתוך "+queue.length()).setAutoCancel(true).build())}

@@ -1,0 +1,60 @@
+"""Browser-side contract test of native service events. Serve dist, not web-dist."""
+from playwright.sync_api import sync_playwright,expect
+import os
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path='/usr/bin/chromium')
+ t=browser.new_page(viewport={'width':320,'height':480})
+ t.set_default_timeout(6000)
+ t.on('pageerror',lambda e:print('Error',e,flush=True))
+ t.add_init_script("""
+ window.workers=0;window.Worker=class{constructor(){workers++;throw Error('Unexpected browser inference')}}
+ window.calls=[];window.single=false;window.statusData={jobs:[],singleJobs:[],current:'',progress:''}
+ window.files=['alpha.wav','beta.wav','gamma.wav'].map((name,i)=>({name,path:'content://'+i,hash:String(i+1).repeat(64)}))
+ window.result={chords:[[0,1,'C:maj'],[1,2,'A:min']],duration:2,frames:86,tuning:0}
+ window.finish=()=>{
+  Object.assign(result,{beats:[0,.5,1,1.5],downbeats:[0],beatFrames:101})
+  statusData.singleActive=false;statusData.running=false
+  for(const job of [...statusData.jobs,...statusData.singleJobs])job.state='הושלם'
+ }
+ window.FlowFiles={postMessage(raw){
+  const q=JSON.parse(raw);calls.push(q.op)
+  let value=true
+  if(q.op==='open')value=[]
+  if(q.op==='pick')value=q.multiple?files.slice(1):files.slice(0,1)
+  if(q.op==='read'){if(!q.metadataOnly)throw Error('Audio copied');value=files.find(f=>f.path===q.path).hash}
+  if(q.op==='nightStatus')value=statusData
+  if(q.op==='nightStart'){
+   if(q.single)Object.assign(statusData,{singleActive:true,singleStage:'ניתוח קצב',singleJobs:q.items})
+   else Object.assign(statusData,{running:true,jobs:q.items,current:q.items[0].path})
+  }
+  if(q.op==='nightResult')value=result
+  if(q.op==='nightFrame')value={lv:[73,13,4,4,3,3].map(n=>Array(n).fill(.1)),bt:[[1],[2]]}
+  if(q.op==='statuses')value={media:true,notifications:true,battery:false,item:true,queue:true,playing:true}
+  if(q.op==='save'){window.saved=q.text;value='saved'}
+  queueMicrotask(()=>FlowFiles.onmessage({data:JSON.stringify({id:q.id,value})}))
+ }}
+ """)
+ t.goto(os.getenv('FLOW_URL','http://127.0.0.1:5173/'))
+ def click(name):t.get_by_role('button',name=name,exact=True).click()
+ click('פתיחת שיר')
+ expect(t.locator('.track .chord')).to_have_count(2)
+ expect(t.get_by_role('status')).to_contain_text('ניתוח קצב')
+ t.evaluate("finish();document.dispatchEvent(new Event('visibilitychange'))")
+ expect(t.get_by_role('status')).to_contain_text('ניתוח הקצב הושלם')
+ click('פרטי השיר')
+ t.get_by_text('פלט המודלים לפי זמן').click()
+ t.get_by_text('ציונים גולמיים',exact=False).wait_for()
+ click('ייצוא')
+ assert t.evaluate('JSON.parse(saved).file')=='alpha.wav'
+ t.keyboard.press('Escape')
+ click('תפריט');click('הרשאות')
+ expect(t.locator('.grant[data-yes=true]')).to_have_count(2)
+ click('חזרה');click('תור ניתוח');click('הוסף');click('הפעל ניתוח כעת')
+ t.wait_for_function('statusData.running')
+ t.evaluate("finish();document.dispatchEvent(new Event('visibilitychange'))")
+ t.get_by_text('נותרו 0 שירים',exact=False).wait_for()
+ click('חזרה');click('ניתוחים שמורים')
+ click('beta.wav')
+ expect(t.get_by_role('status')).to_contain_text('הקצב נטען מהמטמון')
+ assert t.evaluate('workers===0&&calls.filter(o=>o==="nightStart").length===2')
+ print('Native contract: chord-first, visibility restore, model frames, permissions, export, queue and cache passed')

@@ -13,7 +13,7 @@ with sync_playwright() as p:
  t=b.new_page()
  workers=[]
  external=[]
- t.on("request",lambda r: external.append(r.url) if r.url.startswith("http") and not r.url.startswith("http://127.0.0.1:5173/") else None)
+ t.on("request",lambda r: external.append(r.url) if r.url.startswith("http") and not r.url.startswith(base) else None)
  t.on('worker',lambda w:workers.append(w.url))
  t.on('pageerror',lambda e:print(str(e)[:150]))
  if os.getenv('FLOW_OFFLINE'):

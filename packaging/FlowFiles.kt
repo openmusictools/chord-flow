@@ -95,6 +95,7 @@ class FlowFiles(private val host: MainActivity) {
         val result=JSONObject()
         result.put("media",host.checkSelfPermission(mediaPermission)==0)
         result.put("battery",host.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(host.packageName))
+        result.put("restricted",android.os.Build.VERSION.SDK_INT>=28&&host.getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted)
         result.put("notifications",nm.areNotificationsEnabled())
         for(id in channels.keys)result.put(id,nm.areNotificationsEnabled()&&(Build.VERSION.SDK_INT<26||nm.getNotificationChannel(id).importance>0))
         return result
@@ -131,7 +132,7 @@ class FlowFiles(private val host: MainActivity) {
             fun reply(value:Any){r.postMessage(JSONObject().put("id",id).put("value",value).toString())}
             try{
                 when(q.getString("op")){
-                    "nightStart" -> {
+                    "nightStart","nightAppend" -> {
                         val items=q.getJSONArray("items")
                         val stored=cr.persistedUriPermissions.filter{it.isReadPermission}.map{it.uri.toString()}.toSet()
                         for(i in 0 until items.length()){
@@ -139,10 +140,12 @@ class FlowFiles(private val host: MainActivity) {
                             val path=item.getString("path")
                             if(item.getString("state")=="ממתין"&&path !in grants&&path !in stored)item.put("state","נדרשת בחירה מחדש")
                         }
-                        NightService.start(host,items,q.optBoolean("automatic"),q.optBoolean("hidden"),q.optBoolean("single"))
+                        if(q.getString("op")=="nightAppend")NightService.append(host,items)
+                        else NightService.start(host,items,q.optBoolean("automatic"),q.optBoolean("hidden"),q.optBoolean("single"))
                         reply(true)
                     }
-                    "nightPause" -> {NightService.pause(host);reply(true)}
+                    "nightPause" -> {NightService.pause(host,q.optBoolean("interrupt"));reply(true)}
+                    "nightNoResume" -> {NightService.resumeQueue=false;reply(true)}
                     "nightStatus" -> reply(NightService.snapshot(host))
                     "nightResult" -> {
                         val hash=q.getString("hash")

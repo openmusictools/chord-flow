@@ -60,7 +60,8 @@ with sync_playwright() as p:
  expect(action).to_have_text('הפעל ניתוח כעת')
  action.click()
  t.wait_for_function("alerts.includes('queue')",timeout=20000)
- assert t.evaluate("alerts.filter(a=>a==='item').length")==20
+ assert t.evaluate("alerts.filter(a=>a==='item').length")==19
  assert t.evaluate('locks.at(-1)===false && document.querySelector("audio").paused')
- expect(t.locator('progress')).to_have_attribute('value','19')
+ t.get_by_text('שירים שהניתוח שלהם נכשל (1)',exact=True).click()
+ t.get_by_text('שיר 18.wav',exact=True).wait_for()
  print('Passed: 20 items with duplicate and invalid input, power, foreground, notifications, no playback')
