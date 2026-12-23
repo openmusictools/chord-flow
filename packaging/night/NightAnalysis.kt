@@ -124,7 +124,7 @@ internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(Strin
     fun process(uri:Uri,hash:String):String{
         val file=File(dir,"$hash.json")
         val result=if(file.exists())JSONObject(file.readText()) else JSONObject()
-        if(result.has("beats")&&result.has("frames")&&result.has("accents"))return "כבר נשמר"
+        if(result.has("beats")&&result.has("frames")&&result.has("accents")&&result.optInt("rhythmVersion")==2)return "כבר נשמר"
         if(!result.has("frames")){result.remove("chords");result.remove("beats")}
         fun binary(name:String,data:ByteBuffer){
             val temp=File(dir,"$hash.$name.tmp")
@@ -183,7 +183,7 @@ internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(Strin
             if(kind>0)beats.put(t/50.0)
             if(kind==2)down.put(t/50.0)
         }
-        result.put("accents",accents(pcm,features,frames,beats))
+        result.put("accents",accents(pcm,features,frames,beats)).put("rhythmVersion",2)
         binary("bt",logits)
         result.put("beatFrames",frames)
         result.put("beats",beats).put("downbeats",down)

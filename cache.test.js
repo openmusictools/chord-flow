@@ -99,9 +99,31 @@ import {acceptNightResult,lookupRhythm as nightRhythm} from './src/cache.js'
 test('offline native job is reusable after wake without another inference',async()=>{
  await clearCache()
  const digest='f'.repeat(64)
- await acceptNightResult(digest,{name:'לילה.wav',path:'content://night/2'},{chords:[[0,2,'A:min']],beats:[0,.5,1,1.5],downbeats:[0],duration:2})
+ await acceptNightResult(digest,{name:'לילה.wav',path:'content://night/2'},{rhythmVersion:2,accents:Array(24).fill(0),chords:[[0,2,'A:min']],beats:[0,.5,1,1.5],downbeats:[0],duration:2})
  const hit=await lookup(digest,assert.fail)
  assert.equal(hit.cached,true)
  assert.equal((await nightRhythm(hit.key,assert.fail)).cached,true)
  assert.deepEqual((await library())[0].paths,['content://night/2'])
+})
+
+import {legacyRhythmVersion,rhythmVersion} from './src/rhythm.js'
+import {version,savedSong} from './src/cache.js'
+test('dev8 library reuses chords and upgrades rhythm once, without losing old backup on failure',async()=>{
+ await clearCache()
+ const digest='e'.repeat(64)
+ const old={duration:2,beats:[0,.5,1,1.5],downbeats:[0]}
+ await importLibrary({format:'flow-1',songs:[{digest,name:'song.wav',units:[
+  {engine:version,version:1,data:[[0,2,'G:maj']]},
+  {engine:legacyRhythmVersion,version:1,data:old}
+ ]}]})
+ assert.equal(await savedSong(digest),null)
+ const hit=await lookup(digest,assert.fail)
+ assert.equal(hit.cached,true)
+ await assert.rejects(nightRhythm(hit.key,async()=>{throw Error('interrupted')}))
+ assert.equal((await exportLibrary()).songs[0].units[1].engine,legacyRhythmVersion)
+ const updated={...old,accents:Array(24).fill(12)}
+ assert.equal((await nightRhythm(hit.key,async()=>updated)).cached,false)
+ assert.equal((await nightRhythm(hit.key,assert.fail)).cached,true)
+ assert.deepEqual((await savedSong(digest)).raw.accents,updated.accents)
+ assert.deepEqual((await exportLibrary()).songs[0].units.map(x=>x.engine),[version,rhythmVersion])
 })

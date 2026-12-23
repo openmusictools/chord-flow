@@ -1,5 +1,6 @@
 import {inferMeter,regroup} from './meter.js'
-export const rhythmVersion='beat-this-small0-74b5d843-dbn-v1'
+export const legacyRhythmVersion='beat-this-small0-74b5d843-dbn-v1'
+export const rhythmVersion='beat-this-small0-74b5d843-dbn-v2-accents'
 export function validRhythm(r){
  if(!r||!Number.isFinite(r.duration)||r.duration<=0)return false
  const ordered=a=>Array.isArray(a)&&a.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=r.duration && (!i||a[i-1]<v))

@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  window.files=['alpha.wav','beta.wav','gamma.wav'].map((name,i)=>({name,path:'content://'+i,hash:String(i+1).repeat(64)}))
  window.result={chords:[[0,1,'C:maj'],[1,2,'A:min']],duration:2,frames:86,tuning:0}
  window.finish=()=>{
-  Object.assign(result,{beats:[0,.5,1,1.5],downbeats:[0],beatFrames:101})
+  Object.assign(result,{beats:[0,.5,1,1.5],downbeats:[0],beatFrames:101,rhythmVersion:2,accents:Array(24).fill(10)})
   statusData.singleActive=false;statusData.running=false
   for(const job of [...statusData.jobs,...statusData.singleJobs])job.state='הושלם'
  }

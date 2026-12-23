@@ -54,6 +54,19 @@ with sync_playwright() as p:
  assert d.value.path().read_text().endswith("Am\n")
  t.keyboard.press('Escape')
  expect(t.locator('.rhythm b')).to_have_text('≈ 60 BPM')
+ for count in (6,9,12):
+  t.get_by_label('משקל',exact=True).select_option(str(count))
+  expect(t.locator('.rhythm small')).to_contain_text(str(count//3)+' פעימות בתיבה')
+  t.locator('.songTitle button').click()
+  expect(t.locator('.metrics')).to_contain_text(str(count)+'/8')
+  assert t.get_by_text('ניתוח מחדש לזיהוי חלוקת הפעימות',exact=True).count()==0
+  t.get_by_label('פורמט ייצוא').select_option('json')
+  with t.expect_download() as dl: t.get_by_text('ייצוא',exact=True).click()
+  import json
+  exported=json.loads(dl.value.path().read_text())['rhythm']
+  assert exported['manual'] and exported['denominator']==8 and exported['numerator']==count
+  assert exported['beatsPerBar']==count//3
+  t.keyboard.press('Escape')
  t.get_by_label('משקל',exact=True).select_option('3')
  t.locator('.score .chord').nth(1).click()
  expect(t.locator('.score .chord').nth(1)).to_have_attribute('aria-current','true')

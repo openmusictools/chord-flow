@@ -1,4 +1,4 @@
-import {validRhythm,rhythmVersion} from './rhythm.js'
+import {validRhythm,rhythmVersion,legacyRhythmVersion} from './rhythm.js'
 // Bump only for changes to inference, preprocessing, or raw output semantics.
 export const version = 'lv-91f77c5f-onnx-30ca3b29-pcm-v1'
 const pending = new Map()
@@ -106,12 +106,14 @@ export async function library(){
   return Promise.all([...digests].map(async digest=>({digest,paths:[],name:digest.slice(0,12),...await read(db,'file:'+digest)})))
  })
 }
-const engines=[version,'lv-window-400-80-v1',rhythmVersion,rhythmVersion+'-window-400-80']
+// Keep legacy backups importable. Lookups only use the current rhythm key.
+const engines=[version,'lv-window-400-80-v1',rhythmVersion,rhythmVersion+'-window-400-80',legacyRhythmVersion,legacyRhythmVersion+'-window-400-80']
 export async function exportLibrary(){
  const list=await library()
  return database(async db=>({format:'flow-1',songs:await Promise.all(list.map(async({digest,name})=>{
   const units=[]
   for(const engine of engines){
+   if(engine.startsWith(legacyRhythmVersion)&&units.some(u=>u.engine===engine.replace(legacyRhythmVersion,rhythmVersion)))continue
    const value=await read(db,engine+':'+digest)
    if(value){
     const data=unpack(value)
@@ -141,7 +143,7 @@ export async function importLibrary(doc){
  await database(db=>write(db,s=>{
   for(const [key,data] of entries){
    const req=s.get(key)
-   req.onsuccess=()=>{if(!req.result||(data.type==='rhythm'&&data.accents&&!req.result.accents))s.put(data,key)}
+   req.onsuccess=()=>{if(!req.result)s.put(data,key)}
   }
  }))
 }
@@ -152,7 +154,7 @@ export async function acceptNightResult(digest,source,value){
  if(!/^[0-9a-f]{64}$/.test(digest)||!valid(value.chords))throw Error('Invalid native result')
  attachNativeDetails(digest,value)
  const units=[{engine:version,version:1,data:value.chords}]
- if(value.beats){
+ if(value.beats&&value.rhythmVersion===2&&value.accents){
   const {beats,downbeats,duration}=value
   units.push({engine:rhythmVersion,version:1,data:{beats,downbeats,duration,accents:value.accents,detail:value.detail}})
  }

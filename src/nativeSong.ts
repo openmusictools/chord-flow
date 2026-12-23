@@ -46,7 +46,7 @@ export async function nativeSong(file:File&{source:Source,digest:string},signal:
      if(!result?.chords)throw Error(status.singleStage||'ניתוח השיר הופסק. בדקו את הגישה לקובץ.')
      try{await acceptNightResult(hash,source,result)}catch(e){storage(String(e))}
      if(closed)return
-     if(!result.beats)throw Error('ניתוח הקצב הופסק')
+     if(!result.beats||result.rhythmVersion!==2||!result.accents)throw Error('ניתוח הקצב הופסק')
      finish()
      msg(item.state==='כבר נשמר'?'הקצב נטען מהמטמון':'ניתוח הקצב הושלם')
      resolve({accents:result.accents,detail:result.detail,duration:result.duration,beats:result.beats,downbeats:result.downbeats})
