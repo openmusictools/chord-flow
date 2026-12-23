@@ -118,6 +118,7 @@ try:
         assert "BPM" in xml
         # No WebView action between the first and second queued file.
         adb("install","-g","helper/sender.apk")
+        shell("dumpsys","battery","unplug")
         uris=[]
         for k in (1,2):
             name="queue%d.wav"%k
@@ -135,8 +136,15 @@ try:
             uris.append("content://media/external/audio/media/"+found[1])
         shell("am","start","-W","-n","org.openmusictools.flowtest/.Send","--es","first",uris[0],"--es","second",uris[1])
         adb("logcat","-c")
-        tap(wait_text("queue-start",["הפעל ניתוח כעת"]))
-        finish_off(2)
+        tap(wait_text("queue-charge",["הפעלה אוטומטית בחיבור למטען"]))
+        time.sleep(2)
+        assert "item 0" not in events(),events()
+        try:
+            shell("dumpsys","battery","set","ac","1")
+            shell("dumpsys","battery","set","status","2")
+            finish_off(2)
+        finally:
+            shell("dumpsys","battery","reset")
         shell("input","keyevent","224")
         shell("wm","dismiss-keyguard")
         wait_text("queue-result",["נותרו 0 שירים"])
