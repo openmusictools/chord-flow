@@ -127,3 +127,18 @@ test('dev8 library reuses chords and upgrades rhythm once, without losing old ba
  assert.deepEqual((await savedSong(digest)).raw.accents,updated.accents)
  assert.deepEqual((await exportLibrary()).songs[0].units.map(x=>x.engine),[version,rhythmVersion])
 })
+
+test('stale native queue events cannot suppress a new rhythm analysis',async()=>{
+ await clearCache()
+ const digest='a'.repeat(64)
+ const source={name:'intro.wav',path:'content://test/1'}
+ const data={duration:2,beats:[0,.5,1,1.5],downbeats:[0],chords:[[0,2,'C:maj']]}
+ await acceptNightResult(digest,source,data)
+ assert.equal(await savedSong(digest),null)
+ assert((await lookup(digest,assert.fail)).cached)
+ const current={...data,accents:Array(24).fill(51),rhythmVersion:2}
+ await acceptNightResult(digest,source,current)
+ assert.deepEqual((await savedSong(digest)).raw.accents,current.accents)
+ await acceptNightResult(digest,source,data)
+ assert.deepEqual((await savedSong(digest)).raw.accents,current.accents)
+})
