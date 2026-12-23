@@ -34,3 +34,7 @@ export function notation(value:string,sol:boolean){
  const names:Record<string,string>={C:'דו',D:'רה',E:'מי',F:'פה',G:'סול',A:'לה',B:'סי'}
  return value.replace(/(^|\/)([A-G])/g,(_,prefix,n)=>prefix+'\u2067'+names[n]+'\u2069')
 }
+export function rootIndex(raw:string,shift:number){
+ const i=pitch(raw.split(/[:/]/)[0])
+ return i<0?-1:(i+shift+24)%12
+}

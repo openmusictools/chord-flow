@@ -11,16 +11,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: gh run watch 51300066401 --interval 15 --exit-status
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 51137868108
+          run-id: 51300066401
           name: Hebrew-voice
           path: /tmp/voices
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 51136580433
+          run-id: 51145207193
           name: Chord-Flow-Web
           path: web-dist
       - uses: actions/setup-node@v4

@@ -22,7 +22,7 @@ with sync_playwright() as p:
   assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
   n=t.evaluate("""async()=>{const a=document.querySelector('audio'), el=document.querySelector('.track')
    a.currentTime=.1;await a.play();const values=new Set()
-   for(let i=0;i<25;i++){await new Promise(requestAnimationFrame);values.add(el.scrollLeft)}
+   for(let i=0;i<25;i++){await new Promise(requestAnimationFrame);values.add(el.querySelector('[aria-current=true]')?.style.getPropertyValue('--fill'))}
    a.pause();return values.size}""")
   print(n,flush=True)
   assert n>4

@@ -45,8 +45,8 @@ function Lab({chord,full,light}:{chord:string,full:boolean,light:boolean}){
 function App(){
  const [sol,change]=useState(localStorage.getItem('notation')==='sol')
  useEffect(()=>{localStorage.setItem('notation',sol?'sol':'abc')},[sol])
- const [light,setLight]=useState(document.body.classList.contains('light'))
- useEffect(()=>{document.body.classList.toggle('light',light)},[light])
+ const [light,setLight]=useState(localStorage.theme?localStorage.theme==='light':document.body.classList.contains('light'))
+ useEffect(()=>{document.body.classList.toggle('light',light);localStorage.theme=light?'light':'dark'},[light])
  const picker=useRef<HTMLInputElement>(null)
  const [rows,set]=useState<Segment[]>([]),[file,select]=useState<File>(),[time,seek]=useState(0)
  const [status,msg]=useState(''),[shift,transpose]=useState(0),[simple,toggle]=useState(false)
@@ -75,7 +75,10 @@ function App(){
  const pos=activeIndex(starts,time)
  const index=pos>=0&&time<rows[pos][1]?pos:-1
  const display=(i:number)=>label(rows[i]?.[2]||'N',shift,simple)
- const current=display(index)
+ const [degrees,setDegrees]=useState(localStorage.degrees==='yes')
+ const [collapsed,collapse]=useState(localStorage.collapsed==='yes')
+ const current=collapsed?'':display(index)
+ useEffect(()=>{localStorage.degrees=degrees?'yes':'no';localStorage.collapsed=collapsed?'yes':'no'},[degrees,collapsed])
  const [failure,report]=useState(''),[storage,warn]=useState('')
  const chordKey=useRef('')
  const [limited,markLimited]=useState(false)
@@ -93,7 +96,7 @@ function App(){
    setRaw(null);setMeter(0);warn('');markLimited(false)
    select(f);set([]);seek(0);lock('');transpose(0)
   }
-  let stage=''
+  let stage='',cached=false
   function update(text:string){
    if(job.current===controller){stage=text;msg(text)}
   }
@@ -105,8 +108,8 @@ function App(){
    const result=await analyze(f,signal,update,rows=>{
     if(!signal.aborted){set(rows);markLimited(compact)}
    },compact,retry?chordKey.current:'',key=>{if(!signal.aborted)chordKey.current=key},
-   error=>{if(!signal.aborted)warn(error)},undefined,refresh)
-   if(!signal.aborted){if(nativeFiles&&!nativeQueue)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');setRaw(result);if(compact)markLimited(true)}
+   error=>{if(!signal.aborted)warn(error)},()=>cached=true,refresh)
+   if(!signal.aborted){if(nativeFiles&&!nativeQueue&&!cached)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');setRaw(result);if(compact)markLimited(true)}
   }catch(e){
    if(job.current!==controller)return
    const rhythm=!!chordKey.current
@@ -164,9 +167,9 @@ function App(){
  }),[starts,grid])
  return <main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
  <header><div className="brand"><img src="./flow.svg" width="46" height="46" alt=""/><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><button onClick={()=>show(true)}>מילון אקורדים</button>
- <button aria-label={light?'מצב כהה':'מצב בהיר'} onClick={()=>setLight(!light)}>{light?'☾':'☀'}</button>
+ <button role="switch" aria-checked={!light} className="themeSwitch" aria-label={light?'מצב כהה':'מצב בהיר'} onClick={()=>setLight(!light)}>{light?'☾':'☀'}</button>
 
- <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu {...{sol,change,manage,info,hidden,hide}} open={load} theme={()=>setLight(!light)} dict={()=>show(true)}/></header>
+ <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu {...{sol,change,manage,info,hidden,hide,light,degrees,setDegrees}} open={load} theme={()=>setLight(!light)} dict={()=>show(true)}/></header>
  {!file?<section className="home"><div className="intro"><small dir="ltr">OPEN MUSIC TOOLS</small>
  <h1>האקורדים של השיר שלך</h1>
  <p>בחרו שיר כדי לזהות את האקורדים ולנגן איתו</p></div>
@@ -184,7 +187,7 @@ function App(){
  <button onClick={()=>load(file,false,!!rows.length)}>{rows.length?'נסה שוב לנתח קצב בלבד':'נסה שוב'}</button>
  <button onClick={()=>load(file,true,!!rows.length)}>ניסיון במקטעים (עשוי להשפיע על הדיוק)</button></nav>}
  {limited&&<small>ניתוח במקטעים · ייתכנו שינויים בזיהוי</small>}
- {!!rows.length&&<div className="grid"><section>
+ {!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
  <nav className="options">{shift!==0&&<>סולם יעד <b dir="ltr">{notation(estimate(rows,shift),sol)}</b></>}
  {shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{notation(estimate(rows,0),sol)}</b>
  <button disabled={shift<=-12} onClick={()=>transpose(shift-1)}>−</button>
@@ -193,11 +196,12 @@ function App(){
  <button onClick={()=>toggle(!simple)}>{simple?'פשוט':'מלא'}</button>
 </nav>
  {shift!==0&&<p>הטרנספוזיציה משנה את התצוגה והייצוא בלבד</p>}
- <Rhythm {...{grid,time,override,setMeter,rows,index,shift,simple,sol,player}}
+ <Rhythm {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,sol,player}}
  jump={t=>{player.current!.currentTime=t+0.0001;seek(t+0.0001)}}/>
  <p className="accuracy">ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
- <aside><button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>
- {(pin||current)!=='—'&&<Lab light={light} chord={pin||current} full={false}/>}</aside></div>}</>}
+ <aside><nav>{!collapsed&&<button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>}
+ <button onClick={()=>{lock('');collapse(!collapsed)}}>{collapsed?'הצג אקורד מתנגן':'הסתר אקורד מתנגן'}</button></nav>
+ {!collapsed&&(pin||current)!=='—'&&<Lab light={light} chord={pin||current} full={false}/>}</aside></div>}</>}
  {!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
  <audio hidden ref={audio}/>{file&&<PlayBar {...{player,file,seek}}/>}
  {full&&<dialog open><button onClick={()=>show(false)}>סגירה ×</button><Lab light={light} chord="" full/></dialog>}

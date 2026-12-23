@@ -1,71 +1,67 @@
 import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useMemo,useEffect,useRef} from 'react'
-import {activeIndex,beatSpan} from './rhythm.js'
-import {notation,label,type Segment} from './music'
+import {activeIndex,beatCells,degree} from './rhythm.js'
+import {notation,label,estimate,rootIndex,type Segment} from './music'
 
 type Props={
- player:PlayerRef,sol:boolean,
+ degrees:boolean,player:PlayerRef,sol:boolean,
  grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
-export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shift,simple,player,sol}:Props){
+export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shift,simple,player,sol,degrees}:Props){
  const rail=useRef<HTMLDivElement>(null)
- const active=grid?activeIndex(grid.beats,time):-1
- const cards=useMemo(()=>rows.map(([a,b,c])=>{
-  const marks=[]
-  const count=grid?beatSpan(grid.beats,a,b):null
-  if(grid){
-   const {beats,bars}=grid
-   for(let k=Math.max(0,activeIndex(beats,a));k<beats.length&&beats[k]<b;k++){
-    if(beats[k]<a)continue
-    const bar=activeIndex(bars,beats[k])
-    const first=bar<0?0:activeIndex(beats,bars[bar])
-    marks.push({k,t:beats[k],bar:bar+1,num:k-first+1})
-   }
-  }
-  return {a,b,name:notation(label(c,shift,simple),sol),marks,count}
- }),[rows,grid,shift,simple,sol])
+ const [width,resize]=React.useState(300)
+ const meter=grid?.meter||1
+ const columns=meter*Math.max(1,Math.min(meter===1?16:4,Math.floor(width/(meter*66))))
+ const cells=useMemo(()=>{
+  const key=degrees?estimate(rows,shift):''
+  return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>({a,b,c,name:notation(label(c,shift,simple),sol),number:degrees?degree(key,rootIndex(c,shift)):''}))
+ },[rows,grid,shift,simple,sol,degrees])
+ const first=grid?.bars.length?grid.beats.indexOf(grid.bars[0])%meter:0
+ const padding=(meter-first)%meter
+ const lines=useMemo(()=>Array.from({length:Math.ceil((padding+cells.length)/columns)},(_,i)=>
+  Array.from({length:columns},(_,j)=>i*columns+j-padding)),[cells,columns,padding])
+ const active=grid?.beats.length?activeIndex(grid.beats,time):index
+ useEffect(()=>{
+  const el=rail.current!
+  const observer=new ResizeObserver(()=>resize(el.clientWidth))
+  observer.observe(el)
+  return ()=>observer.disconnect()
+ },[])
  useEffect(()=>{
   const el=rail.current!, audio=player.current!
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  const times=cards.map(card=>card.a)
-  let frame=0,offsets:number[]=[],hold=0,prev=-1
-  function measure(){
-   const first=el.children[0] as HTMLElement
-   if(!first)return
-   offsets=Array.from(el.children,node=>(node as HTMLElement).offsetLeft-first.offsetLeft)
-   offsets.push(el.lastElementChild!.getBoundingClientRect().width+offsets[offsets.length-1])
-   prev=-1
-   draw()
-  }
+  let frame=0,hold=0,prev=-1
+  const times=cells.map(c=>c.a)
+  const buttons=el.querySelectorAll<HTMLElement>('.chord')
   function draw(){
    cancelAnimationFrame(frame)
-   const t=audio.currentTime
-   const k=Math.max(0,activeIndex(times,t))
-   if(offsets.length&&performance.now()>hold&&(!reduced.matches||prev!==k)){
-    const {a,b}=cards[k]
-    const fraction=reduced.matches ? 0.5 : Math.min(1,Math.max(0,(t-a)/(b-a)))
-    el.scrollLeft=offsets[k]+fraction*(offsets[k+1]-offsets[k])
-    el.style.setProperty('--position',String(fraction))
-    prev=k
+   const t=audio.currentTime,k=activeIndex(times,t)
+   const button=buttons[k]
+   if(button){
+    const {a,b}=cells[k]
+    if(!reduced.matches)button.style.setProperty('--fill',Math.min(100,100*(t-a)/(b-a))+'%')
+    if(prev!==k&&performance.now()>hold){
+     const top=button.offsetTop
+     if(top<el.scrollTop||top+button.offsetHeight>el.scrollTop+el.clientHeight)
+      el.scrollTo({top:top-(el.clientHeight-button.offsetHeight)/2,behavior:reduced.matches?'auto':'smooth'})
+     prev=k
+    }
    }
    if(!audio.paused&&!audio.ended)frame=requestAnimationFrame(draw)
   }
-  function suspend(){hold=performance.now()+1700}
+  function suspend(){hold=performance.now()+1800}
   function resume(){hold=0;prev=-1;draw()}
-  const observer=new ResizeObserver(measure)
-  observer.observe(el)
-  document.fonts.ready.then(()=>{if(el.isConnected)measure()})
   for(const event of ['play','seeked','pause','ended'])audio.addEventListener(event,resume)
   for(const event of ['pointerdown','touchmove','wheel'])el.addEventListener(event,suspend,{passive:true})
-  measure()
+  draw()
   return ()=>{
-   observer.disconnect();cancelAnimationFrame(frame)
+   cancelAnimationFrame(frame)
    for(const event of ['play','seeked','pause','ended'])audio.removeEventListener(event,resume)
    for(const event of ['pointerdown','touchmove','wheel'])el.removeEventListener(event,suspend)
   }
- },[cards,player])
+ },[cells,lines,player])
  return <>
  {grid&&<div className="rhythm">{grid.bpm?<nav aria-label="קצב ומשקל">
   <b dir="ltr">≈ {grid.bpm} BPM</b>
@@ -75,14 +71,16 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
   </select>
   {!!override&&<button onClick={()=>setMeter(0)}>איפוס</button>}
  </nav>:<span>לא זוהו מספיק פעימות להערכת הקצב</span>}</div>}
- <div className="rail"><div className="track" ref={rail} dir="ltr">{cards.map(({a,b,name,marks,count},i)=>
-  <div key={a} id={i===index?'current':undefined} className="segment" style={{minWidth:Math.max(108,(b-a)*42,marks.length*32)}}>
-   <button className="chord" onClick={()=>jump(a)}>{name}
-    <small dir="rtl"><bdi>{(b-a).toFixed(2)}s</bdi>{count!==null&&(' · '+(count===0?'פחות מפעימה':count===1?'פעימה אחת':count+' פעימות'))}</small>
-   </button>
-   <div className="marks">{marks.map(({k,t,bar,num})=>
-    <button key={k} onClick={()=>jump(t)} aria-current={active===k&&time<grid!.duration}
-     aria-label={(bar?'תיבה '+bar+' ':'')+'פעימה '+num}
-     className={bar&&num===1?'bar':''}>●{bar>0&&num===1&&<sup>{bar}</sup>}</button>)}</div>
-  </div>)}</div></div></>
+ <div className="track score" ref={rail} dir="ltr">
+ <table aria-label={grid?.beats.length?'טבלת פעימות':'אקורדים לפי סדר הנגינה'}><tbody>{lines.map((line,r)=>
+  <tr key={r}>{line.map((k,j)=>{
+   const cell=cells[k]
+   if(!cell)return <td key={j}/>
+   const repeat=!!grid?.beats.length&&j>0&&cells[k-1]?.c===cell.c
+   return <td key={j} className={j&&meter>1&&j%meter===0?'measure':''}>
+   <button className="chord" aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b} onClick={()=>jump(cell.a)}>
+   {!repeat&&cell.number&&<small>{cell.number}</small>}
+   <span style={{fontSize:Math.min(22,Math.max(9,width/columns/Math.max(3,cell.name.replace(/[\u2067\u2069]/g,'').length)*1.23))}}>{repeat?'/':cell.name}</span>
+   </button></td>
+  })}</tr>)}</tbody></table></div></>
 }

@@ -36,7 +36,7 @@ const tips:Record<string,string>={
  battery:'חיסכון בסוללה עלול לעצור תור ארוך. בהגדרות הסוללה בחרו את Chord Flow Native והתירו פעילות ברקע. הפעולה עשויה להגביר צריכת חשמל.',
  notifications:'לאישור עדכונים על סיום שיר ועל סיום התור לחצו על ״אפשר״. ניתן להשתיק כל ערוץ בנפרד בהגדרות ההתראות.'
 }
-export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict}:any){
+export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict,light,degrees,setDegrees}:any){
  const [view,set]=useState('')
  const d=useRef<HTMLDialogElement>(null)
  const [,refreshInstall]=useState(0)
@@ -53,11 +53,12 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict}:any){
  <dialog className="drawer" ref={d} onClose={()=>set('')}>
  <nav><button onClick={close} aria-label="סגירת תפריט">×</button>{view&&<button onClick={()=>set('')}>חזרה</button>}<strong>{view||'Chord Flow'}</strong></nav>
  {!view&&<>{items.map(x=><button key={x} onClick={()=>set(x)}>{x}</button>)}
- <button onClick={()=>change(!sol)}>שמות תווים · {sol?'דו רה מי':'ABC'}</button>
- <label><input type="checkbox" checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
- <button onClick={theme}>החלפת מראה</button><button onClick={()=>{close();dict()}}>מילון אקורדים</button></>}
+ <label><input type="checkbox" role="switch" checked={sol} onChange={()=>change(!sol)}/> שמות תווים · {sol?'דו רה מי':'ABC'}</label>
+ <label><input type="checkbox" role="switch" checked={degrees} onChange={()=>setDegrees(!degrees)}/> הצגת דרגות</label>
+ <label><input type="checkbox" role="switch" checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
+ <label><input type="checkbox" role="switch" checked={!light} onChange={theme}/> מצב כהה</label><button onClick={()=>{close();dict()}}>מילון אקורדים</button></>}
  {view==='ניתוחים שמורים'&&<Saved manage={manage} open={f=>{close();open(f)}}/>}
- {view==='תור ניתוח'&&installed()&&<Queue open={f=>{close();open(f)}}/>}
+ {view==='תור ניתוח'&&installed()&&<Queue/>}
  {view==='פרטי השיר'&&info}
  {view==='הרשאות'&&<Permissions/>}
  {view==='עזרה'&&<>
@@ -66,7 +67,7 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict}:any){
  <p>פקדי המדיה מאפשרים להשהות, להמשיך ולדלג. בתפריט אפשר להסתיר את פרטי השיר מהמערכת. בשימוש באוזניות מומלץ לבדוק את עוצמת השמע לפני הנגינה.</p>
  <p>לשמירת שיר מנותח בחרו JSON. לשימוש בגיליון בחרו CSV. פורמט LAB כולל זמני התחלה וסיום, ו־TXT מתאים לקריאה. ייבוא ספרייה מקבל רק JSON שיוצא דרך ״ניתוחים שמורים״.</p>
  {installed()&&<p>לתור לילי בחרו קבצים ולחצו על הפעלה לפני כיבוי המסך. הימנעו מסגירת היישום. תור שהופעל אוטומטית יושהה בניתוק המטען. הפעלה ידנית עובדת גם בלי מטען. אם העיבוד נעצר פתחו את התור כדי להמשיך. באנדרואיד מומלץ לאפשר התראות ופעילות ברקע. ייתכנו מגבלות זמן של המערכת.</p>}
- <p>פתחו קובץ שמע מקומי. האקורדים יוצגו תחילה, ואחריהם הפעימות. המספרים ליד הנקודות מציינים תיבות. לחיצה על אקורד או פעימה מעבירה למקום המתאים.</p>
+ <p>פתחו קובץ שמע מקומי. האקורדים יוצגו תחילה, ואחריהם הפעימות. קוראים משמאל לימין. כל משבצת מייצגת פעימה ובה האקורד שנמשך הכי הרבה זמן באותה פעימה. קו אלכסוני מסמן המשך. המרווחים מפרידים בין תיבות. בתפריט ניתן להציג את דרגת השורש בסולם המשוער. לחיצה על אקורד או פעימה מעבירה למקום המתאים.</p>
  <p>לחצו על A בתחילת קטע ועל B בסופו כדי לחזור עליו בלולאה. לביטול בחרו בניקוי לולאה. שינוי הסולם משפיע על התצוגה והייצוא בלבד.</p>
  <p>רווח לניגון ולהשהיה, חצים לדילוג של חמש שניות, M להשתקה. במקרה של כשל נסו שוב במקטעים. ייתכנו הבדלים בזמני המעברים.</p>
  <p>ניתוחים נשמרים מקומית. ייצוא מהספרייה כולל שמות ונתוני ניתוח בלבד. לייבוא בחרו את קובץ הספרייה ולאחר מכן פתחו את השמע המקורי.</p>
@@ -94,12 +95,13 @@ function Permissions(){
  function ask(p:string){
   permission(p).catch(()=>warn('יש לפתוח את הגדרות היישום ידנית'))
  }
- return <>{permissions.map((p,i)=><section key={p}>
+ return <><table className="data"><tbody>{permissions.map((p,i)=><tr key={p}><td>
   <strong>{['גישה למוזיקה','פעילות ברקע','התראות'][i]}</strong>
   <span className="grant" data-yes={state[p]}>{state[p]===undefined?'בודק…':state[p]?'✓ מאושרת':'לא מאושרת'}</span>
+  {p==='battery'&&state.restricted&&<p role="alert">המערכת מגבילה פעילות ברקע. פתחו הגדרות ובחרו שימוש בסוללה ללא הגבלה.</p>}
   <p>{tips[p]}</p>
   {p==='notifications'&&state[p]&&<p>מתנגן כעת · {state.playing?'פעיל':'כבוי'} | קובץ · {state.item?'פעיל':'כבוי'} | תור · {state.queue?'פעיל':'כבוי'}</p>}
   {!state[p]&&<button onClick={()=>ask(p)}>בקשת הרשאה</button>}
   <button onClick={()=>ask(p==='notifications'&&state[p]?p:'settings')}>הגדרות</button>
- </section>)}{problem&&<p role="alert">{problem}</p>}</>
+ </td></tr>)}</tbody></table>{problem&&<p role="alert">{problem}</p>}</>
 }

@@ -55,3 +55,16 @@ test('meter survives an early outlier, equal evidence remains unknown',()=>{
  assert.deepEqual(grid.bars,[0,2,4,6,8,10])
  assert.equal(rhythmGrid({...raw,downbeats:[0,1.5,3.5]}).meter,0)
 })
+
+import {beatCells,degree} from './src/rhythm.js'
+test('sum identical chord spans inside each beat, independently of measures',()=>{
+ const rows=[[0,.25,'C'],[.25,.7,'D'],[.7,1.1,'C'],[1.1,1.8,'G'],[1.8,2,'D']]
+ assert.deepEqual(beatCells(rows,{beats:[0,1],duration:2}).map(x=>x.c),['C','G'])
+ assert.equal(beatCells(rows,null).length,5)
+ assert.equal(degree('Am',9),'I')
+ assert.equal(degree('Am',4),'V')
+ assert.equal(degree('C',8),'V#')
+ assert.equal(degree('F',8),'III♭')
+ assert.equal(degree('Am',10),'I#')
+ assert.equal(degree('—',0),'')
+})
