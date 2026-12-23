@@ -58,7 +58,9 @@ export async function nativeSong(file:File&{source:Source,digest:string},signal:
   signal.addEventListener('abort',abort,{once:true})
   document.addEventListener('visibilitychange',check)
   window.addEventListener('flow-night',check)
-  night('Start',{single:true,items:[{...source,hash,state:'ממתין'}],hidden:localStorage.getItem('private')==='yes'})
-   .then(()=>{ready=true;void check()}).catch(e=>{finish();reject(e)})
+  night('Status').then(status=>{
+   if(closed||status.singleActive&&status.singleJobs?.[0]?.hash===hash)return
+   return night('Start',{single:true,items:[{...source,hash,state:'ממתין'}],hidden:localStorage.getItem('private')==='yes'})
+  }).then(()=>{ready=true;void check()}).catch(e=>{finish();reject(e)})
  })
 }

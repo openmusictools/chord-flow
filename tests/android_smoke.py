@@ -77,6 +77,13 @@ try:
             x,y,right,bottom=bounds
             shell("input","tap",str((x+right)//2),str((y+bottom)//2))
         wait_text("native-home",["בחירת קובץ שמע"])
+        # Deliver the same launch intent used by a failed queue notification.
+        shell("am","start","-W","-a","org.openmusictools.chordflow.NOTIFICATION",
+              "--es","target","failed","-n",package+"/org.openmusictools.chordflow.CheckWebView")
+        wait_text("failure-link",["כשלים בתור"])
+        for name,label in [("back-queue","הפעל ניתוח כעת"),("back-menu","ניתוחים שמורים"),("back-home","בחירת קובץ שמע")]:
+            shell("input","keyevent","4")
+            wait_text(name,[label])
         listing=shell("content","query","--uri","content://media/external/audio/media","--projection","_id:_display_name")
         match=re.search(r"_id=(\d+), _display_name=CFtest.wav",listing)
         assert match,listing

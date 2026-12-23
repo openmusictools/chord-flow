@@ -1,7 +1,7 @@
 import {assign,PlayBar,LocalPlayer,type Player} from './Player'
 import {Menu} from './Menu'
-import {foregroundAnalysis,initQueue} from './Queue'
-import {nativeQueue,night,notify,connect,nativeFiles,sources,readSource} from './platform'
+import {foregroundAnalysis,initQueue,syncNight} from './Queue'
+import {type Target,nativeQueue,night,notify,connect,nativeFiles,sources,readSource} from './platform'
 import {notation} from './music'
 import {missing} from './check'
 import {Offline} from './Offline'
@@ -84,6 +84,7 @@ function App(){
  const [limited,markLimited]=useState(false)
  async function load(f?:File,compact=false,retry=false,refresh=false){
   if(!f)return
+  returnTo.current=''
   foregroundAnalysis(true)
   job.current?.abort()
   const controller=job.current=new AbortController()
@@ -132,7 +133,44 @@ function App(){
   window.addEventListener('flow-stop',stop)
   return ()=>window.removeEventListener('flow-stop',stop)
  },[])
- useEffect(()=>{void connect(f=>loadRef.current(f)).then(initQueue)},[])
+ const returnTo=useRef('')
+ const fromMenu=useRef(false)
+ const activeFile=useRef(file)
+ activeFile.current=file
+ function menu(page:string){window.dispatchEvent(new CustomEvent('flow-menu',{detail:page}))}
+ function closeDictionary(){
+  show(false)
+  if(fromMenu.current)menu('')
+  fromMenu.current=false
+ }
+ useEffect(()=>{
+  function previous(e:Event){
+   if(e.defaultPrevented||document.querySelector('dialog.drawer[open]'))return
+   if(full){e.preventDefault();closeDictionary()}
+   else if(returnTo.current){e.preventDefault();menu(returnTo.current);returnTo.current=''}
+  }
+  window.addEventListener('flow-back',previous)
+  return ()=>window.removeEventListener('flow-back',previous)
+ },[full])
+ useEffect(()=>{
+  async function navigate(target:Target){
+   show(false);fromMenu.current=false;returnTo.current=''
+   if(target.route==='queue'||target.route==='failed'||target.route==='saved'){
+    await syncNight()
+    menu({queue:'תור ניתוח',failed:'כשלים בתור',saved:'ניתוחים שמורים'}[target.route])
+    return
+   }
+   menu('player')
+   const current=activeFile.current as (File&{source?:{path:string}})|undefined
+   if(target.path&&current?.source?.path!==target.path){
+    try{await loadRef.current(await readSource(target))}
+    catch{menu('ניתוחים שמורים');return}
+   }
+   if(target.route==='song')returnTo.current='ניתוחים שמורים'
+   window.scrollTo(0,0)
+  }
+  void connect(f=>loadRef.current(f),navigate).then(initQueue)
+ },[])
  async function pick(){
   if(!nativeFiles)return picker.current?.click()
   try{
@@ -169,7 +207,7 @@ function App(){
  <header><div className="brand"><img src="./flow.svg" width="46" height="46" alt=""/><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><button onClick={()=>show(true)}>מילון אקורדים</button>
  <button role="switch" aria-checked={!light} className="themeSwitch" aria-label={light?'מצב כהה':'מצב בהיר'} onClick={()=>setLight(!light)}>{light?'☾':'☀'}</button>
 
- <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu {...{sol,change,manage,info,hidden,hide,light,degrees,setDegrees}} open={load} theme={()=>setLight(!light)} dict={()=>show(true)}/></header>
+ <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu {...{sol,change,manage,info,hidden,hide,light,degrees,setDegrees}} open={(f:File)=>{void load(f);returnTo.current='ניתוחים שמורים'}} theme={()=>setLight(!light)} dict={()=>{fromMenu.current=true;show(true)}}/></header>
  {!file?<section className="home"><div className="intro"><small dir="ltr">OPEN MUSIC TOOLS</small>
  <h1>האקורדים של השיר שלך</h1>
  <p>בחרו שיר כדי לזהות את האקורדים ולנגן איתו</p></div>
@@ -204,7 +242,7 @@ function App(){
  {!collapsed&&(pin||current)!=='—'&&<Lab light={light} chord={pin||current} full={false}/>}</aside></div>}</>}
  {!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
  <audio hidden ref={audio}/>{file&&<PlayBar {...{player,file,seek}}/>}
- {full&&<dialog open><button onClick={()=>show(false)}>סגירה ×</button><Lab light={light} chord="" full/></dialog>}
+ {full&&<dialog open><button onClick={closeDictionary}>סגירה ×</button><Lab light={light} chord="" full/></dialog>}
  </main>
 }
 

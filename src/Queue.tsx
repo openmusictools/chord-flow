@@ -16,7 +16,7 @@ function hold(on:boolean){
 let automatic=false,connected:boolean|undefined,paused=localStorage.getItem('queue-paused')==='yes'
 let probe=0
 let interrupted=false,nightActive=false,refreshing=false,refreshAgain=false
-async function syncNight(){
+export async function syncNight(){
  if(!nativeQueue)return
  if(refreshing){refreshAgain=true;return}
  refreshing=true
@@ -179,8 +179,7 @@ async function pump(){
   }
  }catch{running=false;progress='בדיקת מצב המכשיר נכשלה'}finally{processing=false;if(!foreground)hold(false);update()}
 }
-export function Queue(){
- const [failed,showFailed]=useState(false)
+export function Queue({failed,showFailed}:{failed:boolean,showFailed:(v:boolean)=>void}){
  const [,refresh]=useState(0)
  const [checked,set]=useState<string[]>([])
  useEffect(()=>{

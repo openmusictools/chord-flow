@@ -61,15 +61,16 @@ class NightService:Service(){
     private val handler=Handler(Looper.getMainLooper())
     private val nm by lazy {getSystemService(NotificationManager::class.java)}
     private val power by lazy {getSystemService(PowerManager::class.java)}
-    private val open by lazy {PendingIntent.getActivity(this,3,Intent(this,CheckWebView::class.java),PendingIntent.FLAG_IMMUTABLE)}
-    private fun note(channel:String,title:String,text:String):Notification.Builder{
+    private fun note(channel:String,title:String,text:String,open:PendingIntent):Notification.Builder{
         if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel(channel,title,NotificationManager.IMPORTANCE_LOW))
         val b=if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,channel) else Notification.Builder(this)
         return b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText(text).setContentIntent(open).setOnlyAlertOnce(true)
     }
     private fun ongoing(text:String):Notification{
         val stop=PendingIntent.getService(this,4,Intent(this,NightService::class.java).setAction("pause"),PendingIntent.FLAG_IMMUTABLE)
-        return note("analysis",if(single)"Chord Flow · ניתוח שיר" else "Chord Flow · תור ניתוח",text).setOngoing(true)
+        val item=if(single)JSONArray(prefs(this).getString("song","[]")!!).optJSONObject(0) else null
+        val target=if(single)flowTarget(this,"player",item?.optString("path").orEmpty(),item?.optString("name").orEmpty()) else flowTarget(this,"queue")
+        return note("analysis",if(single)"Chord Flow · ניתוח שיר" else "Chord Flow · תור ניתוח",text,target).setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause,"השהיה",stop).build()
     }
     override fun onBind(intent:Intent?)=null
@@ -170,10 +171,17 @@ class NightService:Service(){
                 check(prefs(this).edit().putString(storage,queue.toString()).commit())
             }
             android.util.Log.i("FlowNight","item $i "+item.optString("state"))
-            if(item.optString("state")!="כבר נשמר")runCatching{nm.notify(300+i,note("item","ניתוח קובץ",title+" · "+item.getString("state")).setAutoCancel(true).build())}
+            if(item.optString("state")!="כבר נשמר")runCatching{
+                val route=when{
+                    item.optString("state")=="הושלם" -> flowTarget(this,"song",path,item.getString("name"))
+                    one -> flowTarget(this,"player")
+                    else -> flowTarget(this,"failed")
+                }
+                nm.notify(300+i,note("item","ניתוח קובץ",title+" · "+item.getString("state"),route).setAutoCancel(true).build())
+            }
             signal?.invoke()
         }
-        if(!one)runCatching{nm.notify(2,note("queue","סיום התור","הושלמו $ok מתוך "+queue.length()).setAutoCancel(true).build())}
+        if(!one)runCatching{nm.notify(2,note("queue","סיום התור","הושלמו $ok מתוך "+queue.length(),flowTarget(this,if(ok<queue.length())"failed" else "saved")).setAutoCancel(true).build())}
     }
     override fun onTimeout(startId:Int,fgsType:Int){pause(this)}
     override fun onDestroy(){

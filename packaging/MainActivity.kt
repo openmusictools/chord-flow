@@ -24,6 +24,9 @@ class MainActivity : TauriActivity() {
         enableEdgeToEdge()
         super.onCreate(state)
         filesApi.receive(intent)
+        onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){
+            override fun handleOnBackPressed(){filesApi.back()}
+        })
     }
     private val executor = Executors.newSingleThreadExecutor()
     private var session: OrtSession? = null

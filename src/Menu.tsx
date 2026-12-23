@@ -40,25 +40,52 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict,light,d
  const [view,set]=useState('')
  const d=useRef<HTMLDialogElement>(null)
  const [,refreshInstall]=useState(0)
+ const direct=useRef(false)
+ function present(page:string,fromPlayer=false){
+  direct.current=fromPlayer
+  set(page)
+  if(!d.current?.open)d.current?.showModal()
+  d.current?.scrollTo(0,0)
+ }
+ function back(){
+  if(view==='כשלים בתור')present('תור ניתוח')
+  else if(view&&!direct.current)present('')
+  else close()
+ }
  useEffect(()=>{
-  function details(){set('פרטי השיר');d.current?.showModal()}
-  function queue(){set('תור ניתוח');if(!d.current?.open)d.current?.showModal()}
+  function details(){present('פרטי השיר',true)}
+  function queue(){present('תור ניתוח')}
+  function route(event:Event){
+   const page=(event as CustomEvent<string>).detail
+   if(page==='player')close()
+   else present(page)
+  }
+  window.addEventListener('flow-menu',route)
   window.addEventListener('flow-enqueue',queue)
   window.addEventListener('flow-details',details)
-  return ()=>{window.removeEventListener('flow-details',details);window.removeEventListener('flow-enqueue',queue)}
+  return ()=>{window.removeEventListener('flow-menu',route);window.removeEventListener('flow-details',details);window.removeEventListener('flow-enqueue',queue)}
  },[])
+ useEffect(()=>{
+  function previous(e:Event){
+   if(e.defaultPrevented||!d.current?.open)return
+   e.preventDefault()
+   back()
+  }
+  window.addEventListener('flow-back',previous)
+  return ()=>window.removeEventListener('flow-back',previous)
+ },[view])
  const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['פרטי השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה','רישיונות קוד פתוח']
- function close(){d.current?.close();set('')}
- return <><button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);d.current?.showModal()}}><span/></button>
- <dialog className="drawer" ref={d} onClose={()=>set('')}>
- <nav><button onClick={close} aria-label="סגירת תפריט">×</button>{view&&<button onClick={()=>set('')}>חזרה</button>}<strong>{view||'Chord Flow'}</strong></nav>
- {!view&&<>{items.map(x=><button key={x} onClick={()=>set(x)}>{x}</button>)}
+ function close(){direct.current=false;d.current?.close();set('')}
+ return <><button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span/></button>
+ <dialog className="drawer" ref={d} onClose={()=>{if(!d.current?.open)set('')}}>
+ <nav><button onClick={close} aria-label="סגירת תפריט">×</button>{view&&<button onClick={back}>חזרה</button>}<strong>{view||'Chord Flow'}</strong></nav>
+ {!view&&<>{items.map(x=><button key={x} onClick={()=>present(x)}>{x}</button>)}
  <label><input type="checkbox" role="switch" checked={sol} onChange={()=>change(!sol)}/> שמות תווים · {sol?'דו רה מי':'ABC'}</label>
  <label><input type="checkbox" role="switch" checked={degrees} onChange={()=>setDegrees(!degrees)}/> הצגת דרגות</label>
  <label><input type="checkbox" role="switch" checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
  <label><input type="checkbox" role="switch" checked={!light} onChange={theme}/> מצב כהה</label><button onClick={()=>{close();dict()}}>מילון אקורדים</button></>}
  {view==='ניתוחים שמורים'&&<Saved manage={manage} open={f=>{close();open(f)}}/>}
- {view==='תור ניתוח'&&installed()&&<Queue/>}
+ {(view==='תור ניתוח'||view==='כשלים בתור')&&installed()&&<Queue failed={view==='כשלים בתור'} showFailed={v=>present(v?'כשלים בתור':'תור ניתוח')}/>}
  {view==='פרטי השיר'&&info}
  {view==='הרשאות'&&<Permissions/>}
  {view==='עזרה'&&<>
@@ -98,11 +125,13 @@ function Permissions(){
  }
  return <><table className="data"><tbody>{permissions.map((p,i)=><tr key={p}><td>
   <strong>{['גישה למוזיקה','פעילות ברקע','התראות'][i]}</strong>
-  <span className="grant" data-yes={state[p]}>{state[p]===undefined?'בודק…':state[p]?'✓ מאושרת':'לא מאושרת'}</span>
+  {p==='battery'?<span className="grant" data-yes={state.battery&&!state.restricted}>
+   {state.battery===undefined?'בודק…':state.restricted?'מוגבלת במערכת':state.battery?'ללא אופטימיזציית סוללה':'חיסכון בסוללה פעיל'}</span>:
+  <span className="grant" data-yes={state[p]}>{state[p]===undefined?'בודק…':state[p]?'✓ מאושרת':'לא מאושרת'}</span>}
   {p==='battery'&&state.restricted&&<p role="alert">המערכת מגבילה פעילות ברקע. פתחו הגדרות ובחרו שימוש בסוללה ללא הגבלה.</p>}
   <p>{tips[p]}</p>
   {p==='notifications'&&state[p]&&<p>מתנגן כעת · {state.playing?'פעיל':'כבוי'} | קובץ · {state.item?'פעיל':'כבוי'} | תור · {state.queue?'פעיל':'כבוי'}</p>}
-  {!state[p]&&<button onClick={()=>ask(p)}>בקשת הרשאה</button>}
+  {!state[p]&&<button onClick={()=>ask(p)}>{p==='battery'?'הגדרות חיסכון בסוללה':'בקשת הרשאה'}</button>}
   <button onClick={()=>ask(p==='notifications'&&state[p]?p:'settings')}>הגדרות</button>
  </td></tr>)}</tbody></table>{problem&&<p role="alert">{problem}</p>}</>
 }

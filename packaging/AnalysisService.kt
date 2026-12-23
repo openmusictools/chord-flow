@@ -21,7 +21,7 @@ class AnalysisService: Service() {
         if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(
             NotificationChannel(channel,"ניתוח פעיל",NotificationManager.IMPORTANCE_LOW))
         val stop=PendingIntent.getService(this,0,Intent(this,AnalysisService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
-        val open=PendingIntent.getActivity(this,0,Intent(this,CheckWebView::class.java),PendingIntent.FLAG_IMMUTABLE)
+        val open=flowTarget(this,"player")
         val b=if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,channel) else Notification.Builder(this)
         startForeground(41,b.setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("Chord Flow · ניתוח ברקע").setContentText("אפשר לכבות את המסך")

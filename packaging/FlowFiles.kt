@@ -30,7 +30,25 @@ class FlowFiles(private val host: MainActivity) {
         val title=runCatching {cr.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {if(it.moveToFirst()) it.getString(0) else null}}.getOrNull()
         return JSONObject().put("path",path).put("name",title?:"audio")
     }
+    private var target:JSONObject?=null
+    fun back(){
+        val view=web ?: return run { host.moveTaskToBack(true); Unit }
+        view.evaluateJavascript("!window.dispatchEvent(new Event('flow-back',{cancelable:true}))"){
+            if(it=="false"&&!host.isFinishing)host.moveTaskToBack(true)
+        }
+    }
     fun receive(intent: Intent?) {
+        if(intent?.action==ROUTE){
+            val route=intent.getStringExtra("target")?:return
+            if(route !in listOf("queue","failed","saved","player","song"))return
+            // Do not grant URI access here. The normal read operation enforces
+            // existing grants, including when launched by an external intent.
+            target=JSONObject().put("route",route).put("path",intent.getStringExtra("path").orEmpty())
+                .put("name",intent.getStringExtra("name").orEmpty())
+            intent.action=null
+            web?.evaluateJavascript("window.dispatchEvent(new Event('flow-open'))",null)
+            return
+        }
         val uri=intent?.data ?: return
         if(intent.action!=Intent.ACTION_VIEW || uri.scheme!="content")return
         val clip=intent.clipData
@@ -109,7 +127,7 @@ class FlowFiles(private val host: MainActivity) {
         val name=channels.getValue(kind)
         if(!statuses().getBoolean(kind))return
         val b=if(Build.VERSION.SDK_INT>=26) Notification.Builder(host,kind) else Notification.Builder(host)
-        val open=PendingIntent.getActivity(host,0,Intent(host,CheckWebView::class.java),PendingIntent.FLAG_IMMUTABLE)
+        val open=flowTarget(host,if(kind=="queue")"saved" else "player")
         val id=if(kind=="item")100+(android.os.SystemClock.elapsedRealtime()%100000000).toInt() else 2
         nm.notify(id,b.setSmallIcon(android.R.drawable.ic_media_play).setContentIntent(open)
             .setContentTitle(name).setContentText(text).setAutoCancel(true).build())
@@ -236,6 +254,8 @@ class FlowFiles(private val host: MainActivity) {
                         val list=JSONArray()
                         for(path in pending)list.put(info(Uri.parse(path)))
                         pending.clear()
+                        target?.let{list.put(it)}
+                        target=null
                         reply(list)
                     }
                     "read" -> {

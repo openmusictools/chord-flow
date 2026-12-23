@@ -25,6 +25,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
     private var privateTitle=false
     private var cover:android.graphics.Bitmap?=null
     private val icon by lazy {android.graphics.BitmapFactory.decodeResource(resources,R.mipmap.ic_launcher_foreground)}
+    private var path=""
     private var title=""
     private var artist=""
     private var album=""
@@ -62,7 +63,7 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or PlaybackState.ACTION_SEEK_TO)
             .setState(if(playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,p.currentPosition.toLong(),if(playing)1f else 0f).build())
         if(session.isActive){
-            val open=PendingIntent.getActivity(this,1,Intent(this,CheckWebView::class.java),PendingIntent.FLAG_IMMUTABLE)
+            val open=flowTarget(this,"player",path,title)
             val toggle=PendingIntent.getService(this,1,Intent(this,PlaybackService::class.java).setAction(if(playing)"pause" else "play"),PendingIntent.FLAG_IMMUTABLE)
             val stop=PendingIntent.getService(this,2,Intent(this,PlaybackService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
             session.setSessionActivity(open)
@@ -167,7 +168,8 @@ class PlaybackService:Service(),AudioManager.OnAudioFocusChangeListener {
         token=q.getInt("token")
         title=q.getString("name").substringBeforeLast('.');artist="";album=""
         privateTitle=q.optBoolean("hidden")
-        val uri=Uri.parse(q.getString("path"))
+        path=q.getString("path")
+        val uri=Uri.parse(path)
         val p=MediaPlayer()
         player=p
         p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())

@@ -47,10 +47,14 @@ export async function readSource(source:Source,metadataOnly=nativeQueue){
  if(!file.size&&!(metadataOnly&&typeof digest==='string'&&digest.length===64))throw Error('קובץ ריק')
  return Object.assign(file,{source,digest})
 }
-export async function connect(open:(f:File)=>void){
+export type Target=Source&{route:'queue'|'failed'|'saved'|'song'|'player'}
+export async function connect(open:(f:File)=>void,navigate:(target:Target)=>void){
  const receive=async()=>{
   try{
-   const list=await sources('open')
+   const incoming=await sources('open')
+   const list=incoming.filter(f=>!('route' in f))
+   const target=incoming.find(f=>'route' in f) as Target|undefined
+   if(target)navigate(target)
    if(list.length>1&&installed())window.dispatchEvent(new CustomEvent('flow-enqueue',{detail:list}))
    else if(list.length)open(await readSource(list[list.length-1]))
   }

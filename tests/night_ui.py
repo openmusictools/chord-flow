@@ -19,7 +19,7 @@ with sync_playwright() as pw:
  window.FlowFiles={postMessage(raw){
   const q=JSON.parse(raw);calls.push(q.op)
   let value=true
-  if(q.op==='open')value=[]
+  if(q.op==='open'){value=window.incoming||[];window.incoming=[]}
   if(q.op==='pick')value=q.multiple?files.slice(1):files.slice(0,1)
   if(q.op==='read'){if(!q.metadataOnly)throw Error('Audio copied');value=files.find(f=>f.path===q.path).hash}
   if(q.op==='nightAppend')statusData.jobs.push(...q.items)
@@ -80,3 +80,34 @@ with sync_playwright() as pw:
  expect(t.get_by_role('status')).to_contain_text('הקצב נטען מהמטמון')
  assert t.evaluate('workers===0&&calls.filter(o=>o==="nightStart").length===3')
  print('Native contract: chord-first, visibility restore, model frames, permissions, export, queue and cache passed')
+
+ def back():
+  assert t.evaluate("!window.dispatchEvent(new Event('flow-back',{cancelable:true}))")
+ def target(route,index=0):
+  t.evaluate("([route,index])=>{window.incoming=[{...files[index],route}];window.dispatchEvent(new Event('flow-open'))}",[route,index])
+ back()
+ expect(t.locator('.drawer strong').first).to_have_text('ניתוחים שמורים')
+ back()
+ expect(t.locator('.drawer strong').first).to_have_text('Chord Flow')
+ back()
+ expect(t.locator('.drawer')).not_to_be_visible()
+ target('failed')
+ expect(t.locator('.drawer strong').first).to_have_text('כשלים בתור')
+ back()
+ expect(t.locator('.queueAction')).to_be_visible()
+ back()
+ expect(t.locator('.drawer strong').first).to_have_text('Chord Flow')
+ reads=t.evaluate("calls.filter(x=>x==='read').length")
+ target('player',1)
+ expect(t.locator('.drawer')).not_to_be_visible()
+ assert t.evaluate("calls.filter(x=>x==='read').length")==reads
+ target('queue')
+ expect(t.locator('.queueAction')).to_be_visible()
+ target('saved')
+ expect(t.locator('.drawer strong').first).to_have_text('ניתוחים שמורים')
+ target('song',2)
+ expect(t.locator('h2')).to_have_text('gamma.wav')
+ expect(t.get_by_role('status')).to_contain_text('הקצב נטען מהמטמון')
+ back()
+ expect(t.locator('.drawer strong').first).to_have_text('ניתוחים שמורים')
+ print('Notification routing and nested Back passed')

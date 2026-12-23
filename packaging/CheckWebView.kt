@@ -7,6 +7,18 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.webkit.WebViewCompat
 
+internal const val ROUTE="org.openmusictools.chordflow.NOTIFICATION"
+internal fun flowTarget(ctx:android.content.Context,route:String,path:String="",name:String=""):android.app.PendingIntent{
+    val intent=Intent(ctx,CheckWebView::class.java).apply{
+        action=ROUTE
+        putExtra("target",route)
+        putExtra("path",path)
+        putExtra("name",name)
+    }
+    return android.app.PendingIntent.getActivity(ctx,(route+"|"+path).hashCode(),intent,
+        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+}
+
 // Separate launcher so an absent provider can be reported before Tauri loads.
 class CheckWebView : Activity() {
     override fun onCreate(state: Bundle?) {
@@ -25,6 +37,10 @@ class CheckWebView : Activity() {
                 else -> emptyList()
             }.filter{it.scheme=="content"}.distinct()
             startActivity(Intent(this, MainActivity::class.java).apply {
+                if(incoming.action==ROUTE){
+                    action=ROUTE
+                    for(key in listOf("target","path","name"))putExtra(key,incoming.getStringExtra(key))
+                }
                 if(streams.isNotEmpty()){
                     action=Intent.ACTION_VIEW
                     setDataAndType(streams.first(),incoming.type)
