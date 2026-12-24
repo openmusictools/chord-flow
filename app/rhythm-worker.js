@@ -12,7 +12,7 @@ self.onmessage=async({data})=>{
   try{
    result=await engine.analyze(pcm,{onProgress:({stage,fraction})=>postMessage({stage,fraction})})
   }finally{await engine.dispose().catch(()=>{})}
-  const {beats,downbeats}=result
-  postMessage({rhythm:{beats,downbeats,duration:pcm.length/22050}})
+  const {beats,downbeats,accents,...detail}=result
+  postMessage({rhythm:{beats,downbeats,accents,duration:pcm.length/22050,detail}},[detail.beatLogits.buffer,detail.downbeatLogits.buffer])
  }catch(e){postMessage({error:String(e),stack:e?.stack?.slice(0,650)})}
 }

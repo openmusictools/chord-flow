@@ -1,3 +1,4 @@
+import {accents} from './accents.js'
 /** Beat This! PCM-to-beat inference, with verified lazy model acquisition.
  * Reads: caller-owned ONNX Runtime/fetch, pinned model metadata, reference DSP and DBN.
  * No Python, DOM, npm runtime dependency or audiorective types are required.
@@ -131,7 +132,7 @@ export function createBeatThis(options = {}) {
         const postprocess = selectedPostprocessing === "dbn" ? dbnBeatsFromLogits : beatsFromLogits;
         const times = postprocess(assembler.beat, assembler.downbeat);
         checkAbort(signal);
-        return { ...times,
+        return { ...times, accents: accents(spect,times.beats,audio),
           beatLogits: assembler.beat, downbeatLogits: assembler.downbeat,
           fps: 50, durationSeconds: audio.length / SAMPLE_RATE };
       } finally {
