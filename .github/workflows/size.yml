@@ -1,0 +1,30 @@
+name: Check store package sizes
+on:
+  push:
+    branches: [dev/flow-1]
+    paths: ['.github/workflows/size.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51583251710 -R "$GITHUB_REPOSITORY" -n Chord-Flow-Native-signed
+          gh run download 51587697950 -R "$GITHUB_REPOSITORY" -n Chord-Flow-Windows-x64
+          gh run download 51587697950 -R "$GITHUB_REPOSITORY" -n Chord-Flow-Standalone-WebView2-required -D portable
+          stat -c '%n %s' *.exe *.apk portable/*
+          unzip -lv *.apk | sort -nrk3 | head -45
+          mkdir store
+          zip -9j store/Android.zip *.apk
+          zip -9j store/Setup.zip *.exe
+          7z a -tzip -mm=Deflate -mx=9 store/Portable.zip ./portable/*
+          stat -c '%n %s' store/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Store-ZIPs
+          path: store/
+          compression-level: 0
