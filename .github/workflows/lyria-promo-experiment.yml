@@ -1,4 +1,4 @@
-name: One-time Lyria 4 promo audio with verified storage
+name: Three authorized Lyria 4 promo variants with verified storage
 on:
   push:
     branches: ['experiment/lyria-promo-20261224']
@@ -8,6 +8,17 @@ permissions:
 jobs:
   generate:
     if: github.run_attempt == 1 && github.ref == 'refs/heads/experiment/lyria-promo-20261224'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - variant: 02-cinematic-piano
+            prompt: "Create a completely original, approximately 120-second instrumental score for a professional promotional film introducing chord-recognition and chord-learning applications. A refined, cinematic, emotional but optimistic piano-led sound, like modern independent documentary scoring: expressive acoustic grand piano, light strings, subtle acoustic guitar, gentle bass, restrained organic rhythm. Begin immediately with a memorable instrumental hook, grow gradually into a confident uplifting theme, include a 25–35 second exposed and clearly voiced piano harmony section in the middle for the on-screen chord recognition demo, then a broad warm final lift and a decisive natural ending. Moderate pace; audible chord movement and clear bass roots, rich yet intelligible harmonies, avoid excessive dissonance, sustained wash or busy soloing. Balanced dynamics, room for narration, no silence gaps. No vocals, no humming, no spoken words, no imitation of any artist or existing track. High-quality original instrumental music."
+          - variant: 03-acoustic-groove
+            prompt: "Create an original polished approximately 120-second instrumental soundtrack for a product showcase of music chord-learning and automatic chord-identification apps. Light contemporary acoustic folk-pop with a confident, friendly, human feel: warm fingerpicked and strummed acoustic guitars up front, supportive piano and melodic clean bass, crisp understated percussion, small touches of clean electric guitar. A bright inviting opening, an engaging rhythmic main theme, a contrasting stripped-back 25–35 second passage with clear guitar chord voicings and simple piano support for the software demonstration, then a satisfying upbeat closing section with a musical final cadence. Accessible but interesting chord changes, a stable groove, instruments clearly separated, moderate pace, no overcrowded arrangement. Suitable underneath a voiceover, original, fully instrumental, no singing or speech and no imitation of existing material."
+          - variant: 04-modern-energy
+            prompt: "Create a fully original approximately 120-second instrumental promotional soundtrack for innovative music technology apps that recognize and teach chords. Energetic contemporary instrumental pop-rock with a sleek modern production, a bright rhythmic piano motif, clean electric guitar riffs and acoustic rhythm guitar, articulate bass, tight but not overpowering drums and subtle electronic texture. Start with a strong attention-grabbing hook, progress into a propulsive upbeat groove, reduce the arrangement to an exposed rhythm guitar and keyboard chord progression for 25–35 seconds in the middle so a chord-recognition demonstration can clearly track the real harmony, then return to a confident, exciting finale and a clean final hit with natural decay. Clearly defined harmonic rhythm and bass, varied but accessible chords, no heavy distortion, no excessive sound effects, balanced for a product video. No voices, singing, humming or spoken words, and no imitation of an existing composition or artist."
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -15,6 +26,7 @@ jobs:
         id: generate
         env:
           GEMINI_PAID_API_KEY: ${{ secrets.GEMINI_PAID_API_KEY }}
+          LYRIA_PROMPT: ${{ matrix.prompt }}
         shell: bash
         run: |
           set -euo pipefail
@@ -42,19 +54,7 @@ jobs:
           key = os.environ.get("GEMINI_PAID_API_KEY")
           if not key:
               raise SystemExit("Paid API secret is not available. No request sent.")
-          prompt = (
-              "Create an original complete instrumental soundtrack, approximately 120 seconds, "
-              "for a professional promotional video for chord-learning and chord-recognition music software. "
-              "Modern, warm, optimistic, organic and polished. Acoustic piano and acoustic guitar are prominent, "
-              "with tasteful clean electric guitar, subtle bass and restrained percussion as the arrangement develops. "
-              "Clear, audible, musically interesting chord changes and stable harmony; instruments should remain "
-              "distinct and the harmony easy to identify for a chord-detection demonstration. "
-              "A compelling clean opening, a flowing confident groove, a noticeably sparser middle section "
-              "with exposed piano and guitar chord voicings for a software demonstration, "
-              "then a lively but controlled final lift and a satisfying clean ending. "
-              "Moderate tempo, avoid heavy effects and overwhelming percussion. No singing, no voice, "
-              "no spoken words, no imitation of any existing composition or artist. Balanced dynamics for editing."
-          )
+          prompt = os.environ['LYRIA_PROMPT']
           body = json.dumps({"model":"lyria-4","input":prompt,"store":True}).encode()
           req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions",
               data=body, headers={"x-goog-api-key":key,"Api-Revision":"2026-05-20","Content-Type":"application/json"})
@@ -102,7 +102,7 @@ jobs:
       - name: Upload encrypted private preview
         uses: actions/upload-artifact@v4
         with:
-          name: Chord-Flow-Lyria4-promo-private
+          name: Chord-Flow-Lyria4-${{ matrix.variant }}-private
           path: encrypted/
           if-no-files-found: error
           retention-days: 3
@@ -110,7 +110,7 @@ jobs:
         if: failure() && steps.generate.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: Chord-Flow-Lyria4-promo-private-recovery
+          name: Chord-Flow-Lyria4-${{ matrix.variant }}-private-recovery
           path: encrypted/
           if-no-files-found: error
           retention-days: 3
