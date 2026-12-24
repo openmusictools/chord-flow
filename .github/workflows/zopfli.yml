@@ -1,0 +1,85 @@
+name: Chord Flow 1.0.0 lossless ZIP
+on:
+  push:
+    branches: [dev/flow-1]
+    paths: ['.github/workflows/zopfli.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compress:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: Android, build: 51583251710, artifact: Chord-Flow-Native-signed}
+          - {target: Setup, build: 51587697950, artifact: Chord-Flow-Windows-x64}
+          - {target: Portable, build: 51587697950, artifact: Chord-Flow-Standalone-WebView2-required}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.build }}
+          name: ${{ matrix.artifact }}
+          path: input
+      - name: Compress unchanged binaries with Zopfli
+        working-directory: input
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y advancecomp
+          if test -f SHA256SUMS.txt; then sha256sum -c SHA256SUMS.txt; fi
+          shopt -s nullglob
+          files=(*.exe *.apk *.dll)
+          archive=../Chord-Flow-${{ matrix.target }}-1.0.0.zip
+          zip -9 "$archive" "${files[@]}"
+          advzip -z -4 -i 25 "$archive"
+          python3 - "$archive" "${files[@]}" <<'PY'
+          import hashlib,sys,zipfile,pathlib
+          archive=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(archive) as z:
+              assert sorted(z.namelist())==sorted(sys.argv[2:])
+              for entry in z.infolist():
+                  assert entry.compress_type in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED)
+                  assert z.read(entry)==pathlib.Path(entry.filename).read_bytes()
+          print('verified',archive,archive.stat().st_size)
+          PY
+          sha256sum "${files[@]}" > ../hashes.txt
+          echo "ZIP bytes: $(stat -c %s "$archive")" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZIP-${{ matrix.target }}
+          path: |
+            Chord-Flow-*.zip
+            hashes.txt
+          compression-level: 0
+  explorer:
+    needs: compress
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ZIP-*
+          path: packages
+      - name: Extract through Windows Shell and compare SHA256
+        shell: powershell
+        run: |
+          $shell = New-Object -ComObject Shell.Application
+          foreach ($zip in Get-ChildItem packages -Recurse -Filter *.zip) {
+            $dest = (New-Item -Type Directory -Path (Join-Path $zip.DirectoryName 'extracted')).FullName
+            $src = $shell.NameSpace($zip.FullName)
+            if (!$src) { throw "Shell cannot open $zip" }
+            $shell.NameSpace($dest).CopyHere($src.Items(), 0x414)
+            foreach ($line in Get-Content (Join-Path $zip.DirectoryName 'hashes.txt')) {
+              $hash,$name = $line -split '  ',2
+              $file = Join-Path $dest $name
+              $ok = $false
+              for ($i=0;$i -lt 120;$i++) {
+                Start-Sleep -Milliseconds 500
+                if ((Test-Path -LiteralPath $file) -and (Get-FileHash -LiteralPath $file -ErrorAction SilentlyContinue).Hash -eq $hash) { $ok=$true; break }
+              }
+              if (!$ok) { throw "Extraction failed for $name" }
+              Write-Host "Verified $name"
+            }
+          }
