@@ -13,18 +13,54 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Get Windows packages
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51583251710
+          name: Chord-Flow-Web
+          path: web-dist
+      - shell: bash
         run: |
-          gh run watch 51583251710 --repo "$env:GITHUB_REPOSITORY" --interval 30
-          gh run download 51583251710 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Windows-x64 -D installer
-          gh run download 51583251710 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Standalone-WebView2-required -D portable
+          cp -r web-dist/{lab,lv,ort} public/
+          if [ -d web-dist/guides ]; then
+            mkdir -p public/guides
+            if [ "$RUNNER_OS" = Linux ]; then cp web-dist/guides/*phone.mp4 public/guides/
+            else cp web-dist/guides/*desktop.mp4 public/guides/; fi
+          fi
+          npm ci
+          rustup update stable
+          rustup default stable
+      - if: runner.os == 'Windows'
+        run: |
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.23.2/microsoft.ml.onnxruntime.1.23.2.nupkg -OutFile ort.zip
+          Expand-Archive ort.zip -DestinationPath ort-win
+          Copy-Item ort-win/runtimes/win-x64/native/onnxruntime.dll src-tauri/onnxruntime.dll
+          npm run build:windows
+          New-Item -ItemType Directory portable
+          Copy-Item src-tauri/target/x86_64-pc-windows-msvc/release/app.exe portable/
+          Copy-Item src-tauri/onnxruntime.dll portable/
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-Windows-x64
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 7
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-Standalone-WebView2-required
+          path: portable/
+          if-no-files-found: error
+          retention-days: 7
       - run: |
           . ./tests/windows.ps1
           Test-FlowWindow (Resolve-Path portable/app.exe).Path
           $dest = "$env:RUNNER_TEMP\Flow"
-          $setup = (Get-ChildItem installer/*.exe)[0].FullName
+          $setup = (Get-ChildItem src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe)[0].FullName
           Start-Process $setup -ArgumentList "/S /D=$dest" -Wait
           if (!(Test-Path "$dest/flow.installed")) { throw "Missing install marker" }
           Test-FlowWindow "$dest/app.exe" -Installed

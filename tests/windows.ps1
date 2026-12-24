@@ -10,6 +10,7 @@ public static class FlowWindow {
 function Test-FlowWindow([string]$Exe, [switch]$Installed) {
     $proc = Start-Process $Exe -PassThru
     try {
+        Start-Sleep -Seconds 8
         for ($i=0; $i -lt 100; $i++) {
             Start-Sleep -Milliseconds 200
             $proc.Refresh()
@@ -29,7 +30,8 @@ function Test-FlowWindow([string]$Exe, [switch]$Installed) {
         Start-Sleep -Seconds 2
         $proc.Refresh()
         Write-Host "After close PID=$($proc.Id) main=$($proc.MainWindowHandle) visible=$([FlowWindow]::IsWindowVisible($window))"
-        if ($proc.HasExited -or ![FlowWindow]::IsWindow($window)) { throw "Installed app or original window exited" }
+        if ($proc.HasExited) { throw "Installed process exited with code $($proc.ExitCode)" }
+        if (![FlowWindow]::IsWindow($window)) { throw "Original window destroyed" }
         if ([FlowWindow]::IsWindowVisible($window)) { throw "Window still visible after close" }
         $second = Start-Process $Exe -PassThru
         if (!$second.WaitForExit(12000)) { throw "Second instance remained running" }

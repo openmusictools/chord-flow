@@ -98,9 +98,17 @@ fn queue(app:&tauri::AppHandle,args:Vec<String>){
  }
 }
 pub fn configure(builder:tauri::Builder<tauri::Wry>)->tauri::Builder<tauri::Wry>{
- builder.plugin(tauri_plugin_single_instance::init(|app,args,_|{
+ let installed=flow_installed();
+ builder.on_window_event(move |window,event|{
+  if installed && window.label()=="main" {
+   if let tauri::WindowEvent::CloseRequested{api,..}=event {
+    api.prevent_close();
+    if window.hide().is_err(){let _=window.minimize();}
+   }
+  }
+ }).plugin(tauri_plugin_single_instance::init(|app,args,_|{
   queue(app,args);
-  if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.set_focus();}
+  restore(app);
  })).invoke_handler(tauri::generate_handler![flow_infer,flow_pick,flow_read,flow_open,flow_installed,flow_notify,flow_power,flow_save,flow_sleep,flow_display])
 }
 pub fn init(app:&tauri::AppHandle)->Result<(),Box<dyn std::error::Error>>{
@@ -120,14 +128,7 @@ pub fn init(app:&tauri::AppHandle)->Result<(),Box<dyn std::error::Error>>{
    .on_tray_icon_event(|tray,event|{
     if let TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}=event{restore(tray.app_handle())}
    }).build(app)?;
-  if let Some(window)=app.get_webview_window("main"){
-   let handle=window.clone();
-   window.on_window_event(move |event|{
-    if let tauri::WindowEvent::CloseRequested{api,..}=event{
-     if handle.hide().is_ok(){api.prevent_close();}
-    }
-   });
-  }
+
  }
  queue(app,std::env::args().collect());
  Ok(())
