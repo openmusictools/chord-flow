@@ -1,4 +1,4 @@
-name: One-time Lyria 4 promo audio experiment
+name: Lyria promo storage preflight (no paid request)
 on:
   push:
     branches: ['experiment/lyria-promo-20261224']
@@ -11,67 +11,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: Generate exactly one original instrumental
-        env:
-          GEMINI_PAID_API_KEY: ${{ secrets.GEMINI_PAID_API_KEY }}
+      - name: Verify storage using test bytes
         shell: bash
         run: |
           set -euo pipefail
           umask 077
+          command -v openssl
+          command -v python3
           python3 - <<'PY'
-          import os, json, base64, urllib.request, urllib.error, pathlib
-          key = os.environ.get("GEMINI_PAID_API_KEY")
-          if not key:
-              raise SystemExit("Paid API secret is not available. No request sent.")
-          prompt = (
-              "Create an original complete instrumental soundtrack, approximately 120 seconds, "
-              "for a professional promotional video for chord-learning and chord-recognition music software. "
-              "Modern, warm, optimistic, organic and polished. Acoustic piano and acoustic guitar are prominent, "
-              "with tasteful clean electric guitar, subtle bass and restrained percussion as the arrangement develops. "
-              "Clear, audible, musically interesting chord changes and stable harmony; instruments should remain "
-              "distinct and the harmony easy to identify for a chord-detection demonstration. "
-              "A compelling clean opening, a flowing confident groove, a noticeably sparser middle section "
-              "with exposed piano and guitar chord voicings for a software demonstration, "
-              "then a lively but controlled final lift and a satisfying clean ending. "
-              "Moderate tempo, avoid heavy effects and overwhelming percussion. No singing, no voice, "
-              "no spoken words, no imitation of any existing composition or artist. Balanced dynamics for editing."
-          )
-          body = json.dumps({"model":"lyria-4","input":prompt,"store":False}).encode()
-          req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions",
-              data=body, headers={"x-goog-api-key":key,"Api-Revision":"2026-05-20","Content-Type":"application/json"})
-          try:
-              with urllib.request.urlopen(req, timeout=400) as response:
-                  result = json.load(response)
-          except urllib.error.HTTPError as exc:
-              try:
-                  err = json.loads(exc.read()).get("error",{})
-                  status = err.get("status","unknown")
-              except Exception:
-                  status = "unknown"
-              raise SystemExit(f"Google returned HTTP {exc.code}, status {status}. No retry.")
-          def find_audio(value):
-              if isinstance(value, dict):
-                  data = value.get("data")
-                  mime = value.get("mime_type", value.get("mimeType", ""))
-                  if isinstance(data, str) and (value.get("type") == "audio" or mime.startswith("audio/")):
-                      yield (data, mime)
-                  for child in value.values():
-                      yield from find_audio(child)
-              elif isinstance(value, list):
-                  for child in value:
-                      yield from find_audio(child)
-          audio = list(find_audio(result))
-          if not audio:
-              raise SystemExit("No audio returned. No retry.")
-          data, mime = max(audio, key=lambda pair: len(pair[0]))
-          decoded = base64.b64decode(data, validate=True)
-          if len(decoded) < 10000:
-              raise SystemExit("Audio response too small. No retry.")
-          pathlib.Path("generated-audio").write_bytes(decoded)
-          print(f"Received original audio: {len(decoded)} bytes, {mime or 'unspecified MIME'}")
+          import pathlib
+          pathlib.Path("generated-audio").write_bytes(b"PREVIEW-STORAGE-TEST\n" * 150000)
           PY
-          file generated-audio
-          ffprobe -v error -show_entries format=duration,format_name -show_entries stream=codec_name,sample_rate,channels -of json generated-audio
+          sha256sum generated-audio
           mkdir -p encrypted
           cat > public.pem <<'PUBKEY'
           -----BEGIN PUBLIC KEY-----
@@ -93,7 +44,7 @@ jobs:
       - name: Upload encrypted private preview
         uses: actions/upload-artifact@v4
         with:
-          name: Chord-Flow-Lyria4-promo-private
+          name: Chord-Flow-Lyria4-storage-preflight
           path: encrypted/
           if-no-files-found: error
           retention-days: 3
