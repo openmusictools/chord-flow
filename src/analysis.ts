@@ -80,9 +80,9 @@ function decode(bytes:ArrayBuffer,signal:AbortSignal){
 }
 
 export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,show:(rows:Segment[])=>void,
- compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{},fromCache=()=>{},refresh=false){
+ compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{},fromCache=()=>{},refresh=false,beforeWork=()=>{}){
  const sourceFile=file as File&{source:Source,digest:string}
- if(nativeQueue&&sourceFile.source&&!compact)return nativeSong(sourceFile,signal,msg,show,remember,storage,refresh)
+ if(nativeQueue&&sourceFile.source&&!compact)return nativeSong(sourceFile,signal,msg,show,remember,storage,refresh,beforeWork)
  if(nativeQueue&&sourceFile.source&&compact&&!file.size)file=await readSource(sourceFile.source,false)
  let samples:Float32Array|undefined
  let hit=false
@@ -92,10 +92,11 @@ export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,
   const bytes=typeof digest==='string'&&/^[0-9a-f]{64}$/.test(digest)?digest:await file.arrayBuffer()
   signal.throwIfAborted()
   const result=await lookup(bytes,async()=>{
+   beforeWork()
    msg('מכין שמע לניתוח…')
    const pcm=await decode(typeof bytes==='string'?await file.arrayBuffer():bytes,signal)
    const duration=pcm.length/22050
-   msg('אקורדים · מפעיל מנוע…')
+   msg('מתחיל לזהות אקורדים…')
    const data=await run('./worker.js',pcm,signal,compact,s=>msg('אקורדים · '+s))
    samples=data.pcm
    const chords=data.chords.map(([a,b,c]:Segment)=>[a,Math.min(b,duration),c]).filter(([a,b]:Segment)=>b>a)
@@ -110,11 +111,12 @@ export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,
   if(result.storageError)storage(result.storageError)
   show(result.chords)
  }
- msg('קצב · בודק מטמון…')
+ msg('מחפש ניתוח קצב שמור…')
  const rhythm=await lookupRhythm(key,async()=>{
+  beforeWork()
   msg('קצב · מכין שמע…')
   const pcm=samples??await decode(await file.arrayBuffer(),signal)
-  msg('קצב · מפעיל מנוע…')
+  msg('מתחיל לזהות פעימות…')
   return (await run('./rhythm-worker.js',pcm,signal,compact,s=>msg('קצב · '+s))).rhythm
  },signal,compact,refresh)
  signal.throwIfAborted()

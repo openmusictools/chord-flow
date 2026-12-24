@@ -1,3 +1,4 @@
+import {Tip} from './Practice'
 import React,{useEffect,useState} from 'react'
 import {night,nativeQueue,background,windows,hot,installed,sources,readSource,isCharging,notify,type Source} from './platform'
 import {acceptNightResult} from './cache.js'
@@ -34,7 +35,7 @@ export async function syncNight(){
    e.state=item.state
   }
   if(foreground)return
-  const missing=entries.some(e=>e.state===pending&&!status.jobs.some((j:Item)=>j.path===e.path))
+  const missing=entries.some(e=>e.state===pending&&!status.jobs.some((j:Item)=>j.path===e.path&&j.request===e.request))
   const restart=running&&!status.running&&(interrupted||missing&&nightActive&&!status.progress)
   interrupted=false
   nightActive=status.running
@@ -208,14 +209,16 @@ export function Queue({failed,showFailed}:{failed:boolean,showFailed:(v:boolean)
   for(const e of list){e.state=pending;e.request=requestId();delete e.hash}
   set([]);showFailed(false);update()
   if(!running)startQueue()
+  else if(nativeQueue)void night('Append',{items:list}).then(syncNight).catch(()=>{progress='השירים ימתינו להפעלה הבאה';update()})
  }
  return <>
+ {!failed&&<Tip id="queue">לחצו על הוסף לבחירת כמה שירים. אפשר להתחיל מיד או לחכות לחיבור למטען.</Tip>}
  <nav>{failed?<button onClick={()=>{set([]);showFailed(false)}}>חזרה לתור</button>:<>
  <button onClick={add}>הוסף</button>
  <button onClick={()=>{set([]);showFailed(true)}}>שירים שהניתוח שלהם נכשל ({failures.length})</button></>}</nav>
  {failed&&<nav>
- <button disabled={!failures.length||running} onClick={()=>retry(failures)}>נסה שוב הכול</button>
- <button disabled={!selected.length||running} onClick={()=>retry(selected)}>נסה שוב בחירה</button></nav>}
+ <button disabled={!failures.length} onClick={()=>retry(failures)}>נסה שוב הכול</button>
+ <button disabled={!selected.length} onClick={()=>retry(selected)}>נסה שוב בחירה</button></nav>}
  {!failed&&<>
  <label><input type="checkbox" role="switch" checked={charging} onChange={e=>{
   charging=e.target.checked;localStorage.setItem('charging',charging?'yes':'no')

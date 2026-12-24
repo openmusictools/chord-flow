@@ -1,0 +1,36 @@
+import React,{useEffect,useRef,useState} from 'react'
+import {night} from './platform'
+import {choices} from './choices.js'
+import {label,type Segment} from './music'
+
+export function Choices({a,b,c,start,end,count,lv,shift,finish}:{a:number,b:number,c:string,start:number,end:number,count:number,lv:any,shift:number,finish:(edit?:Segment)=>void}){
+ const [group,scope]=useState(false)
+ const from=group?start:a,to=group?end:b
+ const dialog=useRef<HTMLDialogElement>(null)
+ const [result,set]=useState<{name:string,percent:number}[]>([])
+ const [notice,msg]=useState('מחשב התאמה…')
+ useEffect(()=>{
+  const d=dialog.current!
+  if(!d.open)d.showModal()
+  let live=true
+  function back(e:Event){e.preventDefault();d.close()}
+  window.addEventListener('flow-back',back)
+  async function run(){
+   if(!lv)throw Error()
+   const templates=await (await fetch('./lv/chords.json')).json()
+   const items=await choices(lv,from,to,templates,(start:number,count:number)=>night('Frame',{hash:lv.native,lv:start,count,bt:0}))
+   if(live){set(items);msg(items.length?'':'אין הצעות מעל 2%')}
+  }
+  run().catch(()=>{if(live)msg('נתוני המודל חסרים. ניתן לנתח מחדש דרך פרטי השיר.')})
+  return ()=>{live=false;window.removeEventListener('flow-back',back)}
+ },[from,to,lv])
+ return <dialog ref={dialog} className="choices" onClose={()=>finish()}>
+  <nav><button aria-label="סגירה" onClick={()=>finish()}>×</button><strong>בחירת אקורד</strong></nav>
+  <nav>{[false,true].map(v=><button key={String(v)} disabled={v&&count===1} aria-pressed={group===v} onClick={()=>{
+   if(v!==group){set([]);msg('מחשב התאמה…');scope(v)}
+  }}>{v?'לקבוצה ('+count+' פעימות)':'לפעימה'}</button>)}</nav>
+  <p>כעת <b dir="ltr">{label(c,shift)}</b> · האחוזים מציגים התאמה יחסית. האקורד בטבלה מתחשב גם ברצף השיר.</p>
+  {notice&&<p>{notice}</p>}
+  {result.map(({name,percent})=><button className="candidate" aria-pressed={c===name} dir="ltr" key={name} onClick={()=>finish([from,to,name])}><b>{label(name,shift)}</b><meter min={0} max={100} value={percent}/><span>{percent.toFixed(1)}%</span></button>)}
+ </dialog>
+}

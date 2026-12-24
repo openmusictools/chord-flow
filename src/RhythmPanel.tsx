@@ -1,4 +1,4 @@
-import {Choices} from './Choices'
+import {Choices} from './ChordPicker'
 import {meterText} from './meter.js'
 import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useMemo,useEffect,useRef} from 'react'
@@ -12,15 +12,18 @@ type Props={
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
 export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
- const [selected,select]=React.useState<{a:number,b:number}>()
+ const [selected,select]=React.useState<{a:number,b:number,c:string,start:number,end:number,count:number}>()
  const timer=useRef(0),pressed=useRef(false)
  function cancel(){clearTimeout(timer.current)}
  useEffect(()=>cancel,[])
- function choose(cell:{a:number,b:number}){
+ function choose(cell:typeof cells[number]){
   cancel()
   if(!grid?.beats.length)return
   pressed.current=true
-  select(cell)
+  let left=cells.indexOf(cell),right=left
+  while(left>0&&cells[left-1].c===cell.c)left--
+  while(right+1<cells.length&&cells[right+1].c===cell.c)right++
+  select({...cell,start:cells[left].a,end:cells[right].b,count:right-left+1})
  }
  const rail=useRef<HTMLDivElement>(null)
  const [width,resize]=React.useState(300)
@@ -96,7 +99,7 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
   <tr key={r}>{line.map((k,j)=>{
    const cell=cells[k]
    if(!cell)return <td key={j}/>
-   const repeat=!!grid?.beats.length&&j>0&&cells[k-1]?.c===cell.c
+   const repeat=cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.c===cell.c
    return <td key={j} className={j&&meter>1&&j%meter===0?'measure':''}>
    <button className="chord" aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b} onPointerDown={e=>{
      cancel();pressed.current=false

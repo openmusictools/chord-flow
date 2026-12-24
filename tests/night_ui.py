@@ -70,7 +70,8 @@ with sync_playwright() as pw:
  t.wait_for_function("calls.includes('nightAppend')&&statusData.jobs.length===3")
  click('סגירת תפריט')
  click('פתיחת שיר')
- t.wait_for_function("window.interrupt&&statusData.running&&calls.filter(o=>o==='nightStart').length===3")
+ expect(t.locator(".rhythm b")).to_be_visible()
+ t.wait_for_function("!window.interrupt&&statusData.running&&calls.filter(o=>o==='nightStart').length===2")
  assert t.evaluate("statusData.jobs.every(j=>j.state==='ממתין')")
  click('תפריט');click('תור ניתוח')
  t.evaluate("finish();document.dispatchEvent(new Event('visibilitychange'))")
@@ -78,7 +79,7 @@ with sync_playwright() as pw:
  click('חזרה');click('ניתוחים שמורים')
  click('beta.wav')
  expect(t.locator('.rhythm b')).to_be_visible()
- assert t.evaluate('workers===0&&calls.filter(o=>o==="nightStart").length===3')
+ assert t.evaluate('workers===0&&calls.filter(o=>o==="nightStart").length===2')
  print('Native contract: chord-first, visibility restore, model frames, permissions, export, queue and cache passed')
 
  def back():

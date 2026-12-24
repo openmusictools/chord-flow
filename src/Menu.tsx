@@ -1,3 +1,4 @@
+import {Tip} from './Practice'
 import {Licenses} from './Licenses'
 import React,{useEffect,useRef,useState} from 'react'
 import {Queue} from './Queue'
@@ -5,15 +6,21 @@ import {android,windows,saveText,installed,permissions,permission,readSource} fr
 import {library,importLibrary,exportLibrary} from './cache.js'
 
 function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
+ const [query,search]=useState('')
  const [list,set]=useState<any[]>([])
  const [error,warn]=useState('')
- const refresh=()=>library().then(set).catch(()=>warn('אין גישה לאחסון'))
+ const refresh=()=>library().then(songs=>{
+  const recent:string[]=JSON.parse(localStorage.recentSongs||'[]')
+  const rank=new Map(recent.map((key,i)=>[key,i]))
+  set(songs.sort((a:{digest:string},b:{digest:string})=>(rank.get(a.digest)??Infinity)-(rank.get(b.digest)??Infinity)))
+ }).catch(()=>warn('אין גישה לאחסון'))
  useEffect(()=>{void refresh()},[])
  async function download(){
   try{await saveText('Chord-Flow-Analyses.json',JSON.stringify(await exportLibrary()))}
   catch{warn('קריאת הניתוחים לייצוא נכשלה')}
  }
  return <>
+ <Tip id="saved">חפשו שיר שכבר פתחתם. אם קובץ השמע עבר למקום אחר, פתחו אותו שוב מהמכשיר.</Tip>
  <nav><button onClick={download}>ייצוא ללא נתיבים</button>
  <label className="import">ייבוא<input type="file" accept=".json" onChange={async e=>{
   const file=e.target.files?.[0];e.target.value=''
@@ -23,7 +30,9 @@ function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
  }}/></label>
  <button onClick={async()=>{await manage();await refresh()}}>ניקוי מטמון</button></nav>
  <p>{error||(!list.length?'עדיין אין ניתוחים שמורים':'בחרו שיר לפתיחה. קובצי השמע אינם כלולים בייצוא.')}</p>
- {list.map(({digest,name,paths})=><button key={digest} onClick={async()=>{
+ {list.length>0&&<input className="search" type="search" placeholder="חיפוש לפי שם השיר" aria-label="חיפוש לפי שם השיר" value={query} onChange={e=>search(e.target.value)}/>}
+ {query&&!list.some(x=>x.name.toLowerCase().includes(query.trim().toLowerCase()))&&<p>לא נמצאו שירים בשם הזה</p>}
+ {list.filter(x=>x.name.toLowerCase().includes(query.trim().toLowerCase())).map(({digest,name,paths})=><button key={digest} onClick={async()=>{
   for(const path of paths){
    try{open(await readSource({path,name}));return}catch{}
   }
@@ -83,6 +92,10 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict,light,d
  <label><input type="checkbox" role="switch" checked={sol} onChange={()=>change(!sol)}/> שמות תווים · {sol?'דו רה מי':'ABC'}</label>
  <label><input type="checkbox" role="switch" checked={degrees} onChange={()=>setDegrees(!degrees)}/> הצגת דרגות</label>
  <label><input type="checkbox" role="switch" checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
+ <label><input type="checkbox" role="switch" defaultChecked={localStorage.keepScreen!=='off'} onChange={e=>{
+  localStorage.keepScreen=e.target.checked?'on':'off'
+  window.dispatchEvent(new Event('screen-setting'))
+ }}/> השארת המסך דולק בתצוגת האקורדים</label>
  <label><input type="checkbox" role="switch" checked={!light} onChange={theme}/> מצב כהה</label><button onClick={()=>{close();dict()}}>מילון אקורדים</button></>}
  {view==='ניתוחים שמורים'&&<Saved manage={manage} open={f=>{close();open(f)}}/>}
  {(view==='תור ניתוח'||view==='כשלים בתור')&&installed()&&<Queue failed={view==='כשלים בתור'} showFailed={v=>present(v?'כשלים בתור':'תור ניתוח')}/>}
@@ -90,16 +103,20 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict,light,d
  {view==='הרשאות'&&<Permissions/>}
  {view==='עזרה'&&<>
  <Guide/>
- <p>במנהל הקבצים לחצו על השיר ובחרו ״פתח באמצעות״ ואז Chord Flow. אפשר לשנות בחירה קבועה בהגדרות יישומי ברירת המחדל של המכשיר.</p>
- <p>פקדי המדיה מאפשרים להשהות, להמשיך ולדלג. בתפריט אפשר להסתיר את פרטי השיר מהמערכת. בשימוש באוזניות מומלץ לבדוק את עוצמת השמע לפני הנגינה.</p>
- <p>לשמירת שיר מנותח בחרו JSON. לשימוש בגיליון בחרו CSV. פורמט LAB כולל זמני התחלה וסיום, ו־TXT מתאים לקריאה. ייבוא ספרייה מקבל רק JSON שיוצא דרך ״ניתוחים שמורים״.</p>
- {installed()&&<p>לתור לילי בחרו קבצים ולחצו על הפעלה לפני כיבוי המסך. הימנעו מסגירת היישום. תור שהופעל אוטומטית יושהה בניתוק המטען. הפעלה ידנית עובדת גם בלי מטען. אם העיבוד נעצר פתחו את התור כדי להמשיך. באנדרואיד מומלץ לאפשר התראות ופעילות ברקע. ייתכנו מגבלות זמן של המערכת.</p>}
- <p>פתחו קובץ שמע מקומי. האקורדים יוצגו תחילה, ואחריהם הפעימות. קוראים משמאל לימין. כל משבצת מייצגת פעימה ובה האקורד שנמשך הכי הרבה זמן באותה פעימה. קו אלכסוני מסמן המשך. המרווחים מפרידים בין תיבות. בתפריט ניתן להציג את דרגת השורש בסולם המשוער. לחיצה על אקורד או פעימה מעבירה למקום המתאים.</p>
- <p>המשקל משוער לפי הדגשות וחלוקת הפעימות. אם החלוקה אינה ברורה מוצג רק מספר הפעימות בתיבה. בבחירת 6/8, 9/8 או 12/8 כל משבצת היא פעימה של שלוש שמיניות. אפשר לבחור משקל ידנית או לאפס לזיהוי אוטומטי.</p>
- <p>לחצו על A בתחילת קטע ועל B בסופו כדי לחזור עליו בלולאה. לביטול בחרו בניקוי לולאה. אפשר לשנות גם את גובה השמע דרך המתג המופיע לאחר שינוי הסולם. לחיצה ארוכה על פעימה מציעה אקורדים חלופיים.</p>
- <p>רווח לניגון ולהשהיה, חצים לדילוג של חמש שניות, M להשתקה. במקרה של כשל נסו שוב במקטעים. ייתכנו הבדלים בזמני המעברים.</p>
- <p>ניתוחים נשמרים מקומית. ייצוא מהספרייה כולל שמות ונתוני ניתוח בלבד. לייבוא בחרו את קובץ הספרייה ולאחר מכן פתחו את השמע המקורי.</p>
- <p>Chord Flow 0.4 · גרסת פיתוח</p></>}
+ <button onClick={()=>{
+  Object.keys(localStorage).filter(k=>k.startsWith('tip-1-')).forEach(k=>localStorage.removeItem(k))
+  window.dispatchEvent(new Event('tips-reset'));close()
+ }}>הצגת הטיפים מחדש</button>
+ <h3>איך מתחילים?</h3>
+ <p>פתחו שיר מהמכשיר ולחצו על נגינה. האקורדים יופיעו תחילה ואחריהם הפעימות. קראו משמאל לימין. / ממשיך את האקורד הקודם, ומקף מציין שאין אקורד.</p>
+ <h3>איך מתרגלים מעבר?</h3>
+ <p>לחצו על פעימה כדי לדלג אליה. סמנו התחלה עם A וסיום עם B. הקטע יחזור עד שתלחצו על ניקוי לולאה. במחשב השתמשו ברווח לעצירה ובהמשך, בחצים לדילוג ובמקש M להשתקה.</p>
+ <p>לשינוי סולם לחצו על המספר בין מינוס לפלוס. בחרו ״מקור״ לאיפוס. לחיצה ארוכה על משבצת מאפשרת לשנות פעימה אחת או רצף שלם, גם בין תיבות.</p>
+ <p>החלוקה לא מתאימה לשיר? נסו משקל אחר ליד הקצב. לחצו על איפוס כדי לחזור לזיהוי המקורי.</p>
+ <h3>איך שומרים?</h3>
+ <p>הניתוחים נשמרים במכשיר. לייצוא שיר אחד פתחו את פרטיו. לגיבוי הספרייה בחרו ״ניתוחים שמורים״. שמרו את קובצי השמע בנפרד.</p>
+ {installed()&&<p>לתרגול מחר הוסיפו שירים לתור והפעילו אותו עכשיו או בחיבור למטען. הניתוק משהה תור אוטומטי. {android?'אם העיבוד נעצר, בדקו את הרשאות הרקע והסוללה.':'סגירת החלון משאירה את התור פעיל. ליציאה השתמשו בסמל ליד השעון.'}</p>}
+ <p dir="ltr">Chord Flow 1.0.0</p></>}
  {view==='רישיונות קוד פתוח'&&<Licenses/>}
  </dialog></>
 }

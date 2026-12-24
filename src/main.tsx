@@ -1,3 +1,4 @@
+import {Keys,Tip,useDisplay} from './Practice'
 import {changePitch} from './pitch'
 import {assign,PlayBar,LocalPlayer,type Player} from './Player'
 import {corrected} from './choices.js'
@@ -86,6 +87,7 @@ function App(){
  const starts=React.useMemo(()=>rows.map(r=>r[0]),[rows])
  const pos=activeIndex(starts,time)
  const index=pos>=0&&time<rows[pos][1]?pos:-1
+ useDisplay(!!rows.length)
  const display=(i:number)=>label(rows[i]?.[2]||'N',shift,simple)
  const [degrees,setDegrees]=useState(localStorage.degrees==='yes')
  const [collapsed,collapse]=useState(localStorage.collapsed==='yes')
@@ -97,7 +99,7 @@ function App(){
  async function load(f?:File,compact=false,retry=false,refresh=false){
   if(!f)return
   returnTo.current=''
-  foregroundAnalysis(true)
+  let started=false
   job.current?.abort()
   const controller=job.current=new AbortController()
   const {signal}=controller
@@ -114,7 +116,7 @@ function App(){
    if(job.current===controller){stage=text;msg(text)}
   }
   try{
-   update('בודק תאימות…')
+   update('פותח את השיר…')
    const absent=missing()
    if(absent.length)throw Error('יש לעדכן את הדפדפן או Android System WebView · '+absent.join(', '))
    update('בודק ניתוחים שמורים…')
@@ -122,9 +124,17 @@ function App(){
     if(!signal.aborted){set(rows);markLimited(compact)}
    },compact,retry?chordKey.current:'',key=>{if(!signal.aborted){
      chordKey.current=key
+     try{
+      const digest=key.split(':').pop()
+      const recent=JSON.parse(localStorage.recentSongs||'[]')
+      localStorage.recentSongs=JSON.stringify([digest,...recent.filter((x:string)=>x!==digest)])
+     }catch{}
      try{revise(JSON.parse(localStorage.getItem(editKey(key))||'[]'))}catch{revise([])}
    }},
-   error=>{if(!signal.aborted)warn(error)},()=>cached=true,refresh)
+   error=>{if(!signal.aborted)warn(error)},()=>cached=true,refresh,()=>{
+    signal.throwIfAborted()
+    if(!started){started=true;foregroundAnalysis(true)}
+   })
    if(!signal.aborted){if(nativeFiles&&!nativeQueue&&!cached)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');msg('');setRaw(result);if(compact)markLimited(true)}
   }catch(e){
    if(job.current!==controller)return
@@ -132,7 +142,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report([nativeEngine?'Chord Flow 0.4 · Native':'Chord Flow 0.4 · Web',navigator.userAgent,
+    report([nativeEngine?'Chord Flow 1.0.0 · App':'Chord Flow 1.0.0 · Web',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))
@@ -160,7 +170,7 @@ function App(){
  }
  useEffect(()=>{
   function previous(e:Event){
-   if(e.defaultPrevented||document.querySelector('dialog.drawer[open]'))return
+   if(e.defaultPrevented||document.querySelector('dialog.drawer[open],dialog.choices[open]'))return
    if(full){e.preventDefault();closeDictionary()}
    else if(returnTo.current){e.preventDefault();menu(returnTo.current);returnTo.current=''}
   }
@@ -244,13 +254,13 @@ function App(){
  <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu {...{sol,change,manage,info,hidden,hide,light,degrees,setDegrees}} open={(f:File)=>{void load(f);returnTo.current='ניתוחים שמורים'}} theme={()=>setLight(!light)} dict={()=>{fromMenu.current=true;show(true)}}/></header>
  {!file?<section className="home"><div className="intro"><small dir="ltr">OPEN MUSIC TOOLS</small>
  <h1>האקורדים של השיר שלך</h1>
- <p>בחרו שיר כדי לזהות את האקורדים ולנגן איתו</p></div>
+ <p>פתחו שיר, לחצו על נגינה ועקבו אחרי האקורדים המודגשים</p></div>
  <div className="drop">
  <svg viewBox="0 0 180 56" width="180" aria-hidden="true">{[8,14,24,12,34,48,30,18,36,54,26,16,32,42,20,12,6].map((h,i)=><rect key={i} x={7+i*10} y={28-h/2} width="5" height={h} rx="2.5" fill={i%5===0||i===8?'#26b89c':'currentColor'}/>)}</svg>
  <button className="primary" onClick={pick}>בחירת קובץ שמע</button>
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
- <p className="privacy">הניתוח מתבצע במכשיר שלך בלבד. השיר נשאר אצלך.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
+ <p className="privacy">השיר נשאר במכשיר שלכם. הניתוח יישמר לפתיחה הבאה.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
  <><div className="songTitle"><h2>{file.name}</h2>{info&&<button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</button>}</div>{!!edits.length&&<nav>בוצעו שינויים באקורדים <button onClick={()=>saveEdits([])}>חזור לברירת המחדל</button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
  {failure&&<details><summary>פרטי התקלה</summary><pre dir="ltr">{failure}</pre>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת דוח אבחון</button></details>}
@@ -262,13 +272,12 @@ function App(){
  {!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
  <nav className="options">{shift!==0&&<>סולם יעד <b dir="ltr">{estimate(rows,shift)}</b></>}
  {shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{estimate(rows,0)}</b>
- <button disabled={shift<=-12} onClick={()=>transpose(shift-1)}>−</button>
- <button onClick={()=>transpose(0)} dir="ltr">{shift}</button>
- <button disabled={shift>=12} onClick={()=>transpose(shift+1)}>+</button>
+ <Keys rows={rows} shift={shift} change={transpose}/>
  <button onClick={()=>toggle(!simple)}>{simple?'פשוט':'מלא'}</button>
 </nav>
  {shift!==0&&<label className="soundShift"><input type="checkbox" role="switch" checked={audioShift} onChange={e=>sound(e.target.checked)}/> שינוי גובה השמע עם הסולם</label>}
  {pitchError&&<p role="alert">שינוי גובה השמע אינו זמין במכשיר זה.</p>}
+ <Tip id="grid">לחצו על משבצת כדי לדלג אליה. לחיצה ארוכה מאפשרת לתקן אקורד. לשינוי סולם לחצו על המספר בין מינוס לפלוס.</Tip>
  <Rhythm key={chordKey.current} edit={e=>saveEdits([...edits,e])} {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,player}}
  jump={t=>{player.current!.currentTime=t+0.0001;seek(t+0.0001)}}/>
  <p className="accuracy">ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>

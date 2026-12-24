@@ -106,3 +106,13 @@ export const mediaCommand=(params:object)=>call('player',params)
 export const android=!!mobile
 export const nativeQueue=android&&import.meta.env.VITE_FLOW_NATIVE==='1'
 export const night=(op:string,args:object={})=>call('night'+op,args)
+
+export async function displayLock(){
+ if(mobile||desktop){
+  const request=(active:boolean)=>mobile?call('screen',{active}):invoke('flow_display',{active})
+  await request(true)
+  return ()=>{void request(false).catch(()=>{})}
+ }
+ const lock=await navigator.wakeLock.request('screen')
+ return ()=>{void lock.release()}
+}

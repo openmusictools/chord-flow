@@ -296,6 +296,11 @@ class FlowFiles(private val host: MainActivity) {
                         }
                     }
                     "hot" -> reply(Build.VERSION.SDK_INT>=29 && host.getSystemService(android.os.PowerManager::class.java).currentThermalStatus>=android.os.PowerManager.THERMAL_STATUS_SEVERE)
+                    "screen" -> {
+                        val active=q.optBoolean("active")
+                        host.runOnUiThread { host.window.decorView.keepScreenOn=active }
+                        reply(true)
+                    }
                     "charging" -> reply(NightService.plugged(host))
                     "notify" -> { android.util.Log.i("FlowAnalysis","completed "+q.getString("kind")); notify(q.getString("kind"),q.getString("text")); reply(true) }
                     "statuses" -> reply(statuses())

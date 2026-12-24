@@ -6,7 +6,7 @@ import type {Segment} from './music'
 // listeners are only observers. No browser event is needed to finish a song.
 export async function nativeSong(file:File&{source:Source,digest:string},signal:AbortSignal,
  msg:(s:string)=>void,show:(rows:Segment[])=>void,remember:(key:string)=>void,
- storage:(s:string)=>void,refresh:boolean){
+ storage:(s:string)=>void,refresh:boolean,beforeWork:()=>void){
  const {source,digest:hash}=file
  const cached=await savedSong(hash).catch(()=>null)
  signal.throwIfAborted()
@@ -17,6 +17,7 @@ export async function nativeSong(file:File&{source:Source,digest:string},signal:
   show(cached.rows);remember(key);msg('')
   return cached.raw
  }
+ beforeWork()
  return new Promise<any>((resolve,reject)=>{
   let ready=false,displayed=false,closed=false,checking=false,again=false
   function finish(){

@@ -22,7 +22,7 @@ export function Offline(){
    }catch{set('error')}
  }
  return <div className="offline" role="status">
- {status==='ready'?'מוכן לעבודה ללא אינטרנט':status==='waiting'?'העדכון יופעל לאחר סגירת כל חלונות היישום':status==='loading'?'שומר את היישום ומנוע הניתוח…':
+ {status==='ready'?'מוכן לעבודה ללא אינטרנט':status==='waiting'?'העדכון יופעל לאחר סגירת כל חלונות היישום':status==='loading'?'מכין את האפליקציה לשימוש ללא אינטרנט…':
  <button onClick={install}>{status==='error'?'השמירה נכשלה · ניסיון חוזר':'שמירה לשימוש ללא אינטרנט (כ־48 מ״ב)'}</button>}
  </div>
 }
