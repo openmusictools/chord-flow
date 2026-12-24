@@ -1,0 +1,44 @@
+name: Publish tested Chord Flow 1.0.0 files
+on:
+  push:
+    branches: [publish/site-100]
+    paths: ['.github/workflows/site100.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir files
+          gh run download 51583251710 -n Chord-Flow-Web -D web-dist
+          gh run download 51583251710 -n Chord-Flow-Native-signed -D android
+          gh run download 51587697950 -n Chord-Flow-Windows-x64 -D installer
+          gh run download 51587697950 -n Chord-Flow-Standalone-WebView2-required -D portable
+          gh run download 51590102153 -n ZIP-Portable -D compressed
+          (cd android && sha256sum -c SHA256SUMS.txt)
+          (cd portable && sha256sum -c ../compressed/hashes.txt)
+          unzip -q compressed/*.zip -d extracted
+          diff -qr portable extracted
+          cp android/*.apk files/
+          cp installer/*.exe files/Chord-Flow-Windows-x64-Setup.exe
+          cp compressed/*.zip files/Chord-Flow-Standalone-WebView2-required.zip
+          test -s web-dist/guides/Chord-Flow-phone.mp4
+          test -s web-dist/guides/Chord-Flow-desktop.mp4
+          test -s web-dist/sw.js
+          test -s web-dist/index.html
+          for f in files/*; do grep -Fq "v1.0.0/${f#files/}" index.html; done
+          (cd web-dist && zip -qr ../files/Chord-Flow-PWA.zip .)
+          (cd files && sha256sum *.zip *.apk *.exe > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          node site.js
+          git add -f app
+          git config user.name github-actions
+          git config user.email github-actions[bot]@users.noreply.github.com
+          git commit -m 'Serve verified 1.0.0 web build with Hebrew guides under /app/'
+          git push origin HEAD:refs/heads/staging/flow-site-100
+          gh release create v1.0.0 files/* --target "$(git rev-parse HEAD)" --title "Chord Flow 1.0.0" --notes-file RELEASE.md
