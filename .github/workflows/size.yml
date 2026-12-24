@@ -17,14 +17,33 @@ jobs:
           gh run download 51587697950 -R "$GITHUB_REPOSITORY" -n Chord-Flow-Windows-x64
           gh run download 51587697950 -R "$GITHUB_REPOSITORY" -n Chord-Flow-Standalone-WebView2-required -D portable
           stat -c '%n %s' *.exe *.apk portable/*
-          unzip -lv *.apk | sort -nrk3 | head -45
+          sha256sum -c SHA256SUMS.txt
           mkdir store
           zip -9j store/Android.zip *.apk
           zip -9j store/Setup.zip *.exe
-          7z a -tzip -mm=Deflate -mx=9 store/Portable.zip ./portable/*
-          stat -c '%n %s' store/*
+          (cd portable && 7z a -tzip -mm=Deflate -mx=9 ../store/Portable.zip app.exe onnxruntime.dll)
+          (cd portable && 7z a -tzip -mm=LZMA -mx=9 ../store/Portable-LZMA.zip app.exe onnxruntime.dll)
+          7z a -tzip -mm=LZMA -mx=9 store/Android-LZMA.zip *.apk
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from hashlib import sha256
+          for p in Path("store").glob("*.zip"):
+              with ZipFile(p) as z:
+                  files=list(Path("portable").glob("*")) if p.name.startswith("Portable") else list(Path(".").glob("*.exe" if p.stem=="Setup" else "*.apk"))
+                  assert sorted(z.namelist())==sorted(f.name for f in files)
+                  for f in files:
+                      assert sha256(f.read_bytes()).digest()==sha256(z.read(f.name)).digest()
+              print("verified",p,p.stat().st_size)
+              if p.stat().st_size>=30000000:p.unlink()
+          PYTHON
       - uses: actions/upload-artifact@v4
         with:
-          name: Store-ZIPs
+          name: Windows-Setup-1.0.0
+          path: '*.exe'
+          compression-level: 9
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Verified-ZIPs-under-30MB
           path: store/
           compression-level: 0
