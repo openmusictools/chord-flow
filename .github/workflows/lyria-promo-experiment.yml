@@ -1,4 +1,4 @@
-name: Lyria promo storage preflight (no paid request)
+name: One-time Lyria 4 promo audio with verified storage
 on:
   push:
     branches: ['experiment/lyria-promo-20261224']
@@ -11,18 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: Verify storage using test bytes
+      - name: Generate exactly one original instrumental
+        id: generate
+        env:
+          GEMINI_PAID_API_KEY: ${{ secrets.GEMINI_PAID_API_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           command -v openssl
           command -v python3
-          python3 - <<'PY'
-          import pathlib
-          pathlib.Path("generated-audio").write_bytes(b"PREVIEW-STORAGE-TEST\n" * 150000)
-          PY
-          sha256sum generated-audio
           mkdir -p encrypted
           cat > public.pem <<'PUBKEY'
           -----BEGIN PUBLIC KEY-----
@@ -37,6 +35,66 @@ jobs:
           uAFQkdqvxRFoQ3ySDDfjC4VfA8/jSkbE2piECi24A31ZAgMBAAE=
           -----END PUBLIC KEY-----
           PUBKEY
+          openssl pkey -pubin -in public.pem -noout
+          test -w encrypted
+          python3 - <<'PY'
+          import os, json, base64, urllib.request, urllib.error, pathlib, subprocess, hashlib
+          key = os.environ.get("GEMINI_PAID_API_KEY")
+          if not key:
+              raise SystemExit("Paid API secret is not available. No request sent.")
+          prompt = (
+              "Create an original complete instrumental soundtrack, approximately 120 seconds, "
+              "for a professional promotional video for chord-learning and chord-recognition music software. "
+              "Modern, warm, optimistic, organic and polished. Acoustic piano and acoustic guitar are prominent, "
+              "with tasteful clean electric guitar, subtle bass and restrained percussion as the arrangement develops. "
+              "Clear, audible, musically interesting chord changes and stable harmony; instruments should remain "
+              "distinct and the harmony easy to identify for a chord-detection demonstration. "
+              "A compelling clean opening, a flowing confident groove, a noticeably sparser middle section "
+              "with exposed piano and guitar chord voicings for a software demonstration, "
+              "then a lively but controlled final lift and a satisfying clean ending. "
+              "Moderate tempo, avoid heavy effects and overwhelming percussion. No singing, no voice, "
+              "no spoken words, no imitation of any existing composition or artist. Balanced dynamics for editing."
+          )
+          body = json.dumps({"model":"lyria-4","input":prompt,"store":True}).encode()
+          req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions",
+              data=body, headers={"x-goog-api-key":key,"Api-Revision":"2026-05-20","Content-Type":"application/json"})
+          try:
+              with urllib.request.urlopen(req, timeout=400) as response:
+                  result = json.load(response)
+          except urllib.error.HTTPError as exc:
+              try:
+                  err = json.loads(exc.read()).get("error",{})
+                  status = err.get("status","unknown")
+              except Exception:
+                  status = "unknown"
+              raise SystemExit(f"Google returned HTTP {exc.code}, status {status}. No retry.")
+          interaction_id = result.get("id")
+          if isinstance(interaction_id, str) and interaction_id:
+              wrapped = subprocess.run(["openssl", "pkeyutl", "-encrypt", "-pubin", "-inkey", "public.pem", "-pkeyopt", "rsa_padding_mode:oaep", "-pkeyopt", "rsa_oaep_md:sha256"], input=interaction_id.encode(), capture_output=True, check=True).stdout
+              print("Encrypted recovery ID: " + base64.b64encode(wrapped).decode(), flush=True)
+          def find_audio(value):
+              if isinstance(value, dict):
+                  data = value.get("data")
+                  mime = value.get("mime_type", value.get("mimeType", ""))
+                  if isinstance(data, str) and (value.get("type") == "audio" or mime.startswith("audio/")):
+                      yield (data, mime)
+                  for child in value.values():
+                      yield from find_audio(child)
+              elif isinstance(value, list):
+                  for child in value:
+                      yield from find_audio(child)
+          audio = list(find_audio(result))
+          if not audio:
+              raise SystemExit("No audio returned. No retry.")
+          data, mime = max(audio, key=lambda pair: len(pair[0]))
+          decoded = base64.b64decode(data, validate=True)
+          if len(decoded) < 10000:
+              raise SystemExit("Audio response too small. No retry.")
+          pathlib.Path("generated-audio").write_bytes(decoded)
+          pathlib.Path("encrypted/sha256.txt").write_text(hashlib.sha256(decoded).hexdigest() + "\n")
+          pathlib.Path("encrypted/mime.txt").write_text(mime + "\n")
+          print(f"Received original audio: {len(decoded)} bytes, {mime or 'unspecified MIME'}")
+          PY
           openssl rand -hex 32 > passphrase
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in generated-audio -out encrypted/audio.enc -pass file:passphrase
           openssl pkeyutl -encrypt -pubin -inkey public.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in passphrase -out encrypted/passphrase.enc
@@ -44,7 +102,15 @@ jobs:
       - name: Upload encrypted private preview
         uses: actions/upload-artifact@v4
         with:
-          name: Chord-Flow-Lyria4-storage-preflight
+          name: Chord-Flow-Lyria4-promo-private
+          path: encrypted/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retry artifact upload only if first upload failed
+        if: failure() && steps.generate.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chord-Flow-Lyria4-promo-private-recovery
           path: encrypted/
           if-no-files-found: error
           retention-days: 3
