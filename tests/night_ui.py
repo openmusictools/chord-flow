@@ -19,6 +19,7 @@ with sync_playwright() as pw:
  window.FlowFiles={postMessage(raw){
   const q=JSON.parse(raw);calls.push(q.op)
   let value=true
+  if(q.op==='screen')window.kept=q.active
   if(q.op==='open'){value=window.incoming||[];window.incoming=[]}
   if(q.op==='pick')value=q.multiple?files.slice(1):files.slice(0,1)
   if(q.op==='read'){if(!q.metadataOnly)throw Error('Audio copied');value=files.find(f=>f.path===q.path).hash}
@@ -52,6 +53,12 @@ with sync_playwright() as pw:
  click('הצג אקורד מתנגן')
  expect(t.locator('aside iframe')).to_have_count(1)
  click('תפריט')
+ t.wait_for_function('window.kept===true')
+ screen=t.get_by_role('switch',name='השארת המסך דולק בתצוגת האקורדים')
+ screen.uncheck()
+ t.wait_for_function('window.kept===false')
+ screen.check()
+ t.wait_for_function('window.kept===true')
  t.get_by_role('switch',name='הצגת דרגות').check()
  t.keyboard.press('Escape')
  expect(t.locator('.score small')).to_have_count(2)
@@ -74,9 +81,17 @@ with sync_playwright() as pw:
  t.wait_for_function("!window.interrupt&&statusData.running&&calls.filter(o=>o==='nightStart').length===2")
  assert t.evaluate("statusData.jobs.every(j=>j.state==='ממתין')")
  click('תפריט');click('תור ניתוח')
+ t.evaluate("statusData.jobs[0].state='נכשל';window.dispatchEvent(new Event('flow-night'))")
+ click('שירים שהניתוח שלהם נכשל (1)')
+ click('נסה שוב הכול')
+ t.wait_for_function("statusData.running&&statusData.jobs.length===4&&statusData.jobs[3].request!==statusData.jobs[0].request")
  t.evaluate("finish();document.dispatchEvent(new Event('visibilitychange'))")
  t.get_by_text('נותרו 0 שירים',exact=False).wait_for()
  click('חזרה');click('ניתוחים שמורים')
+ names=t.locator('dialog[open] button').filter(has_text='.wav')
+ expect(names.first).to_have_text('alpha.wav')
+ t.locator('.search').fill('BET')
+ expect(names).to_have_count(1)
  click('beta.wav')
  expect(t.locator('.rhythm b')).to_be_visible()
  assert t.evaluate('workers===0&&calls.filter(o=>o==="nightStart").length===2')
