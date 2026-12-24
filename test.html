@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chord Flow · בדיקת הורדה</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:1rem;max-width:1080px;background:#f5f7ff;color:#253450;font:16px/1.5 system-ui}
+h1,a{color:#5945cd}h1{font-size:1.35rem}header,section{background:white;border:1px solid #dde2f2;border-radius:16px;padding:1rem;margin-bottom:1rem}
+progress{width:100%;accent-color:#5945cd}button,a{font:inherit}button{color:white;background:#5945cd;border:0;border-radius:20px;padding:.4rem 1rem;cursor:pointer}
+nav{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 monospace;margin:0;padding:.4rem;border-bottom:1px solid #eee}
+.bad{color:#a41a34;background:#fff2f2}#errors:checked~div pre:not(.bad){display:none}
+</style>
+<header>
+<h1>Chord Flow · בדיקת הורדת קובצי האפליקציה</h1>
+<div id="status" role="status">טוען את רשימת הקבצים…</div>
+<progress id="progress"></progress>
+<p id="summary"></p>
+<nav><button id="save">שמירת הלוג</button><a href="./app/">פתיחת האפליקציה</a></nav>
+</header>
+<section><input type="checkbox" id="errors"><label for="errors"> הצגת כשלים בלבד</label><div id="log" dir="ltr"></div></section>
+<script>
+const $=id=>document.getElementById(id)
+const base=new URL('./app/',location.href), started=performance.now()
+let ok=0,failed=0,total=0,bytes=0
+const lines=[]
+function log(line,bad=false){
+ const el=document.createElement('pre')
+ el.textContent=new Date().toISOString()+'  '+line
+ if(bad)el.className='bad'
+ lines.push(el.textContent)
+ $('log').append(el)
+}
+function update(){
+ $('progress').max=total
+ $('progress').value=ok+failed
+ $('summary').textContent='הושלמו '+(ok+failed)+' מתוך '+total+' · הצליחו '+ok+' · נכשלו '+failed+' · '+(bytes/1e6).toFixed(2)+' MB · '+((performance.now()-started)/1000).toFixed(1)+' שניות'
+}
+$('save').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob(['\uFEFF',$('status').textContent,'\n',$('summary').textContent,'\n',lines.join('\n')],{type:'text/plain;charset=utf-8'}))
+ a.download='Chord-Flow-download-log.txt'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+async function download(url,label,manifest=false){
+ const controller=new AbortController(),start=performance.now()
+ let response,reason='',size=0,timer
+ const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),45000)}
+ log('START '+label+' '+url)
+ try{
+  reset()
+  response=await fetch(url,{cache:'reload',signal:controller.signal,mode:'same-origin'})
+  if(!response.ok)throw Error(response.statusText||'HTTP error')
+  const reader=response.body.getReader(),parts=[]
+  while(true){
+   const {done,value}=await reader.read()
+   if(done)break
+   reset()
+   size+=value.length
+   if(!manifest)bytes+=value.length
+   else parts.push(value)
+  }
+  if(!size)throw Error('Empty response')
+  if(manifest)return await new Blob(parts).text()
+ }catch(e){
+  reason=controller.signal.aborted?'Timeout: 45s without data':String(e)
+  controller.abort()
+  if(manifest)throw e
+ }finally{
+  clearTimeout(timer)
+  if(!manifest){if(reason)failed++;else ok++;update()}
+  log([(reason?'FAIL':'OK'),label,url,'HTTP '+(response?.status??'—'),response?.headers.get('content-type')||'—',size+' bytes',Math.round(performance.now()-start)+' ms',reason].join('  '),!!reason)
+ }
+}
+async function run(){
+ let files,fallback=false
+ try{
+  const source=await download(new URL('sw.js',base),'manifest',true)
+  const match=source.match(/^const revision="([a-f0-9]+)",files=(\[.*?\]);/m)
+  if(!match)throw Error('Unknown manifest format')
+  files=JSON.parse(match[2])
+  if(!Array.isArray(files)||!files.length||files.some(f=>!new URL(f,base).href.startsWith(base.href)))throw Error('Invalid manifest')
+  log('Revision '+match[1])
+ }catch(e){
+  fallback=true
+  log('Using bundled 1.0.0 list: '+e,true)
+  files=["assets/index-D7RBbML4.js", "assets/index-Yks5e_lv.css", "beat/LICENSE", "beat/LICENSE.infer", "beat/THIRD_PARTY_NOTICES.md", "beat/accents.js", "beat/dbn.js", "beat/frames.js", "beat/index.js", "beat/mel.js", "beat/models.js", "beat/peaks.js", "beat/small.onnx", "beat/spectral.js", "flow.svg", "flow.webmanifest", "guides/Chord-Flow-desktop.mp4", "guides/Chord-Flow-phone.mp4", "icons/192x192.png", "icons/512x512.png", "index.html", "inference.js", "lab-theme.css", "lab/LICENSE", "lab/assets/fonts/OFL-Cormorant.txt", "lab/assets/fonts/OFL-Heebo.txt", "lab/assets/fonts/OFL-JetBrainsMono.txt", "lab/assets/fonts/OFL-Nunito.txt", "lab/assets/fonts/cormorant-garamond-latin-600-normal.woff2", "lab/assets/fonts/cormorant-garamond-latin-700-normal.woff2", "lab/assets/fonts/heebo-hebrew-wght-normal.woff2", "lab/assets/fonts/jetbrains-mono-latin-400-normal.woff2", "lab/assets/fonts/jetbrains-mono-latin-500-normal.woff2", "lab/assets/fonts/nunito-latin-400-normal.woff2", "lab/assets/fonts/nunito-latin-600-normal.woff2", "lab/assets/fonts/nunito-latin-700-normal.woff2", "lab/css/fonts.css", "lab/css/styles.css", "lab/favicon.svg", "lab/index.html", "lab/js/app.js", "lab/js/engine.js", "lab/js/piano.js", "lab/js/vendor/TONAL-LICENSE.txt", "lab/js/vendor/tonal.min.js", "lab/seo.css", "licenses/onnxruntime-notices.txt", "licenses/onnxruntime.txt", "licenses/ort-rust-Apache.txt", "licenses/ort-rust-MIT.txt", "licenses/react-dom.txt", "licenses/react.txt", "licenses/scheduler.txt", "licenses/tauri-api-Apache.txt", "licenses/tauri-api-MIT.txt", "licenses/wasm-audio-resampler.txt", "lv/COPYING.LESSER", "lv/LICENSE", "lv/LICENSE.soxr", "lv/THIRD_PARTY_NOTICES.md", "lv/artifacts.js", "lv/assets.js", "lv/assets/COPYING.LESSER", "lv/assets/DEPENDENCY.txt", "lv/assets/LICENSE.soxr", "lv/assets/LICENSE.wrapper", "lv/assets/soxr-factory.mjs", "lv/assets/soxr.wasm", "lv/chords.json", "lv/cqt.js", "lv/decoder.js", "lv/dsp/manifest.json", "lv/dsp/plan-00.bin", "lv/dsp/plan-00.json", "lv/dsp/plan-01.bin", "lv/dsp/plan-01.json", "lv/dsp/plan-02.bin", "lv/dsp/plan-02.json", "lv/dsp/plan-03.bin", "lv/dsp/plan-03.json", "lv/dsp/plan-04.bin", "lv/dsp/plan-04.json", "lv/dsp/plan-05.bin", "lv/dsp/plan-05.json", "lv/dsp/plan-06.bin", "lv/dsp/plan-06.json", "lv/dsp/plan-07.bin", "lv/dsp/plan-07.json", "lv/dsp/plan-08.bin", "lv/dsp/plan-08.json", "lv/dsp/plan-09.bin", "lv/dsp/plan-09.json", "lv/dsp/plan-10.bin", "lv/dsp/plan-10.json", "lv/dsp/plan-11.bin", "lv/dsp/plan-11.json", "lv/dsp/plan-12.bin", "lv/dsp/plan-12.json", "lv/dsp/plan-13.bin", "lv/dsp/plan-13.json", "lv/dsp/plan-14.bin", "lv/dsp/plan-14.json", "lv/dsp/plan-15.bin", "lv/dsp/plan-15.json", "lv/dsp/plan-16.bin", "lv/dsp/plan-16.json", "lv/dsp/plan-17.bin", "lv/dsp/plan-17.json", "lv/dsp/plan-18.bin", "lv/dsp/plan-18.json", "lv/dsp/plan-19.bin", "lv/dsp/plan-19.json", "lv/dsp/plan-20.bin", "lv/dsp/plan-20.json", "lv/dsp/plan-21.bin", "lv/dsp/plan-21.json", "lv/dsp/plan-22.bin", "lv/dsp/plan-22.json", "lv/dsp/plan-23.bin", "lv/dsp/plan-23.json", "lv/dsp/plan-24.bin", "lv/dsp/plan-24.json", "lv/dsp/plan-25.bin", "lv/dsp/plan-25.json", "lv/dsp/plan-26.bin", "lv/dsp/plan-26.json", "lv/dsp/plan-27.bin", "lv/dsp/plan-27.json", "lv/dsp/plan-28.bin", "lv/dsp/plan-28.json", "lv/dsp/plan-29.bin", "lv/dsp/plan-29.json", "lv/dsp/plan-30.bin", "lv/dsp/plan-30.json", "lv/dsp/plan-31.bin", "lv/dsp/plan-31.json", "lv/dsp/plan-32.bin", "lv/dsp/plan-32.json", "lv/dsp/plan-33.bin", "lv/dsp/plan-33.json", "lv/dsp/plan-34.bin", "lv/dsp/plan-34.json", "lv/dsp/plan-35.bin", "lv/dsp/plan-35.json", "lv/dsp/plan-36.bin", "lv/dsp/plan-36.json", "lv/dsp/plan-37.bin", "lv/dsp/plan-37.json", "lv/dsp/plan-38.bin", "lv/dsp/plan-38.json", "lv/dsp/plan-39.bin", "lv/dsp/plan-39.json", "lv/dsp/plan-40.bin", "lv/dsp/plan-40.json", "lv/dsp/plan-41.bin", "lv/dsp/plan-41.json", "lv/dsp/plan-42.bin", "lv/dsp/plan-42.json", "lv/dsp/plan-43.bin", "lv/dsp/plan-43.json", "lv/dsp/plan-44.bin", "lv/dsp/plan-44.json", "lv/dsp/plan-45.bin", "lv/dsp/plan-45.json", "lv/dsp/plan-46.bin", "lv/dsp/plan-46.json", "lv/dsp/plan-47.bin", "lv/dsp/plan-47.json", "lv/dsp/plan-48.bin", "lv/dsp/plan-48.json", "lv/dsp/plan-49.bin", "lv/dsp/plan-49.json", "lv/dsp/plan-50.bin", "lv/dsp/plan-50.json", "lv/dsp/plan-51.bin", "lv/dsp/plan-51.json", "lv/dsp/plan-52.bin", "lv/dsp/plan-52.json", "lv/dsp/plan-53.bin", "lv/dsp/plan-53.json", "lv/dsp/plan-54.bin", "lv/dsp/plan-54.json", "lv/dsp/plan-55.bin", "lv/dsp/plan-55.json", "lv/dsp/plan-56.bin", "lv/dsp/plan-56.json", "lv/dsp/plan-57.bin", "lv/dsp/plan-57.json", "lv/dsp/plan-58.bin", "lv/dsp/plan-58.json", "lv/dsp/plan-59.bin", "lv/dsp/plan-59.json", "lv/dsp/plan-60.bin", "lv/dsp/plan-60.json", "lv/dsp/plan-61.bin", "lv/dsp/plan-61.json", "lv/dsp/plan-62.bin", "lv/dsp/plan-62.json", "lv/dsp/plan-63.bin", "lv/dsp/plan-63.json", "lv/dsp/plan-64.bin", "lv/dsp/plan-64.json", "lv/dsp/plan-65.bin", "lv/dsp/plan-65.json", "lv/dsp/plan-66.bin", "lv/dsp/plan-66.json", "lv/dsp/plan-67.bin", "lv/dsp/plan-67.json", "lv/dsp/plan-68.bin", "lv/dsp/plan-68.json", "lv/dsp/plan-69.bin", "lv/dsp/plan-69.json", "lv/dsp/plan-70.bin", "lv/dsp/plan-70.json", "lv/dsp/plan-71.bin", "lv/dsp/plan-71.json", "lv/dsp/plan-72.bin", "lv/dsp/plan-72.json", "lv/dsp/plan-73.bin", "lv/dsp/plan-73.json", "lv/dsp/plan-74.bin", "lv/dsp/plan-74.json", "lv/dsp/plan-75.bin", "lv/dsp/plan-75.json", "lv/dsp/plan-76.bin", "lv/dsp/plan-76.json", "lv/dsp/plan-77.bin", "lv/dsp/plan-77.json", "lv/dsp/plan-78.bin", "lv/dsp/plan-78.json", "lv/dsp/plan-79.bin", "lv/dsp/plan-79.json", "lv/dsp/plan-80.bin", "lv/dsp/plan-80.json", "lv/dsp/plan-81.bin", "lv/dsp/plan-81.json", "lv/dsp/plan-82.bin", "lv/dsp/plan-82.json", "lv/dsp/plan-83.bin", "lv/dsp/plan-83.json", "lv/dsp/plan-84.bin", "lv/dsp/plan-84.json", "lv/dsp/plan-85.bin", "lv/dsp/plan-85.json", "lv/dsp/plan-86.bin", "lv/dsp/plan-86.json", "lv/dsp/plan-87.bin", "lv/dsp/plan-87.json", "lv/dsp/plan-88.bin", "lv/dsp/plan-88.json", "lv/dsp/plan-89.bin", "lv/dsp/plan-89.json", "lv/dsp/plan-90.bin", "lv/dsp/plan-90.json", "lv/dsp/plan-91.bin", "lv/dsp/plan-91.json", "lv/dsp/plan-92.bin", "lv/dsp/plan-92.json", "lv/dsp/plan-93.bin", "lv/dsp/plan-93.json", "lv/dsp/plan-94.bin", "lv/dsp/plan-94.json", "lv/dsp/plan-95.bin", "lv/dsp/plan-95.json", "lv/dsp/plan-96.bin", "lv/dsp/plan-96.json", "lv/dsp/plan-97.bin", "lv/dsp/plan-97.json", "lv/dsp/plan-98.bin", "lv/dsp/plan-98.json", "lv/dsp/plan-99.bin", "lv/dsp/plan-99.json", "lv/index.js", "lv/lv_chordia.onnx", "lv/soxr.js", "lv/spectral.js", "lv/tuning.js", "native-ort.js", "ort/ort-wasm-simd-threaded.jsep.mjs", "ort/ort-wasm-simd-threaded.jsep.wasm", "ort/ort.min.mjs", "pitch.js", "rhythm-worker.js", "worker.js"]
+ }
+ total=files.length
+ $('status').textContent='מוריד קבצים…'
+ update()
+ let next=0
+ async function worker(){
+  while(next<total){
+   const i=next++
+   await download(new URL(files[i],base),(i+1)+'/'+total)
+  }
+ }
+ await Promise.all(Array.from({length:6},worker))
+ $('status').textContent=(failed?'הבדיקה הסתיימה עם כשלים. ראו פירוט בלוג.':'כל הקבצים ברשימה הורדו בהצלחה')+(fallback?' · נעשה שימוש ברשימת הגיבוי של גרסה 1.0.0':'')
+ log('END  OK='+ok+'  FAIL='+failed+'  bytes='+bytes)
+}
+run().catch(e=>{$('status').textContent='הבדיקה הופסקה';log('Error: '+e,true)})
+</script>
+</html>
