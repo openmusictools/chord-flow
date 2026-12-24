@@ -3,8 +3,11 @@ from pathlib import Path
 for line in Path('guides/sections.txt').read_text().splitlines():
     device,words=line.split('|',1)
     print(device,flush=True)
+    if Path(device+'.wav').exists(): continue
+    time_delay=19
     parts=[]
     import re,time
+    time.sleep(time_delay)
     for section in [words]:
         cache=Path('/tmp',str(hash(section))+'.pcm')
         if not cache.exists():
