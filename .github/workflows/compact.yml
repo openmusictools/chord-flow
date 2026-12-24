@@ -47,6 +47,9 @@ jobs:
     needs: compact
     runs-on: windows-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: Chord-Flow-Compact
@@ -55,10 +58,6 @@ jobs:
           Start-Process .\Chord-Flow-Windows-x64-Compact.exe -ArgumentList "/S /D=$dest" -Wait
           if (!(Test-Path "$dest/flow.installed")) { throw "Missing marker" }
           if (!(Test-Path "HKCU:\Software\Classes\ChordFlowCompact.Audio\shell\open\command")) { throw "Missing Open With" }
-          $p = Start-Process "$dest/Chord Flow.exe" -PassThru
-          Start-Sleep -Seconds 8
-          $p.Refresh()
-          if ($p.HasExited -or !$p.MainWindowHandle -or !$p.Responding) { throw "Window unavailable" }
-          $p.CloseMainWindow()
-          $p.WaitForExit(8000)
+          . ./tests/windows.ps1
+          Test-FlowWindow "$dest/Chord Flow.exe" -Installed
           Start-Process "$dest/Uninstall Chord Flow.exe" -ArgumentList /S -Wait

@@ -2,7 +2,7 @@ name: Test Windows portable and installer
 on:
   push:
     branches: [dev/flow-1]
-    paths: ['.github/workflows/windows-check.yml']
+    paths: ['.github/workflows/windows-check.yml', 'tests/windows.ps1']
 permissions:
   contents: read
   actions: read
@@ -10,6 +10,9 @@ jobs:
   smoke:
     runs-on: windows-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Get Windows packages
         env:
           GH_TOKEN: ${{ github.token }}
@@ -18,23 +21,10 @@ jobs:
           gh run download 51583251710 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Windows-x64 -D installer
           gh run download 51583251710 --repo "$env:GITHUB_REPOSITORY" -n Chord-Flow-Standalone-WebView2-required -D portable
       - run: |
-          function Test-Window($exe) {
-            $proc = Start-Process $exe -PassThru
-            Start-Sleep -Seconds 8
-            $proc.Refresh()
-            if ($proc.HasExited -or !$proc.MainWindowHandle -or !$proc.Responding) { throw "No responding window for $exe" }
-            $proc.CloseMainWindow()
-            if (Test-Path (Join-Path (Split-Path $exe) 'flow.installed')) {
-              Start-Sleep -Seconds 2
-              $proc.Refresh()
-              if ($proc.HasExited -or $proc.MainWindowHandle) { throw "Expected app hidden in tray" }
-              $proc.Kill()
-              $proc.WaitForExit()
-            } elseif (!$proc.WaitForExit(8000)) { throw "Did not exit" }
-          }
-          Test-Window (Resolve-Path portable/app.exe).Path
+          . ./tests/windows.ps1
+          Test-FlowWindow (Resolve-Path portable/app.exe).Path
           $dest = "$env:RUNNER_TEMP\Flow"
           $setup = (Get-ChildItem installer/*.exe)[0].FullName
           Start-Process $setup -ArgumentList "/S /D=$dest" -Wait
           if (!(Test-Path "$dest/flow.installed")) { throw "Missing install marker" }
-          Test-Window "$dest/app.exe"
+          Test-FlowWindow "$dest/app.exe" -Installed
