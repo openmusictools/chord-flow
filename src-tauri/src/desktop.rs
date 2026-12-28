@@ -59,8 +59,8 @@ fn remember(app:&tauri::AppHandle,paths:Vec<PathBuf>)->Result<Vec<String>,String
  Ok(selected)
 }
 #[tauri::command]
-async fn flow_pick(app:tauri::AppHandle,multiple:bool)->Result<Vec<String>,String>{
- let dialog=rfd::AsyncFileDialog::new().add_filter("Audio",AUDIO);
+async fn flow_pick(window:tauri::Window,app:tauri::AppHandle,multiple:bool)->Result<Vec<String>,String>{
+ let dialog=rfd::AsyncFileDialog::new().set_parent(&window).add_filter("Audio",AUDIO);
  let files=if multiple{dialog.pick_files().await.unwrap_or_default()}else{dialog.pick_file().await.into_iter().collect()};
  remember(&app,files.iter().map(|f|f.path().to_owned()).collect())
 }
@@ -103,6 +103,7 @@ pub fn configure(builder:tauri::Builder<tauri::Wry>)->tauri::Builder<tauri::Wry>
   if installed && window.label()=="main" {
    if let tauri::WindowEvent::CloseRequested{api,..}=event {
     api.prevent_close();
+    if let Some(view)=window.app_handle().get_webview_window("main"){let _=view.eval("window.dispatchEvent(new Event('flow-hide'))");}
     if window.hide().is_err(){let _=window.minimize();}
    }
   }
@@ -135,8 +136,8 @@ pub fn init(app:&tauri::AppHandle)->Result<(),Box<dyn std::error::Error>>{
 }
 
 #[tauri::command]
-async fn flow_save(name:String,text:String)->Result<bool,String>{
- let Some(file)=rfd::AsyncFileDialog::new().set_file_name(name).save_file().await else{return Ok(false)};
+async fn flow_save(window:tauri::Window,name:String,text:String)->Result<bool,String>{
+ let Some(file)=rfd::AsyncFileDialog::new().set_parent(&window).set_file_name(name).save_file().await else{return Ok(false)};
  file.write(text.as_bytes()).await.map_err(|e|e.to_string())?;
  Ok(true)
 }

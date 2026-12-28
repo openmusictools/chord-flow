@@ -45,7 +45,7 @@ const tips:Record<string,string>={
  battery:'חיסכון בסוללה עלול לעצור תור ארוך. בהגדרות הסוללה בחרו את Chord Flow והתירו פעילות ברקע. הפעולה עשויה להגביר צריכת חשמל.',
  notifications:'לאישור עדכונים על סיום שיר ועל סיום התור לחצו על ״אפשר״. ניתן להשתיק כל ערוץ בנפרד בהגדרות ההתראות.'
 }
-export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict,light,degrees,setDegrees}:any){
+export function Menu({settings,start,training,open,manage,sol,change,info,hidden,hide,theme,dict,light,degrees,setDegrees}:any){
  const [view,set]=useState('')
  const d=useRef<HTMLDialogElement>(null)
  const [,refreshInstall]=useState(0)
@@ -88,7 +88,8 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict,light,d
  return <><button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span/></button>
  <dialog className="drawer" ref={d} onClose={()=>{if(!d.current?.open)set('')}}>
  <nav><button onClick={close} aria-label="סגירת תפריט">×</button>{view&&<button onClick={back}>חזרה</button>}<strong>{view||'Chord Flow'}</strong></nav>
- {!view&&<>{items.map(x=><button key={x} onClick={()=>present(x)}>{x}</button>)}
+ {!view&&<><button onClick={()=>present('הגדרות נגינה')}>הגדרות נגינה</button>
+ {info&&!training&&<button disabled={!start} onClick={()=>{close();start()}}>{start?'אימון שמיעה':'אימון זמין לאחר זיהוי תיבות'}</button>}{items.map(x=><button key={x} onClick={()=>present(x)}>{x}</button>)}
  <label><input type="checkbox" role="switch" checked={sol} onChange={()=>change(!sol)}/> שמות תווים · {sol?'דו רה מי':'ABC'}</label>
  <label><input type="checkbox" role="switch" checked={degrees} onChange={()=>setDegrees(!degrees)}/> הצגת דרגות</label>
  <label><input type="checkbox" role="switch" checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
@@ -97,6 +98,7 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict,light,d
   window.dispatchEvent(new Event('screen-setting'))
  }}/> השארת המסך דולק בתצוגת האקורדים</label>
  <label><input type="checkbox" role="switch" checked={!light} onChange={theme}/> מצב כהה</label><button onClick={()=>{close();dict()}}>מילון אקורדים</button></>}
+ {view==='הגדרות נגינה'&&settings}
  {view==='ניתוחים שמורים'&&<Saved manage={manage} open={f=>{close();open(f)}}/>}
  {(view==='תור ניתוח'||view==='כשלים בתור')&&installed()&&<Queue failed={view==='כשלים בתור'} showFailed={v=>present(v?'כשלים בתור':'תור ניתוח')}/>}
  {view==='פרטי השיר'&&info}
@@ -116,7 +118,7 @@ export function Menu({open,manage,sol,change,info,hidden,hide,theme,dict,light,d
  <h3>איך שומרים?</h3>
  <p>הניתוחים נשמרים במכשיר. לייצוא שיר אחד פתחו את פרטיו. לגיבוי הספרייה בחרו ״ניתוחים שמורים״. שמרו את קובצי השמע בנפרד.</p>
  {installed()&&<p>לתרגול מחר הוסיפו שירים לתור והפעילו אותו עכשיו או בחיבור למטען. הניתוק משהה תור אוטומטי. {android?'אם העיבוד נעצר, בדקו את הרשאות הרקע והסוללה.':'סגירת החלון משאירה את התור פעיל. ליציאה השתמשו בסמל ליד השעון.'}</p>}
- <p dir="ltr">Chord Flow 1.0.0</p></>}
+ <p dir="ltr">Chord Flow 2.0.0-beta.1</p></>}
  {view==='רישיונות קוד פתוח'&&<Licenses/>}
  </dialog></>
 }

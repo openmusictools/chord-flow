@@ -5,13 +5,13 @@ import React,{useMemo,useEffect,useRef} from 'react'
 import {activeIndex,beatCells,degree} from './rhythm.js'
 import {notation,label,estimate,rootIndex,type Segment} from './music'
 
-type Props={
+type Props={target:string,words:any,write:any,
  degrees:boolean,player:PlayerRef,edit:(e:Segment)=>void,
  grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number,numerator:number,denominator:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
-export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
+export default function Rhythm({target,words,write,grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
  const [selected,select]=React.useState<{a:number,b:number,c:string,start:number,end:number,count:number}>()
  const timer=useRef(0),pressed=useRef(false)
  function cancel(){clearTimeout(timer.current)}
@@ -30,9 +30,9 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
  const meter=grid?.meter||1
  const columns=meter*Math.max(1,Math.min(meter===1?16:4,Math.floor(width/(meter*66))))
  const cells=useMemo(()=>{
-  const key=degrees?estimate(rows,shift):''
+  const key=degrees?target:''
   return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>({a,b,c,name:label(c,shift,simple),number:degrees?degree(key,rootIndex(c,shift)):''}))
- },[rows,grid,shift,simple,degrees])
+ },[rows,grid,shift,simple,degrees,target])
  const first=grid?.bars.length?grid.beats.indexOf(grid.bars[0])%meter:0
  const padding=(meter-first)%meter
  const lines=useMemo(()=>Array.from({length:Math.ceil((padding+cells.length)/columns)},(_,i)=>
@@ -96,7 +96,7 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
  {selected&&<Choices {...selected} shift={shift} lv={(rows as any).detail} finish={e=>{select(undefined);if(e)edit(e)}}/>}
  <div className="track score" ref={rail} dir="ltr">
  <table aria-label={grid?.beats.length?'טבלת פעימות':'אקורדים לפי סדר הנגינה'}><tbody>{lines.map((line,r)=>
-  <tr key={r}>{line.map((k,j)=>{
+  <React.Fragment key={r}><tr>{line.map((k,j)=>{
    const cell=cells[k]
    if(!cell)return <td key={j}/>
    const repeat=cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.c===cell.c
@@ -112,5 +112,9 @@ export default function Rhythm({grid,time,jump,override,setMeter,rows,index,shif
    {!repeat&&cell.number&&<small>{cell.number}</small>}
    <span style={{fontSize:Math.min(22,Math.max(9,width/columns/Math.max(3,cell.name.replace(/[\u2067\u2069]/g,'').length)*1.23))}}>{repeat?'/':cell.name}</span>
    </button></td>
-  })}</tr>)}</tbody></table></div></>
+  })}</tr>
+ {words&&grid?.bars.length>0&&<tr>{line.filter((_,j)=>j%meter===0).map(i=>{
+  const k=String(Math.round(1000*(cells[Math.max(0,i)]?.a||0)))
+  return <td className="word2" key={i} colSpan={meter}>{i<cells.length&&<input dir="auto" aria-label="מילים לתיבה" placeholder="מילים…" value={words[k]||''} onChange={e=>write(k,e.target.value)}/>}</td>
+ })}</tr>}</React.Fragment>)}</tbody></table></div></>
 }

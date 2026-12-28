@@ -1,3 +1,4 @@
+import {move} from './preference.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {estimate,type Segment} from './music'
 import {displayLock} from './platform'
@@ -31,7 +32,7 @@ export function useDisplay(on:boolean){
   return ()=>{token++;release?.();document.removeEventListener('visibilitychange',update);window.removeEventListener('screen-setting',update)}
  },[on])
 }
-export function Keys({rows,shift,change}:{rows:Segment[],shift:number,change:(n:number)=>void}){
+export function Keys({source,rows,shift,change}:{source:string,rows:Segment[],shift:number,change:(n:number)=>void}){
  const ref=useRef<HTMLDialogElement>(null)
  useEffect(()=>{
   function back(e:Event){if(ref.current?.open){e.preventDefault();ref.current.close()}}
@@ -47,7 +48,7 @@ export function Keys({rows,shift,change}:{rows:Segment[],shift:number,change:(n:
    <p>המרחק מסולם המקור בחצאי טונים</p>
    <div className="keyGrid" dir="ltr">{Array.from({length:12},(_,i)=>i<6?i:i===6&&shift>=0?6:i-12).map(n=>
     <button key={n} aria-pressed={n===shift} onClick={()=>{change(n);ref.current?.close()}}>
-     {estimate(rows,n)} <small>{n===0?'מקור':(n>0?'+':'')+n}</small>
+     {move(source,n)} <small>{n===0?'מקור':(n>0?'+':'')+n}</small>
     </button>)}</div>
   </dialog>
  </div>

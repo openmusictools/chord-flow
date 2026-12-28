@@ -232,3 +232,8 @@ dialog.choices{width:min(92%,420px);height:fit-content;max-height:84vh;overflow:
 .hint button{padding-inline:8px;margin-inline-start:auto;flex:none}
 .search{width:100%;font:inherit}
 @media(max-width:320px){.choices{padding:8px}.hint{flex-wrap:wrap;font-size:12px}.choices nav{gap:3px}.choices nav button{padding-inline:6px}}
+.setup2{display:grid;gap:12px;padding:12px;text-align:start}
+.setup2 input[type=range]{width:100%}
+.setup2 nav{display:flex;flex-wrap:wrap;gap:6px}
+.score .word2{padding:2px}
+.word2 input{width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:0;border-bottom:1px dashed currentColor;font:inherit;text-align:center}

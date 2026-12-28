@@ -1,3 +1,6 @@
+import {Setup,Source,defaults} from './Setup'
+import {preferred,move} from './preference.js'
+import {Training} from './Training'
 import {Keys,Tip,useDisplay} from './Practice'
 import {changePitch} from './pitch'
 import {assign,PlayBar,LocalPlayer,type Player} from './Player'
@@ -52,7 +55,7 @@ function App(){
  useEffect(()=>{document.body.classList.toggle('light',light);localStorage.theme=light?'light':'dark'},[light])
  const picker=useRef<HTMLInputElement>(null)
  const [original,set]=useState<Segment[]>([]),[file,select]=useState<File>(),[time,seek]=useState(0)
- const [status,msg]=useState(''),[shift,transpose]=useState(0),[simple,toggle]=useState(false)
+ const [status,msg]=useState(''),[simple,toggle]=useState(false)
  const [full,show]=useState(false),[pin,lock]=useState(''),[busy,loading]=useState(false)
  const audio=useRef<HTMLAudioElement>(null)
  const player=useRef<Player|null>(null)
@@ -88,13 +91,41 @@ function App(){
  const pos=activeIndex(starts,time)
  const index=pos>=0&&time<rows[pos][1]?pos:-1
  useDisplay(!!rows.length)
+ const [training,train]=useState(false)
+ const [prefs,setPrefs]=useState(()=>JSON.parse(localStorage.flowPreferences||'null')||defaults)
+ const [revision,refreshSong]=useState(0)
+ const firstDialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{
+  if(!prefs.instrument&&!firstDialog.current?.open)firstDialog.current?.showModal()
+  const pause=()=>player.current?.pause()
+  window.addEventListener('flow-hide',pause)
+  return ()=>window.removeEventListener('flow-hide',pause)
+ },[])
+ function update(changes:any){
+  const next={...prefs,...changes}
+  localStorage.flowPreferences=JSON.stringify(next);setPrefs(next)
+ }
+ const [audioShift,enableAudio]=useState(localStorage.audioShift==='yes')
+ const chordKey=useRef('')
+ const songId='flow2:'+chordKey.current.split(':').pop()
+ const song=React.useMemo(()=>JSON.parse(localStorage.getItem(songId)||'{}'),[songId,revision])
+ function save(fields:any){
+  try{localStorage.setItem(songId,JSON.stringify({...song,...fields}));refreshSong(v=>v+1);lock('')}
+  catch{alert('לא ניתן לשמור את השינויים במכשיר')}
+ }
+ const source=React.useMemo(()=>song.source||estimate(rows,0),[song,rows])
+ const instrument=prefs.instrument
+ const guitar=instrument==='guitar'
+ const automatic=preferred(source,prefs,audioShift)
+ const shift=training?0:song[instrument]??automatic
+ const transpose=(n:number)=>save({[instrument]:n})
+ const target=move(source,shift)
  const display=(i:number)=>label(rows[i]?.[2]||'N',shift,simple)
  const [degrees,setDegrees]=useState(localStorage.degrees==='yes')
  const [collapsed,collapse]=useState(localStorage.collapsed==='yes')
  const current=collapsed?'':display(index)
  useEffect(()=>{localStorage.degrees=degrees?'yes':'no';localStorage.collapsed=collapsed?'yes':'no'},[degrees,collapsed])
  const [failure,report]=useState(''),[storage,warn]=useState('')
- const chordKey=useRef('')
  const [limited,markLimited]=useState(false)
  async function load(f?:File,compact=false,retry=false,refresh=false){
   if(!f)return
@@ -109,7 +140,7 @@ function App(){
    assign(player,audio.current!,f)
    chordKey.current='';revise([])
    setRaw(null);setMeter(0);warn('');markLimited(false)
-   select(f);set([]);seek(0);lock('');transpose(0)
+   select(f);set([]);seek(0);lock('');train(false)
   }
   let stage='',cached=false
   function update(text:string){
@@ -142,7 +173,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report([nativeEngine?'Chord Flow 1.0.0 · App':'Chord Flow 1.0.0 · Web',navigator.userAgent,
+    report([nativeEngine?'Chord Flow 2.0.0-beta.1 · App':'Chord Flow 2.0.0-beta.1 · Web',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))
@@ -222,7 +253,7 @@ function App(){
   })}catch{}
   return ()=>{p.removeEventListener('play',present);for(const action of actions)try{session.setActionHandler(action,null)}catch{};session.metadata=null}
  },[file,hidden])
- const [audioShift,enableAudio]=useState(false)
+
  const [pitchError,pitchWarning]=useState(false)
  useEffect(()=>{
   const p=player.current
@@ -239,19 +270,20 @@ function App(){
    if(!confirm('שינוי גובה הצליל מיועד לתרגול ושומר על מהירות השיר. ייתכנו עיוותים בצליל. להפעיל?'))return
    localStorage.pitchWarning='1'
   }
-  pitchWarning(false);enableAudio(on)
+  localStorage.audioShift=on?'yes':'no';pitchWarning(false);enableAudio(on)
  }
- const info=rows.length?<Details {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
+ const info=rows.length?<Details annotations={song} {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
  const sync=React.useCallback((t:number)=>seek(old=>{
    if(player.current?.paused||activeIndex(starts,t)!==activeIndex(starts,old))return t
    if(grid&&activeIndex(grid.beats,t)!==activeIndex(grid.beats,old))return t
    return old
  }),[starts,grid])
  return <main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
+ {!instrument&&<dialog ref={firstDialog} onCancel={e=>e.preventDefault()}><Setup first prefs={prefs} update={update}/></dialog>}
  <header><div className="brand"><img src="./flow.svg" width="46" height="46" alt=""/><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><button onClick={()=>show(true)}>מילון אקורדים</button>
  <button role="switch" aria-checked={!light} className="themeSwitch" aria-label={light?'מצב כהה':'מצב בהיר'} onClick={()=>setLight(!light)}>{light?'☾':'☀'}</button>
 
- <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu {...{sol,change,manage,info,hidden,hide,light,degrees,setDegrees}} open={(f:File)=>{void load(f);returnTo.current='ניתוחים שמורים'}} theme={()=>setLight(!light)} dict={()=>{fromMenu.current=true;show(true)}}/></header>
+ <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu settings={<Setup prefs={prefs} update={update}/>} training={training} start={grid?.bars.length&&!training?()=>{player.current?.pause();train(true)}:null} {...{sol,change,manage,info,hidden,hide,light,degrees,setDegrees}} open={(f:File)=>{void load(f);returnTo.current='ניתוחים שמורים'}} theme={()=>setLight(!light)} dict={()=>{fromMenu.current=true;show(true)}}/></header>
  {!file?<section className="home"><div className="intro"><small dir="ltr">OPEN MUSIC TOOLS</small>
  <h1>האקורדים של השיר שלך</h1>
  <p>פתחו שיר, לחצו על נגינה ועקבו אחרי האקורדים המודגשים</p></div>
@@ -269,23 +301,26 @@ function App(){
  <button onClick={()=>load(file,false,!!rows.length)}>{rows.length?'נסה שוב לנתח קצב בלבד':'נסה שוב'}</button>
  <button onClick={()=>load(file,true,!!rows.length)}>ניסיון במקטעים (עשוי להשפיע על הדיוק)</button></nav>}
  {limited&&<small>ניתוח במקטעים · ייתכנו שינויים בזיהוי</small>}
- {!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
- <nav className="options">{shift!==0&&<>סולם יעד <b dir="ltr">{estimate(rows,shift)}</b></>}
- {shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{estimate(rows,0)}</b>
- <Keys rows={rows} shift={shift} change={transpose}/>
+ {training&&grid?.bars.length?<Training {...{rows,player,grid,source}} close={()=>train(false)}/>:!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
+ <nav className="options">{shift!==0&&<>סולם יעד <b dir="ltr">{target}</b></>}
+ {song.source?'סולם מקור מתוקן':shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{source}</b>
+ <Keys source={source} rows={rows} shift={shift} change={transpose}/>
  <button onClick={()=>toggle(!simple)}>{simple?'פשוט':'מלא'}</button>
 </nav>
+ <Source source={source} manual={song.source} save={(key:string)=>save({source:key,[instrument]:shift})}/>
+ {song[instrument]!=null&&<button onClick={()=>save({[instrument]:undefined})}>חזרה להתאמה אוטומטית</button>}
+ {shift!==0&&!audioShift&&<p>{guitar?'קאפו בסריג '+((12-shift)%12):<>כוונן טרנספוזיציה ל־<bdi dir="ltr">{shift<0?'+':''}{-shift}</bdi></>}</p>}
  {shift!==0&&<label className="soundShift"><input type="checkbox" role="switch" checked={audioShift} onChange={e=>sound(e.target.checked)}/> שינוי גובה השמע עם הסולם</label>}
  {pitchError&&<p role="alert">שינוי גובה השמע אינו זמין במכשיר זה.</p>}
  <Tip id="grid">לחצו על משבצת כדי לדלג אליה. לחיצה ארוכה מאפשרת לתקן אקורד. לשינוי סולם לחצו על המספר בין מינוס לפלוס.</Tip>
- <Rhythm key={chordKey.current} edit={e=>saveEdits([...edits,e])} {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,player}}
+ <Rhythm target={target} words={prefs.lyrics?song.words||{}:null} write={(k:string,v:string)=>save({words:{...song.words,[k]:v}})} key={chordKey.current} edit={e=>saveEdits([...edits,e])} {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,player}}
  jump={t=>{player.current!.currentTime=t+0.0001;seek(t+0.0001)}}/>
  <p className="accuracy">ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
  <aside><nav>{!collapsed&&<button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>}
  <button onClick={()=>{lock('');collapse(!collapsed)}}>{collapsed?'הצג אקורד מתנגן':'הסתר אקורד מתנגן'}</button></nav>
  {!collapsed&&(pin||current)!=='—'&&<Lab sol={sol} light={light} chord={pin||current} full={false}/>}</aside></div>}</>}
- {!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
- <audio hidden ref={audio}/>{file&&<PlayBar {...{player,file,seek}}/>}
+ {!training&&!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
+ <audio hidden ref={audio}/>{file&&!training&&<PlayBar {...{player,file,seek}}/>}
  {full&&<dialog open><button onClick={closeDictionary}>סגירה ×</button><Lab sol={sol} light={light} chord="" full/></dialog>}
  </main>
 }

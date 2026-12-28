@@ -45,7 +45,7 @@ function Frames({lv,beat,rows,time}:{lv:any,beat:any,rows:Segment[],time:number}
  <p dir="ltr">LV-Chordia · {lv.dictionary} · {lv.sampleRate} Hz<br/>{lv.frames} frames × {(lv.frameDurationSeconds*1000).toFixed(3)} ms · {lv.analyzedDurationSeconds.toFixed(3)} s<br/>{beat&&'Beat This! · '+beat.fps+' fps · '+beat.durationSeconds.toFixed(3)+' s'}</p>
  </>
 }
-export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,player,busy,refresh}:any){
+export function Details({annotations,file,tags,rows,raw,grid,shift,simple,sol,override,player,busy,refresh}:any){
  const [format,choose]=useState('json')
  const [technical,expand]=useState(false)
  const durations=new Map<string,number>()
@@ -56,7 +56,7 @@ export function Details({file,tags,rows,raw,grid,shift,simple,sol,override,playe
  if(grid)metrics.push(['קצב',grid.bpm?'≈ '+grid.bpm+' BPM':'—'],[override?'משקל ידני':'משקל משוער',meterText(grid)],['תיבות',grid.bars.length||'—'])
  function save(){
   const original=raw&&{beats:raw.beats,downbeats:raw.downbeats,duration:raw.duration}
-  void saveText(file.name+'.'+format,serialize(format,file.name,rows,shift,simple,grid?{...grid,manual:!!override,original}:undefined))
+  void saveText(file.name+'.'+format,serialize(format,file.name,rows,shift,simple,grid?{...grid,manual:!!override,original}:undefined,annotations))
  }
  return <div className="songDetails">
  <h3>{tags.title||file.name}</h3><p>{[tags.artist,tags.album].filter(Boolean).join(' · ')}</p>
