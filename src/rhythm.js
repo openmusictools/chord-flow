@@ -1,4 +1,4 @@
-import {inferMeter,regroup} from './meter.js'
+import {inferMeter,regroup,meterRuns} from './meter.js'
 export const legacyRhythmVersion='beat-this-small0-74b5d843-dbn-v1'
 export const rhythmVersion='beat-this-small0-74b5d843-dbn-v2-accents'
 export function validRhythm(r){
@@ -15,16 +15,21 @@ export function rhythmGrid(raw,override=0,first=null){
  let beats=raw.beats.filter(t=>t<raw.duration-.06)
  const starts=new Set(raw.downbeats)
  const indices=beats.flatMap((t,i)=>starts.has(t)?[i]:[])
- const adjusted=regroup(beats,raw.accents,override)
+ const runs=override||first!=null?[]:meterRuns(beats,indices,raw.accents)
+ const adjusted=!runs.length&&regroup(beats,raw.accents,override)
  if(adjusted)beats=adjusted.beats
- const {meter,phase,numerator,denominator}=adjusted??inferMeter(beats,indices,raw.accents,override)
+ const {meter,phase,numerator,denominator}=runs[0]?{...runs[0],phase:runs[0].start}:adjusted||inferMeter(beats,indices,raw.accents,override)
  const anchor=first??phase
- const bars=meter?beats.filter((_,i)=>(i-anchor)%meter===0):[]
+ const times=runs.map(r=>r.time)
+ const bars=runs.length?beats.filter((t,i)=>{
+  const part=runs[Math.max(0,activeIndex(times,t))]
+  return (i-part.start)%part.meter===0
+ }):meter?beats.filter((_,i)=>(i-anchor)%meter===0):[]
  // Median over four-beat spans reduces sensitivity to 20ms frame rounding.
  const span=Math.min(4,beats.length-1)
  const periods=span>=2?beats.slice(span).map((t,i)=>(t-beats[i])/span).sort((a,b)=>a-b):[]
  const bpm=periods.length?Math.round(60/periods[Math.floor(periods.length/2)]):null
- return {beats,bars,bpm,meter,numerator,denominator,beatsPerBar:meter,duration:raw.duration}
+ return {beats,bars,runs,bpm,meter,numerator,denominator,beatsPerBar:meter,duration:raw.duration}
 }
 export function activeIndex(times,t){
  let lo=0,hi=times.length

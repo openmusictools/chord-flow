@@ -105,3 +105,20 @@ export function regroup(beats,accents,override){
  const size=override?(ternary?override/3:override):pattern.size
  return {beats:times,meter:size,phase:pattern.phase,numerator:ternary?size*3:size,denominator:ternary?8:4}
 }
+
+// Only accept consecutive runs of three or more equally spaced downbeats.
+export function meterRuns(beats,indices,accents){
+ const runs=[]
+ for(let j=0;j+1<indices.length;j++){
+  const size=indices[j+1]-indices[j]
+  if(runs.at(-1)?.size===size)runs.at(-1).count++
+  else runs.push({start:indices[j],size,count:1})
+ }
+ const stable=runs.filter(r=>lengths.includes(r.size)&&r.count>=3)
+ if(new Set(stable.map(r=>r.size)).size<2)return []
+ return stable.map(({start,size},i)=>{
+  const stop=stable[i+1]?.start??beats.length
+  const split=accents?subdivision(accents.slice(start*6,stop*6),beats.slice(start,stop),size):0
+  return {start,time:beats[start],meter:size,numerator:split===3?3*size:split===2?size:0,denominator:split===3?8:split===2?4:0}
+ })
+}

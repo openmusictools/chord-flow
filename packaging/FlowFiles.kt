@@ -59,10 +59,13 @@ class FlowFiles(private val host: MainActivity) {
         intent.data=null
         web?.evaluateJavascript("window.dispatchEvent(new Event('flow-open'))",null)
     }
+    private var sharePDF=false
     private var saving: Pair<String,(Any)->Unit>? = null
     fun saved(uri: Uri?) {
         val (text,reply)=saving ?: return
         saving=null
+        val share=sharePDF
+        sharePDF=false
         if(uri==null){reply("cancelled");return}
         pool.execute {
             val result:Any=try {
@@ -70,7 +73,18 @@ class FlowFiles(private val host: MainActivity) {
                 cr.openOutputStream(uri,"wt")!!.bufferedWriter(Charsets.UTF_8).use {it.write(text)}
                 "saved"
             }catch(e:Exception){false}
-            host.runOnUiThread {reply(result)}
+            host.runOnUiThread {
+                if(share&&result=="saved")runCatching{
+                    val send=Intent(Intent.ACTION_SEND).apply{
+                        type="application/pdf"
+                        putExtra(Intent.EXTRA_STREAM,uri)
+                        clipData=ClipData.newRawUri("PDF",uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    host.startActivity(Intent.createChooser(send,"שיתוף PDF"))
+                }
+                reply(result)
+            }
         }
     }
     fun picked(data: Intent?){
@@ -133,6 +147,28 @@ class FlowFiles(private val host: MainActivity) {
         val id=if(kind=="item")100+(android.os.SystemClock.elapsedRealtime()%100000000).toInt() else 2
         nm.notify(id,b.setSmallIcon(android.R.drawable.ic_media_play).setContentIntent(open)
             .setContentTitle(name).setContentText(text).setAutoCancel(true).build())
+    }
+    private fun printPDF(name:String,text:String){
+        require(text.startsWith("%PDF-"))
+        val manager=host.getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
+        manager.print(name,object:android.print.PrintDocumentAdapter(){
+            override fun onLayout(old:android.print.PrintAttributes?,newAttrs:android.print.PrintAttributes,
+                cancel:android.os.CancellationSignal,callback:LayoutResultCallback,extras:android.os.Bundle?){
+                if(cancel.isCanceled)callback.onLayoutCancelled()
+                else callback.onLayoutFinished(android.print.PrintDocumentInfo.Builder(name)
+                    .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(),old!=newAttrs)
+            }
+            override fun onWrite(ranges:Array<out android.print.PageRange>,fd:android.os.ParcelFileDescriptor,
+                cancel:android.os.CancellationSignal,callback:WriteResultCallback){
+                pool.execute{
+                    try{
+                        android.os.ParcelFileDescriptor.AutoCloseOutputStream(fd).use{it.write(text.toByteArray(Charsets.US_ASCII))}
+                        if(cancel.isCanceled)callback.onWriteCancelled()
+                        else callback.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
+                    }catch(e:Exception){callback.onWriteFailed("ההדפסה נכשלה")}
+                }
+            }
+        },null)
     }
     fun attach(view:WebView){
         web=view
@@ -225,12 +261,19 @@ class FlowFiles(private val host: MainActivity) {
                     "save" -> {
                         check(saving==null)
                         val name=q.getString("name")
+                        if(q.optString("pdfAction")=="print"){
+                            printPDF(name,q.getString("text"))
+                            reply(true)
+                            return@addWebMessageListener
+                        }
+                        sharePDF=q.optString("pdfAction")=="share"&&name.endsWith(".pdf")
                         saving=q.getString("text") to ::reply
                         try {
                             host.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                                 addCategory(Intent.CATEGORY_OPENABLE)
                                 type=when(name.substringAfterLast('.')){
                                     "json"->"application/json"
+                                    "pdf"->"application/pdf"
                                     "csv"->"text/csv"
                                     "txt"->"text/plain"
                                     else->"application/octet-stream"

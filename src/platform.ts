@@ -116,3 +116,14 @@ export async function displayLock(){
  const lock=await navigator.wakeLock.request('screen')
  return ()=>{void lock.release()}
 }
+
+export async function sendSheet(name:string,text:string,mode:string){
+ if(mobile)return call('save',{name:name.replace(/[\\/:*?"<>|]/g,'_'),text,pdfAction:mode})
+ const url=URL.createObjectURL(new Blob([text],{type:'application/pdf'}))
+ const frame=document.createElement('iframe')
+ frame.style.cssText='position:fixed;left:-100vw;width:1px;height:1px;opacity:0;pointer-events:none'
+ frame.onload=()=>{try{frame.contentWindow!.print()}catch{void saveText(name,text)}}
+ frame.src=url
+ document.body.append(frame)
+ setTimeout(()=>{frame.remove();URL.revokeObjectURL(url)},120000)
+}

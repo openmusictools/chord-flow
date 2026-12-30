@@ -1,3 +1,4 @@
+import {Sheet} from './Sheet'
 import {meterText} from './meter.js'
 import React,{useState} from 'react'
 import {estimate,label,notation,type Segment} from './music'
@@ -45,22 +46,24 @@ function Frames({lv,beat,rows,time}:{lv:any,beat:any,rows:Segment[],time:number}
  <p dir="ltr">LV-Chordia · {lv.dictionary} · {lv.sampleRate} Hz<br/>{lv.frames} frames × {(lv.frameDurationSeconds*1000).toFixed(3)} ms · {lv.analyzedDurationSeconds.toFixed(3)} s<br/>{beat&&'Beat This! · '+beat.fps+' fps · '+beat.durationSeconds.toFixed(3)+' s'}</p>
  </>
 }
-export function Details({annotations,file,tags,rows,raw,grid,shift,simple,sol,override,player,busy,refresh}:any){
+export function Details({source,parts,guitar,audioShift,changesPanel,annotations,file,tags,rows,raw,grid,shift,simple,sol,override,player,busy,refresh}:any){
  const [format,choose]=useState('json')
  const [technical,expand]=useState(false)
  const durations=new Map<string,number>()
  for(const [a,b,c] of rows)if(c!=='N')durations.set(c,(durations.get(c)||0)+b-a)
  const lv=rows.detail
  const length=lv?.durationSeconds??raw?.duration??rows[rows.length-1][1]
- const metrics=[['משך',Math.floor(length/60)+':'+String(Math.floor(length%60)).padStart(2,'0')],['סולם משוער',estimate(rows,0)],['אקורדים',durations.size]]
+ const metrics=[['משך',Math.floor(length/60)+':'+String(Math.floor(length%60)).padStart(2,'0')],[annotations?.source?'סולם מקור מתוקן':'סולם משוער',source],['אקורדים',durations.size]]
  if(grid)metrics.push(['קצב',grid.bpm?'≈ '+grid.bpm+' BPM':'—'],[override?'משקל ידני':'משקל משוער',meterText(grid)],['תיבות',grid.bars.length||'—'])
  function save(){
   const original=raw&&{beats:raw.beats,downbeats:raw.downbeats,duration:raw.duration}
-  void saveText(file.name+'.'+format,serialize(format,file.name,rows,shift,simple,grid?{...grid,manual:!!override,original}:undefined,annotations))
+  void saveText(file.name+'.'+format,serialize(format,file.name,rows,shift,simple,grid?{...grid,manual:!!override,original,parts}:undefined,annotations))
  }
  return <div className="songDetails">
  <h3>{tags.title||file.name}</h3><p>{[tags.artist,tags.album].filter(Boolean).join(' · ')}</p>
  <div className="metrics">{metrics.map(([k,v])=><div key={k}><small>{k}</small><strong dir="ltr">{v}</strong></div>)}</div>
+ {changesPanel}
+ {grid?.bars.length>0&&<Sheet {...{file,grid,rows,parts,annotations,source,simple,guitar,audioShift}}/>}
  <nav><select aria-label="פורמט ייצוא" value={format} onChange={e=>choose(e.target.value)}>{['json','csv','txt','lab'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select>
  <button className="primary" onClick={save}>ייצוא</button></nav>
  {raw&&!raw.accents&&!busy&&<button onClick={refresh}>ניתוח מחדש לזיהוי חלוקת הפעימות</button>}

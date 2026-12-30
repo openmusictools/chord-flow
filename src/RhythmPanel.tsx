@@ -1,3 +1,4 @@
+import {atTime,measures,linesOf} from './sections.js'
 import {Choices} from './ChordPicker'
 import {meterText} from './meter.js'
 import {LocalPlayer,type PlayerRef} from './Player'
@@ -5,13 +6,13 @@ import React,{useMemo,useEffect,useRef} from 'react'
 import {activeIndex,beatCells,degree} from './rhythm.js'
 import {notation,label,estimate,rootIndex,type Segment} from './music'
 
-type Props={quiz?:{start:number,until:number},target:string,words:any,write:any,
+type Props={parts?:any[],quiz?:{start:number,until:number},target:string,words:any,write:any,
  degrees:boolean,player:PlayerRef,edit:(e:Segment)=>void,
- grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number,numerator:number,denominator:number}|null,
+ grid:{runs?:any[],beats:number[],bars:number[],duration:number,bpm:number|null,meter:number,numerator:number,denominator:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
-export default function Rhythm({quiz,target,words,write,grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
+export default function Rhythm({parts,quiz,target,words,write,grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
  const [selected,select]=React.useState<{a:number,b:number,c:string,start:number,end:number,count:number}>()
  const timer=useRef(0),pressed=useRef(false)
  function cancel(){clearTimeout(timer.current)}
@@ -28,19 +29,28 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
  const rail=useRef<HTMLDivElement>(null)
  const [width,resize]=React.useState(300)
  const meter=grid?.meter||1
- const columns=meter*Math.max(1,Math.min(meter===1?16:4,Math.floor(width/(meter*66))))
+ const columns=Math.max(meter,Math.min(16,Math.floor(width/60)))
+ const signature=grid?.runs?.length?atTime(grid.runs,time):grid
  const cells=useMemo(()=>{
-  const key=degrees?target:''
+
   return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>{
    const masked=quiz&&c!=='N'&&(b>quiz.until+1e-6||a<quiz.start-1e-6)
    if(masked)return {a,b,c:'?',name:'?',number:degrees?'?':''}
-   return {a,b,c,name:label(c,shift,simple),number:degrees?degree(key,rootIndex(c,shift)):''}
+   const part=parts?atTime(parts,a):{target,shift}
+   return {a,b,c,name:label(c,part.shift,simple),number:degrees?degree(part.target,rootIndex(c,part.shift)):''}
   })
- },[rows,grid,shift,simple,degrees,target,quiz?.start,quiz?.until])
- const first=grid?.bars.length?grid.beats.indexOf(grid.bars[0])%meter:0
- const padding=(meter-first)%meter
- const lines=useMemo(()=>Array.from({length:Math.ceil((padding+cells.length)/columns)},(_,i)=>
-  Array.from({length:columns},(_,j)=>i*columns+j-padding)),[cells,columns,padding])
+ },[parts,rows,grid,shift,simple,degrees,target,quiz?.start,quiz?.until])
+ const bars=useMemo(()=>measures(grid,cells.length),[grid,cells.length])
+ const starts=useMemo(()=>new Map(bars.map(b=>[b[0],b.length])),[bars])
+ const marks=useMemo(()=>{
+  const map=new Map<number,string>()
+  if(grid&&parts)for(const part of parts.slice(1)){
+   const i=grid.beats.indexOf(part.time)
+   map.set(i,'↗ '+part.target)
+  }
+  return map
+ },[grid,parts])
+ const lines=useMemo(()=>linesOf(bars,columns),[bars,columns])
  const active=grid?.beats.length?activeIndex(grid.beats,time):index
  useEffect(()=>{
   const el=rail.current!
@@ -90,21 +100,23 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
  {grid&&!quiz&&<div className="rhythm">{grid.bpm?<nav aria-label="קצב ומשקל">
   <b dir="ltr">≈ {grid.bpm} BPM</b>
   <select aria-label="משקל" value={override} onChange={e=>setMeter(Number(e.target.value))}>
-   <option value="0">{override?'משקל אוטומטי':(grid.denominator?'משקל משוער ':'')+meterText(grid)}</option>
+   <option value="0">{override?'משקל אוטומטי':(signature.denominator?'משקל משוער ':'')+meterText(signature)}</option>
    {[2,3,4,5,7].map(n=><option key={n} value={n}>{n}/4</option>)}
    {[6,9,12].map(n=><option key={n} value={n}>{n}/8</option>)}
   </select>
   {!!override&&<button onClick={()=>setMeter(0)}>איפוס</button>}
- {grid.denominator===8&&<small>{grid.meter} פעימות בתיבה · 3 שמיניות בפעימה</small>}
+ {signature.denominator===8&&<small>{signature.meter} פעימות בתיבה · 3 שמיניות בפעימה</small>}
  </nav>:<span>לא זוהו מספיק פעימות להערכת הקצב</span>}</div>}
- {selected&&<Choices {...selected} shift={shift} lv={(rows as any).detail} finish={e=>{select(undefined);if(e)edit(e)}}/>}
+ {selected&&<Choices {...selected} shift={parts?atTime(parts,selected.a).shift:shift} lv={(rows as any).detail} finish={e=>{select(undefined);if(e)edit(e)}}/>}
  <div className="track score" ref={rail} dir="ltr">
  <table aria-label={grid?.beats.length?'טבלת פעימות':'אקורדים לפי סדר הנגינה'}><tbody>{lines.map((line,r)=>
-  <React.Fragment key={r}><tr>{line.map((k,j)=>{
+  <React.Fragment key={r}>
+ {line.some(i=>marks.has(i))&&<tr>{line.filter(i=>starts.has(i)).map(i=><td key={i} colSpan={starts.get(i)} className="changeBar">{marks.get(i)}</td>)}</tr>}
+ <tr>{line.map((k,j)=>{
    const cell=cells[k]
    if(!cell)return <td key={j}/>
-   const repeat=cell.c!=="?"&&cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.c===cell.c
-   return <td key={j} className={j&&meter>1&&j%meter===0?'measure':''}>
+   const repeat=cell.c!=="?"&&cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.name===cell.name
+   return <td key={j} className={j&&starts.has(k)?'measure':''}>
    <button className="chord" aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b} onPointerDown={e=>{
      if(quiz)return
      cancel();pressed.current=false
@@ -118,8 +130,8 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
    <span style={{fontSize:Math.min(22,Math.max(9,width/columns/Math.max(3,cell.name.replace(/[\u2067\u2069]/g,'').length)*1.23))}}>{repeat?'/':cell.name}</span>
    </button></td>
   })}</tr>
- {words&&grid?.bars.length>0&&<tr>{line.filter((_,j)=>j%meter===0).map(i=>{
+ {words&&grid?.bars.length>0&&<tr>{line.filter(i=>starts.has(i)).map(i=>{
   const k=String(Math.round(1000*(cells[Math.max(0,i)]?.a||0)))
-  return <td className="word2" key={i} colSpan={meter}>{i<cells.length&&<input dir="auto" aria-label="מילים לתיבה" placeholder="מילים…" value={words[k]||''} onChange={e=>write(k,e.target.value)}/>}</td>
+  return <td className="word2" key={i} colSpan={starts.get(i)}>{i<cells.length&&<input dir="auto" aria-label="מילים לתיבה" placeholder="מילים…" value={words[k]||''} onChange={e=>write(k,e.target.value)}/>}</td>
  })}</tr>}</React.Fragment>)}</tbody></table></div></>
 }

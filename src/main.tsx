@@ -1,3 +1,7 @@
+import {assess} from './music'
+import {centres,sections,atTime} from './sections.js'
+import {Changes} from './Changes'
+import {Keyboard} from './Keyboard'
 import {Guitar} from './Guitar'
 import {Setup,Source,defaults} from './Setup'
 import {preferred,move} from './preference.js'
@@ -23,7 +27,7 @@ import './style.css'
 import {Transport} from './Transport'
 import {Details} from './Details'
 
-function Lab({chord,full,light,sol}:{chord:string,full:boolean,light:boolean,sol:boolean}){
+function PianoLab({chord,full,light,sol}:{chord:string,full:boolean,light:boolean,sol:boolean}){
  const initial=useRef(chord)
  const frame=useRef<HTMLIFrameElement>(null)
  function sync(){
@@ -48,6 +52,9 @@ function Lab({chord,full,light,sol}:{chord:string,full:boolean,light:boolean,sol
  }
  useEffect(sync,[chord,light,sol])
  return <iframe ref={frame} title="מילון אקורדים" src={"./lab/index.html?c="+encodeURIComponent(initial.current)+'&sol='+(sol?1:0)} onLoad={sync}/>
+}
+function Lab(props:any){
+ return !props.full&&props.chord.includes('/')?<Keyboard name={props.chord}/>:<PianoLab {...props}/>
 }
 function App(){
  const [sol,change]=useState(localStorage.getItem('notation')==='sol')
@@ -92,6 +99,8 @@ function App(){
  const pos=activeIndex(starts,time)
  const index=pos>=0&&time<rows[pos][1]?pos:-1
  useDisplay(!!rows.length)
+ const [held,hold]=useState('')
+ const earlyKey=useRef('')
  const [preview,draft]=useState<Segment[]>([])
  const [practiceNote,note]=useState('')
  const [training,train]=useState(false)
@@ -117,14 +126,23 @@ function App(){
   try{localStorage.setItem(songId,JSON.stringify({...song,...fields}));refreshSong(v=>v+1);lock('')}
   catch{alert('לא ניתן לשמור את השינויים במכשיר')}
  }
- const source=React.useMemo(()=>song.source||estimate(rows,0),[song,rows])
+ const analysis=React.useMemo(()=>assess(rows),[rows])
+ const detected=React.useMemo(()=>centres(rows,grid,song.source),[rows,grid,song.source])
+ const fullKey=detected[0]?.key||analysis.key
+ const source=song.source||held||fullKey
+ const changes=React.useMemo(()=>[{time:0,key:source},...(grid?.bars.length?(song.changes||detected).filter(c=>c.time>0&&grid.bars.includes(c.time)):[])],[song.changes,grid,detected,source])
  const instrument=prefs.instrument
  const guitar=instrument==='guitar'
  const automatic=preferred(source,prefs,audioShift)
  const shift=training?0:song[instrument]??automatic
  const transpose=(n:number)=>save({[instrument]:n})
- const target=move(source,shift)
- const display=(i:number)=>label(rows[i]?.[2]||'N',shift,simple)
+ const align=!!song.align&&(!guitar||audioShift)&&!training
+ const parts=React.useMemo(()=>sections(changes,source,shift,align),[changes,source,shift,align])
+ const local=atTime(parts,time)
+ const step=local.shift
+ const target=local.target
+ const nextPart=parts[parts.indexOf(local)+1]
+ const display=(i:number)=>label(rows[i]?.[2]||'N',atTime(parts,rows[i]?.[0]??time).shift,simple)
  const [degrees,setDegrees]=useState(localStorage.degrees==='yes')
  const [collapsed,collapse]=useState(localStorage.collapsed==='yes')
  const current=collapsed?'':display(index)
@@ -133,7 +151,7 @@ function App(){
  const [limited,markLimited]=useState(false)
  async function load(f?:File,compact=false,retry=false,refresh=false){
   if(!f)return
-  draft([]);note('')
+  draft([]);note('');hold('');earlyKey.current=''
   returnTo.current=''
   let started=false
   job.current?.abort()
@@ -157,7 +175,8 @@ function App(){
    if(absent.length)throw Error('יש לעדכן את הדפדפן או Android System WebView · '+absent.join(', '))
    update('בודק ניתוחים שמורים…')
    const result=await analyze(f,signal,update,rows=>{
-    if(!signal.aborted){set(rows);markLimited(compact)}
+    if(!signal.aborted){if(earlyKey.current&&earlyKey.current!=='—'&&player.current&&!player.current.paused)hold(earlyKey.current)
+     set(rows);markLimited(compact)}
    },compact,retry?chordKey.current:'',key=>{if(!signal.aborted){
      chordKey.current=key
      try{
@@ -170,7 +189,7 @@ function App(){
    error=>{if(!signal.aborted)warn(error)},()=>cached=true,refresh,()=>{
     signal.throwIfAborted()
     if(!started){started=true;foregroundAnalysis(true)}
-   },prefs.quick&&!retry&&!refresh?early=>{if(!signal.aborted)draft(early)}:undefined)
+   },prefs.quick&&!retry&&!refresh?early=>{if(!signal.aborted){earlyKey.current=estimate(early,0);draft(early)}}:undefined)
    if(!signal.aborted){if(nativeFiles&&!nativeQueue&&!cached)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');msg('');setRaw(result);if(compact)markLimited(true)}
   }catch(e){
    if(job.current!==controller)return
@@ -178,7 +197,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report([nativeEngine?'Chord Flow 2.0.0-beta.2 · App':'Chord Flow 2.0.0-beta.2 · Web',navigator.userAgent,
+    report([nativeEngine?'Chord Flow 2.0.0-beta.3 · App':'Chord Flow 2.0.0-beta.3 · Web',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))
@@ -266,18 +285,18 @@ function App(){
   let active=true
   function fail(){if(active){enableAudio(false);pitchWarning(true)}}
   p.addEventListener('pitchError',fail)
-  if(!(p instanceof LocalPlayer)||audioShift||shift!==0||localStorage.pitchWarning)
-    void changePitch(p,audioShift?shift:0).catch(fail)
+  if(!(p instanceof LocalPlayer)||audioShift||step!==0||localStorage.pitchWarning)
+    void changePitch(p,audioShift?step:0).catch(fail)
   return ()=>{active=false;p.removeEventListener('pitchError',fail)}
- },[file,shift,audioShift])
+ },[file,step,audioShift])
  function sound(on:boolean){
   if(on&&!localStorage.pitchWarning){
    if(!confirm('שינוי גובה הצליל מיועד לתרגול ושומר על מהירות השיר. ייתכנו עיוותים בצליל. להפעיל?'))return
    localStorage.pitchWarning='1'
   }
-  localStorage.audioShift=on?'yes':'no';pitchWarning(false);enableAudio(on)
+  localStorage.audioShift=on?'yes':'no';pitchWarning(false);enableAudio(on);return true
  }
- const info=rows.length?<Details annotations={song} {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
+ const info=rows.length?<Details source={source} parts={parts} guitar={guitar} audioShift={audioShift} changesPanel={<Changes {...{changes,player,grid,save}} manual={!!song.changes}/>} annotations={song} {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
  const sync=React.useCallback((t:number)=>seek(old=>{
    if(player.current?.paused||activeIndex(starts,t)!==activeIndex(starts,old))return t
    if(grid&&activeIndex(grid.beats,t)!==activeIndex(grid.beats,old))return t
@@ -302,7 +321,7 @@ function App(){
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
  <nav dir="ltr">{Array.from(new Set(preview.map(r=>r[2]))).sort((a,b)=>preview.filter(r=>r[2]===b).length-preview.filter(r=>r[2]===a).length).slice(0,6).map(c=><button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</button>)}</nav>
- {practiceNote&&(guitar?<Guitar name={practiceNote}/>:<Lab chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
+ {practiceNote&&(guitar?<Guitar key={practiceNote} name={practiceNote}/>:<Lab chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
  {failure&&<details><summary>פרטי התקלה</summary><pre dir="ltr">{failure}</pre>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת דוח אבחון</button></details>}
  {storage&&<details><summary>הניתוח זמין · בעיה במטמון המקומי</summary><pre>{storage}</pre></details>}
@@ -311,18 +330,30 @@ function App(){
  <button onClick={()=>load(file,true,!!rows.length)}>ניסיון במקטעים (עשוי להשפיע על הדיוק)</button></nav>}
  {limited&&<small>ניתוח במקטעים · ייתכנו שינויים בזיהוי</small>}
  {training&&grid?.bars.length?<Training {...{rows,player,grid,source,degrees,time,override}} close={()=>train(false)}/>:!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
- <nav className="options">{shift!==0&&<>סולם יעד <b dir="ltr">{target}</b></>}
- {song.source?'סולם מקור מתוקן':shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{source}</b>
+ <nav className="options">{step!==0&&<>סולם יעד <b dir="ltr">{target}</b></>}
+ {song.source?'סולם מקור מתוקן':shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{local.key}</b>
+ {!song.source&&analysis.weak&&<small>רמת ביטחון נמוכה</small>}
+ {!song.source&&held&&held!==fullKey&&fullKey!=='—'&&<button onClick={()=>hold('')}>עדכון לסולם מהניתוח המלא · <bdi>{fullKey}</bdi></button>}
+ {guitar&&!audioShift&&song[instrument]==null&&!automatic&&preferred(source,prefs,true)!==0&&<small>אין סולם מועדף בטווח הקאפו שנבחר. סולם המקור נשמר.</small>}
  <Keys source={source} rows={rows} shift={shift} change={transpose}/>
  <button onClick={()=>toggle(!simple)}>{simple?'פשוט':'מלא'}</button>
 </nav>
- <Source source={source} manual={song.source} save={(key:string)=>save({source:key,[instrument]:shift})}/>
+ {parts.length>1&&<label className="soundShift"><input type="checkbox" checked={align} onChange={e=>{
+  if(e.target.checked&&guitar&&!audioShift&&!sound(true))return
+  save({align:e.target.checked})
+ }}/> נגינה בסולם אחיד {guitar?'· עם התאמת השמע':''}</label>}
+ {align&&!audioShift&&nextPart&&<small>במעבר הבא ב־{nextPart.time.toFixed(1)} שנ׳ כוונן ל־<bdi>{nextPart.shift<0?'+':''}{-nextPart.shift}</bdi></small>}
+ <Source source={source} manual={song.source} save={(key:string)=>{
+  hold('')
+  const next=preferred(key||fullKey,prefs,audioShift)
+  save({source:key,[instrument]:next!==shift&&confirm('להתאים מחדש את סולם היעד לפי ההעדפות?')?next:shift})
+ }}/>
  {song[instrument]!=null&&<button onClick={()=>save({[instrument]:undefined})}>חזרה להתאמה אוטומטית</button>}
- {shift!==0&&!audioShift&&<p>{guitar?'קאפו בסריג '+((12-shift)%12):<>כוונן טרנספוזיציה ל־<bdi dir="ltr">{shift<0?'+':''}{-shift}</bdi></>}</p>}
- {shift!==0&&<label className="soundShift"><input type="checkbox" role="switch" checked={audioShift} onChange={e=>sound(e.target.checked)}/> שינוי גובה השמע עם הסולם</label>}
+ {step!==0&&!audioShift&&<p>{guitar?'קאפו בסריג '+((12-step)%12):<>כוונן טרנספוזיציה ל־<bdi dir="ltr">{step<0?'+':''}{-step}</bdi></>}</p>}
+ {(shift!==0||parts.length>1||audioShift)&&<label className="soundShift"><input type="checkbox" role="switch" checked={audioShift} onChange={e=>sound(e.target.checked)}/> שינוי גובה השמע עם הסולם</label>}
  {pitchError&&<p role="alert">שינוי גובה השמע אינו זמין במכשיר זה.</p>}
  <Tip id="grid">לחצו על משבצת כדי לדלג אליה. לחיצה ארוכה מאפשרת לתקן אקורד. לשינוי סולם לחצו על המספר בין מינוס לפלוס.</Tip>
- <Rhythm target={target} words={prefs.lyrics?song.words||{}:null} write={(k:string,v:string)=>save({words:{...song.words,[k]:v}})} key={chordKey.current} edit={e=>saveEdits([...edits,e])} {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,player}}
+ <Rhythm parts={parts} target={move(source,shift)} words={prefs.lyrics?song.words||{}:null} write={(k:string,v:string)=>save({words:{...song.words,[k]:v}})} key={chordKey.current} edit={e=>saveEdits([...edits,e])} {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,player}}
  jump={t=>{player.current!.currentTime=t+0.0001;seek(t+0.0001)}}/>
  <p className="accuracy">ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
  <aside><nav>{!collapsed&&<button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>}

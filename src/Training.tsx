@@ -72,8 +72,8 @@ export function Training({rows,player,grid,source,close,degrees,time,override}:a
   if(!row)return
   let timer
   const pre=grid.bars.filter(t=>t<=row[0])
-  const length=grid.bars.length>1?grid.bars[1]-grid.bars[0]:grid.duration
-  if(round||questions[0]===row)p.currentTime=Math.max(0,row[0]-(pre.length>1?pre.at(-1)-pre.at(-2):length))
+  const length=(grid.bars[1]??grid.duration)-(grid.bars[0]??0)
+  if(round||questions[0]===row)p.currentTime=pre.length<2?0:Math.max(0,row[0]-(pre.at(-1)-pre.at(-2)||length))
   else if(p.currentTime<row[0]-.1||p.currentTime>=row[1])p.currentTime=row[0]
   Promise.resolve(p.play()).catch(()=>say('לחצו להשמעה חוזרת'))
   const interval=setInterval(()=>{

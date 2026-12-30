@@ -1,3 +1,4 @@
+import {keys as tonalKeys} from './preference.js'
 import {validRhythm,rhythmVersion,legacyRhythmVersion} from './rhythm.js'
 // Bump only for changes to inference, preprocessing, or raw output semantics.
 export const version = 'lv-91f77c5f-onnx-30ca3b29-pcm-v1'
@@ -121,14 +122,37 @@ export async function exportLibrary(){
     units.push({engine,version:1,data})
    }
   }
-  return {digest,name,units}
+  const extras={}
+  for(const prefix of ['flow2:','beat-edits:']){
+   try{
+    const value=JSON.parse(globalThis.localStorage?.getItem(prefix+digest)||'null')
+    if(value)extras[prefix]=value
+   }catch{}
+  }
+  return {digest,name,units,...(Object.keys(extras).length?{extras}:{})}
  }))}))
 }
 export async function importLibrary(doc){
  const invalid=()=>{throw Error('קובץ ניתוחים לא תקין או גרסה לא נתמכת')}
  if(doc?.format!=='flow-1'||!Array.isArray(doc.songs))invalid()
- const entries=[]
- for(const {digest,name,units} of doc.songs){
+ const entries=[],personal=[]
+ for(const {digest,name,units,extras} of doc.songs){
+  const sec=t=>Number.isFinite(t)&&t>=0
+  const song=extras?.['flow2:'],edits=extras?.['beat-edits:']
+  if(song){
+   if(typeof song!=='object'||Array.isArray(song))invalid()
+   const {source,words,changes,piano,guitar,align}=song
+   if(source!==undefined&&!tonalKeys.includes(source))invalid()
+   if([piano,guitar].some(n=>n!==undefined&&(!Number.isInteger(n)||Math.abs(n)>12)))invalid()
+   if(align!==undefined&&typeof align!=='boolean')invalid()
+   if(words!==undefined&&(!words||typeof words!=='object'||Array.isArray(words)||Object.entries(words).some(([k,v])=>!/^\d+$/.test(k)||typeof v!=='string')))invalid()
+   if(changes!==undefined&&(!Array.isArray(changes)||changes.some((c,i)=>!c||!sec(c.time)||!tonalKeys.includes(c.key)||i&&c.time<=changes[i-1].time)))invalid()
+   personal.push(['flow2:'+digest,{source,words,changes,piano,guitar,align}])
+  }
+  if(edits){
+   if(!Array.isArray(edits)||edits.some(r=>!Array.isArray(r)||r.length!==3||!sec(r[0])||!sec(r[1])||r[0]>=r[1]||typeof r[2]!=='string'||!/^[-A-Za-z0-9:#/(),+*.]{1,64}$/.test(r[2])))invalid()
+   personal.push(['beat-edits:'+digest,edits])
+  }
   if(!/^[a-f0-9]{64}$/.test(digest)||typeof name!=='string'||!Array.isArray(units)||!units.length)invalid()
   for(const unit of units){
    const i=engines.indexOf(unit.engine)
@@ -146,6 +170,9 @@ export async function importLibrary(doc){
    req.onsuccess=()=>{if(!req.result)s.put(data,key)}
   }
  }))
+ for(const [k,v] of personal){
+  if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(v))
+ }
 }
 
 // Persist the native service's completed work under the same content key.

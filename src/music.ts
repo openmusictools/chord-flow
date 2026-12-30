@@ -12,21 +12,35 @@ export function label(raw:string,offset=0,simple=false){
  const note=(n:number)=>notes[(i+offset+n+24)%12]
  return note(0)+(simple?suffix.match(/^(dim|aug|sus[24]|m(?!aj))/)?.[0]||'':suffix+(step?'/'+note(step):''))
 }
-export function estimate(rows:Segment[],offset:number){
+export function estimate(rows:Segment[],offset:number){return assess(rows,offset).key}
+export function assess(rows:Segment[],offset=0){
+ const weight=Array(24).fill(0)
+ let last=-1,total=0,events=0
  const bins=notes.map(()=>0)
  for(const [start,end,c] of rows){
  const [root,q]=c.split(':')
  const i=pitch(root)
  if(i<0)continue
- for(const n of [0,q?.startsWith('min')?3:4,7]) bins[(i+n)%12]+=end-start
+ const minor=q?.startsWith('min')
+ const duration=end-start
+ const idx=i+(minor?12:0)
+ weight[idx]+=duration*.24
+ if(last===(i+7)%12)weight[idx]+=.52*Math.min(3,duration)
+ if(last===-1)weight[idx]+=.18*Math.min(3,duration)
+ last=idx;total+=duration;events++
+ const third=minor||q?.includes('dim')?3:q?.startsWith('sus4')?5:q?.startsWith('sus2')?2:4
+ for(const n of [0,third,q?.includes('dim')?6:q==='aug'?8:7]) bins[(i+n)%12]+=duration
  }
- if(!bins.some(Boolean))return '—'
+ if(!total)return {key:'—',weak:true,margin:0}
+ weight[last]+=Math.min(total*.12,2)
  const profiles=[[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17]]
- return profiles.flatMap((p,m)=>{
+ const ranking=profiles.flatMap((p,m)=>{
  const avg=p.reduce((a,b)=>a+b)/12
  const norm=Math.sqrt(p.reduce((s,x)=>s+(x-avg)**2,0))
- return notes.map((_,i)=>({key:notes[(i+offset+12)%12]+(m?'m':''),score:p.reduce((s,x,j)=>s+(x-avg)*bins[(i+j)%12],0)/norm}))
- }).sort((a,b)=>b.score-a.score)[0].key
+ return notes.map((_,i)=>({key:notes[(i+offset+12)%12]+(m?'m':''),score:weight[i+12*m]+p.reduce((s,x,j)=>s+(x-avg)*bins[(i+j)%12],0)/norm}))
+ }).sort((a,b)=>b.score-a.score)
+ const margin=(ranking[0].score-ranking[1].score)/total
+ return {key:ranking[0].key,weak:events<2||margin<.09,margin}
 }
 
 export function notation(value:string,sol:boolean){
