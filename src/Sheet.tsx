@@ -25,7 +25,7 @@ function documentPDF(images:string[]){
  })
  return out+'xref\n0 '+(objects.length+1)+'\n'+table+'trailer\n<< /Root 1 0 R /Size '+(objects.length+1)+' >>\nstartxref\n'+out.length+'\n%%EOF\n'
 }
-async function sheet({file,grid,rows,parts,annotations,source,simple,guitar,audioShift}:any,opts:any){
+async function sheet({left,file,grid,rows,parts,annotations,source,simple,guitar,audioShift}:any,opts:any){
  const logo=new Image()
  logo.src='./flow.svg'
  await Promise.all([document.fonts.ready,logo.decode()])
@@ -87,8 +87,8 @@ async function sheet({file,grid,rows,parts,annotations,source,simple,guitar,audi
     const start=Math.max(...frets)<=5?1:Math.min(...frets.filter(n=>n>0))
     ctx.strokeStyle='#32364b'
     for(let j=0;j<5;j++)for(let k=0;k<5;k++)ctx.strokeRect(x-65+26*j,y+50+26*k,26,26)
-    ctx.fillText(String(start),x-87,y+69)
-    frets.forEach((v,j)=>ctx.fillText(v<0?'×':v===0?'○':'●',x-65+26*j,y+(v<1?37:70+26*(v-start))))
+    ctx.fillText(String(start),left?x+87:x-87,y+69)
+    frets.forEach((v,j)=>ctx.fillText(v<0?'×':v===0?'○':'●',x-65+26*(left?5-j:j),y+(v<1?37:70+26*(v-start))))
    }else if(!guitar&&tones.length){
     tones.forEach((v,j)=>ctx.fillText(pitches[v%12],x,y+35+28*j))
    }else ctx.fillText('אין אצבוע',x,y+70)

@@ -1,3 +1,4 @@
+import Button from '@mui/material/Button'
 import Rhythm from './RhythmPanel'
 import React,{useEffect,useState} from 'react'
 import {night} from './platform'
@@ -137,8 +138,8 @@ export function Training({digest,parts,rows,player,grid,source,close,degrees,ove
  <label>שאלה {q+1} מתוך {questions.length} <progress value={q+Number(solved)} max={questions.length}/></label>
  <Rhythm {...{rows,grid,player,degrees,override}} parts={displayParts} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}
  quiz={{start:row[0],end:row[1],until:position-Number(!solved)}}/>
- <div className="answers2" dir="ltr">{choices.map(c=><button key={q+':'+c} disabled={solved||wrong.includes(c)||clock<row[0]&&!waiting} className={wrong.includes(c)?'miss':solved&&c===row[2]?'hit':''} onClick={()=>answer(c)}>
- {single&&!solved?'חשיפה ללא ניקוד':<>{label(c,offset)}{degrees&&<small> · {degree(atTime(displayParts,row[0]).target,rootIndex(c,offset))}</small>}</>}</button>)}</div>
+ <div className="answers2" dir="ltr">{choices.map(c=><Button variant="outlined" key={q+':'+c} disabled={solved||wrong.includes(c)||clock<row[0]&&!waiting} className={wrong.includes(c)?'miss':solved&&c===row[2]?'hit':''} onClick={()=>answer(c)}>
+ {single&&!solved?'חשיפה ללא ניקוד':<>{label(c,offset)}{degrees&&<small> · {degree(atTime(displayParts,row[0]).target,rootIndex(c,offset))}</small>}</>}</Button>)}</div>
  <nav><span key={q+':'+wrong.length+msg} role="status" className={'answerFeedback '+(solved?'yes':'no')}>{msg}</span><button onClick={replay}>השמע שוב</button></nav></>}
  {!done&&<label><input type="checkbox" role="switch" checked={auto} onChange={e=>toggle(e.target.checked)}/> חזרה אוטומטית</label>}
  </section>

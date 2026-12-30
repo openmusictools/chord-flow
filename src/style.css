@@ -264,3 +264,62 @@ dialog.choices{width:min(92%,420px);height:fit-content;max-height:84vh;overflow:
 .quizResult>div,.quizResult b{display:grid;place-items:center;border-radius:50%;direction:ltr}
 .quizResult>div{width:min(48vw,175px);aspect-ratio:1;margin:0 auto 16px}
 .quizResult b{width:85%;aspect-ratio:1;background:#222039;color:white;font:700 clamp(19px,6vw,32px) var(--mono)}
+
+/* Material surfaces and transport. Keep the existing beat and gesture controls. */
+body{--wave:#554f79;--bg:#141321;--surface:#232235;--line:#39374f;--ink:#f7f4ff;--warm:#231e39}
+body.light{--wave:#ccc5ed;--bg:#f5f4fc;--line:#e9e6f2;--ink:#272340;--accent:#6049d8;--wash:#efebff;--muted:#706982;background-image:radial-gradient(ellipse at right top,#5ee1c322,transparent 45%)}
+main{max-width:1190px;padding-block:18px}
+header{border:0;padding-bottom:16px}
+.brand{gap:10px}
+.brand strong{font:800 24px Arial;letter-spacing:-1px}
+.brand img{width:40px;height:40px}
+.brand small{font-size:12px}
+section,aside,.home{border-radius:26px;box-shadow:0 5px 16px #32246205}
+button.primary,.playbar button:first-child,.track.score .chord[aria-current=true]{background:#624adb}
+.songTitle,.playbar{background:linear-gradient(105deg,#8762ff0a,#ad94ff1a),var(--surface);margin:0;padding:16px 22px}
+.songTitle{border-radius:26px 26px 0 0;justify-content:flex-start}
+.songTitle h2{flex:1;font-size:21px}
+.songTitle:before{content:"";background:url(/flow.svg) center/contain no-repeat;width:42px;height:42px;flex:none}
+.songTitle:not(:has(+.playbar)){border-radius:26px}
+.playbar{padding-top:0;gap:16px;border-radius:0 0 26px 26px;margin-bottom:16px}
+.playbar button:first-child{width:50px;height:50px}
+.playbar .MuiIconButton-root{border-radius:50%}
+.playbar .timeline{position:relative;flex:1;min-width:0;height:44px;display:grid;align-items:center}
+.timeline svg,.timeline input{width:100%;height:100%;margin:0;position:absolute;inset:0}
+.timeline.accents input{opacity:0}
+.timeline:focus-within{outline:2px solid var(--accent);border-radius:12px}
+.nowTitle,.nextChord{display:flex;align-items:center;font-size:17px;font-weight:650;gap:10px;margin:2px 0 14px}
+.nowTitle:before{content:"";display:block;width:9px;height:9px;border-radius:50%;background:#18b69d;box-shadow:0 0 0 5px #18b69d22;margin-inline:5px}
+.nextChord{border-top:1px solid var(--line);padding-top:14px;justify-content:space-between;color:var(--muted);font-size:14px}
+.nextChord bdi{font:700 22px var(--mono);color:var(--ink)}
+.grid aside{align-self:start}
+.grid aside nav button{font-size:13px;padding:7px 11px}
+.grid .guitar2 strong{color:var(--accent);font:700 44px Arial}
+.track.score{scrollbar-color:var(--wave) transparent}
+.track.score .chord{border:0;background:transparent;aspect-ratio:auto;min-height:48px}
+.track.score .chord:hover{background:var(--wash)}
+.track.score .chord[aria-current=true]{color:white;background:#624adb}
+.track.score td{border-block:1px solid var(--line);padding:2px 0}
+.track.score table{border-spacing:0 7px}
+.track.score td:first-child,.track.score td.measure{border-left:1px solid var(--line);border-radius:14px 0 0 14px}
+.track.score td:last-child,.track.score td:has(+td.measure){border-right:1px solid var(--line);border-radius:0 14px 14px 0}
+.track.score td:only-child{border-radius:14px}
+.track.score .chord.asking{box-shadow:inset 0 -4px #8974ff}
+.drawer>button:not(.primary){border:0;border-radius:18px}
+.setup2 label{min-height:44px}
+.setup2 .MuiSwitch-root{flex-shrink:0;direction:ltr}
+.setup2 .MuiSwitch-root input{appearance:auto;opacity:0;position:absolute;width:300%;height:100%;inset:auto;left:-100%}
+.setup2 .MuiSwitch-root input:after{display:none}
+.setup2 .MuiSwitch-switchBase{border:0}
+.answers2 button.MuiButton-root{border-radius:18px;min-height:54px}
+.answers2 .hit.MuiButton-root{color:white;background:#087455}
+@media(min-width:901px){.grid:not(.wide){grid-template-columns:320px minmax(0,1fr)}.grid:not(.wide)>section{grid-area:1/2}.grid:not(.wide)>aside{grid-area:1/1}}
+@media(max-width:720px){main{padding:10px 9px}header{padding-bottom:10px}.songTitle,.playbar{padding:10px 12px;gap:8px}.songTitle:before{display:none}.songTitle h2{font-size:17px}.playbar{padding-top:0;margin-bottom:9px}.playbar button:first-child{width:41px;height:41px}.playbar .timeline{height:36px}.drawer{inset:auto 0 0;width:100%;max-height:91dvh;height:fit-content;border-radius:26px 26px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}.drawer::before{content:"";display:block;margin:0 auto 8px;background:var(--wave);width:40px;height:4px;border-radius:4px}.track.score .chord{min-height:42px}.track.score table{border-spacing:0 4px}}
+@media(max-width:550px){.brand strong{font-size:clamp(14px,4.7vw,19px)}.brand img{width:30px;height:30px}header button.primary{padding:7px 10px;font-size:14px}.grid aside{align-self:stretch}}
+@media(max-width:355px),(max-height:540px){.brand img,.nowTitle,.nextChord{display:none}.playbar{gap:4px;padding-inline:5px}.playbar .timeline{height:30px}.track.score .chord{min-height:35px}header button.primary{font-size:12px;padding:6px 8px}.songTitle{padding:6px 10px}}
+.track.score .chord:not([aria-current=true]){color:var(--ink)}
+.grid aside:has(.nowTitle){overflow:hidden}
+.grid aside .guitar2{padding-block:12px}
+main>.playbar .timeline:focus-within{outline-offset:2px}
+.timeline.accents input:focus-visible{opacity:1}
+@media(max-width:550px){.hint{display:flex;align-items:center;gap:4px;padding:7px;font-size:12px}.hint button{padding:5px 9px;flex:none}.options button,.options select{padding:6px 9px}.options{gap:4px}}

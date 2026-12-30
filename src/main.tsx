@@ -24,10 +24,13 @@ import {analyze,nativeEngine} from './analysis'
 import {cacheCount,clearCache} from './cache.js'
 import {label,estimate,type Segment} from './music'
 import './style.css'
+import Button from '@mui/material/Button'
+import {createTheme,ThemeProvider} from '@mui/material/styles'
+const themes=[false,true].map(light=>createTheme({direction:'rtl',palette:{mode:light?'light':'dark',primary:{main:light?'#6049d8':'#c2b6ff'}},typography:{fontFamily:'Heebo,Arial',button:{fontWeight:650,textTransform:'none',fontSize:15}},shape:{borderRadius:24},components:{MuiButton:{defaultProps:{disableElevation:true},styleOverrides:{root:{padding:'9px 17px'}}}}}))
 import {Transport} from './Transport'
 import {Details} from './Details'
 
-function PianoLab({chord,full,light,sol}:{chord:string,full:boolean,light:boolean,sol:boolean}){
+function PianoLab({chord,full,light,sol,left}:{left?:boolean,chord:string,full:boolean,light:boolean,sol:boolean}){
  const initial=useRef(chord)
  const frame=useRef<HTMLIFrameElement>(null)
  function sync(){
@@ -35,6 +38,7 @@ function PianoLab({chord,full,light,sol}:{chord:string,full:boolean,light:boolea
  if(!w||!w.document.querySelector('main'))return
  const doc=w.document
  doc.documentElement.classList.toggle('night',!light)
+ doc.documentElement.classList.toggle('leftHand',!!left)
  doc.documentElement.classList.toggle('embedded',!full)
  if(!doc.getElementById('flow-theme')){
    const css=doc.createElement('link')
@@ -50,7 +54,7 @@ function PianoLab({chord,full,light,sol}:{chord:string,full:boolean,light:boolea
  w.history.replaceState(null,'','?c='+encodeURIComponent(chord)+'&sol='+(sol?1:0))
  w.dispatchEvent(new PopStateEvent('popstate'))
  }
- useEffect(sync,[chord,light,sol])
+ useEffect(sync,[chord,light,sol,left])
  return <iframe ref={frame} title="מילון אקורדים" src={"./lab/index.html?c="+encodeURIComponent(initial.current)+'&sol='+(sol?1:0)} onLoad={sync}/>
 }
 function Lab(props:any){
@@ -198,7 +202,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report([nativeEngine?'Chord Flow 2.0.0-beta.4 · App':'Chord Flow 2.0.0-beta.4 · Web',navigator.userAgent,
+    report([nativeEngine?'Chord Flow 2.0.0-beta.5 · App':'Chord Flow 2.0.0-beta.5 · Web',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))
@@ -297,32 +301,32 @@ function App(){
   }
   localStorage.audioShift=on?'yes':'no';pitchWarning(false);enableAudio(on);return true
  }
- const info=rows.length?<Details digest={songId.slice(6)} source={source} parts={parts} guitar={guitar} audioShift={audioShift} changesPanel={<Changes {...{changes,player,grid,save}} manual={!!song.changes}/>} annotations={song} {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
+ const info=rows.length?<Details left={prefs.left} digest={songId.slice(6)} source={source} parts={parts} guitar={guitar} audioShift={audioShift} changesPanel={<Changes {...{changes,player,grid,save}} manual={!!song.changes}/>} annotations={song} {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
  const sync=React.useCallback((t:number)=>seek(old=>{
    if(player.current?.paused||activeIndex(starts,t)!==activeIndex(starts,old))return t
    if(grid&&activeIndex(grid.beats,t)!==activeIndex(grid.beats,old))return t
    return old
  }),[starts,grid])
- return <main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
+ return <ThemeProvider theme={themes[+light]}><main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
  {!instrument&&<dialog ref={firstDialog} onCancel={e=>e.preventDefault()}><Setup first prefs={prefs} update={update}/></dialog>}
- <header><div className="brand"><img src="./flow.svg" width="46" height="46" alt=""/><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><button onClick={()=>show(true)}>מילון אקורדים</button>
+ <header><div className="brand"><img src="./flow.svg" width="46" height="46" alt=""/><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><Button variant="outlined" onClick={()=>show(true)}>מילון אקורדים</Button>
  <button role="switch" aria-checked={!light} className="themeSwitch" aria-label={light?'מצב כהה':'מצב בהיר'} onClick={()=>setLight(!light)}>{light?'☾':'☀'}</button>
 
- <button className="primary" onClick={pick}>פתיחת שיר</button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu settings={<Setup prefs={prefs} update={update}/>} training={training} start={grid?.bars.length&&!training?()=>{player.current?.pause();train(true)}:null} {...{sol,change,manage,info,hidden,hide,light,degrees,setDegrees}} open={(f:File)=>{void load(f);returnTo.current='ניתוחים שמורים'}} theme={()=>setLight(!light)} dict={()=>{fromMenu.current=true;show(true)}}/></header>
+ <Button className="primary" variant="contained" onClick={pick}>פתיחת שיר</Button><input ref={picker} hidden type="file" accept="audio/*" onChange={e=>{load(e.target.files?.[0]);e.target.value=''}}/><Menu settings={<Setup prefs={prefs} update={update}/>} training={training} start={grid?.bars.length&&!training?()=>{player.current?.pause();train(true)}:null} {...{sol,change,manage,info,hidden,hide,light,degrees,setDegrees}} open={(f:File)=>{void load(f);returnTo.current='ניתוחים שמורים'}} theme={()=>setLight(!light)} dict={()=>{fromMenu.current=true;show(true)}}/></header>
  {!file?<section className="home"><div className="intro"><small dir="ltr">OPEN MUSIC TOOLS</small>
  <h1>האקורדים של השיר שלך</h1>
  <p>פתחו שיר, לחצו על נגינה ועקבו אחרי האקורדים המודגשים</p></div>
  <div className="drop">
  <svg viewBox="0 0 180 56" width="180" aria-hidden="true">{[8,14,24,12,34,48,30,18,36,54,26,16,32,42,20,12,6].map((h,i)=><rect key={i} x={7+i*10} y={28-h/2} width="5" height={h} rx="2.5" fill={i%5===0||i===8?'#26b89c':'currentColor'}/>)}</svg>
- <button className="primary" onClick={pick}>בחירת קובץ שמע</button>
+ <Button className="primary" variant="contained" onClick={pick}>בחירת קובץ שמע</Button>
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
  <p className="privacy">השיר נשאר במכשיר שלכם. הניתוח יישמר לפתיחה הבאה.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
- <><div className="songTitle"><h2>{file.name}</h2>{info&&<button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</button>}</div>{!!edits.length&&<nav>בוצעו שינויים באקורדים <button onClick={()=>saveEdits([])}>חזור לברירת המחדל</button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
+ <><div className="songTitle"><h2>{file.name}</h2>{info&&<button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</button>}</div>{!training&&<PlayBar raw={raw} {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <button onClick={()=>saveEdits([])}>חזור לברירת המחדל</button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
  <nav dir="ltr">{Array.from(new Set(preview.map(r=>r[2]))).sort((a,b)=>preview.filter(r=>r[2]===b).length-preview.filter(r=>r[2]===a).length).slice(0,6).map(c=><button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</button>)}</nav>
- {practiceNote&&(guitar?<Guitar key={practiceNote} name={practiceNote}/>:<Lab chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
+ {practiceNote&&(guitar?<Guitar left={prefs.left} key={practiceNote} name={practiceNote}/>:<Lab chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
  {failure&&<details><summary>פרטי התקלה</summary><pre dir="ltr">{failure}</pre>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת דוח אבחון</button></details>}
  {storage&&<details><summary>הניתוח זמין · בעיה במטמון המקומי</summary><pre>{storage}</pre></details>}
@@ -357,13 +361,13 @@ function App(){
  <Rhythm parts={parts} target={move(source,shift)} words={prefs.lyrics?song.words||{}:null} write={(k:string,v:string)=>save({words:{...song.words,[k]:v}})} key={chordKey.current} edit={e=>saveEdits([...edits,e])} {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,player}}
  jump={t=>{player.current!.currentTime=t+0.0001;seek(t+0.0001)}}/>
  <p className="accuracy">ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
- <aside><nav>{!collapsed&&<button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>}
+ <aside>{!collapsed&&<div className="nowTitle">{pin?'אקורד נעוץ':'האקורד המתנגן'}</div>}<nav>{!collapsed&&<button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>}
  <button onClick={()=>{lock('');collapse(!collapsed)}}>{collapsed?'הצג אקורד מתנגן':'הסתר אקורד מתנגן'}</button></nav>
- {!collapsed&&(pin||current)!=='—'&&(guitar?<Guitar key={pin||current} name={pin||current}/>:<Lab sol={sol} light={light} chord={pin||current} full={false}/>)}</aside></div>}</>}
+ {!collapsed&&(pin||current)!=='—'&&(guitar?<Guitar left={prefs.left} key={pin||current} name={pin||current}/>:<Lab sol={sol} light={light} chord={pin||current} full={false}/>)}{!collapsed&&!pin&&index>=0&&index+1<rows.length&&<div className="nextChord">האקורד הבא <bdi>{display(index+1)}</bdi></div>}</aside></div>}</>}
  {!training&&!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
- <audio hidden ref={audio}/>{file&&!training&&<PlayBar {...{player,file,seek}}/>}
- {full&&<dialog open><button onClick={closeDictionary}>סגירה ×</button><Lab sol={sol} light={light} chord="" full/></dialog>}
- </main>
+ <audio hidden ref={audio}/>
+ {full&&<dialog open><button onClick={closeDictionary}>סגירה ×</button><Lab left={prefs.left} sol={sol} light={light} chord="" full/></dialog>}
+ </main></ThemeProvider>
 }
 
 document.body.classList.toggle('light',matchMedia('(prefers-color-scheme: light)').matches)

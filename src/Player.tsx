@@ -1,3 +1,4 @@
+import IconButton from '@mui/material/IconButton'
 import React,{useEffect,useState} from 'react'
 import {android,mediaCommand} from './platform'
 
@@ -64,7 +65,7 @@ export function assign(player:PlayerRef,audio:HTMLAudioElement,file:File){
  else{audio.src=URL.createObjectURL(file);player.current=audio}
 }
 const clock=(t:number)=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
-export function PlayBar({player,file,seek}:{player:PlayerRef,file:File,seek:(t:number)=>void}){
+export function PlayBar({player,file,seek,raw}:{raw?:any,player:PlayerRef,file:File,seek:(t:number)=>void}){
  const [,refresh]=useState(0)
  const [failed,error]=useState(false)
  useEffect(()=>{
@@ -80,11 +81,23 @@ export function PlayBar({player,file,seek}:{player:PlayerRef,file:File,seek:(t:n
  },[file,player,seek])
  const p=player.current!
  const duration=Number.isFinite(p.duration)?p.duration:0
+ const peaks=React.useMemo(()=>{
+  if(!raw?.accents?.length)return null
+  const bins=Array(128).fill(0)
+  raw.beats.forEach((t:number,i:number)=>{
+   const j=Math.min(127,Math.floor(128*t/raw.duration))
+   for(let k=0;k<6;k++)bins[j]=Math.max(bins[j],raw.accents[6*i+k]||0)
+  })
+  const max=Math.max(1,...bins)
+  return bins.map((n,i)=><rect key={i} x={i*4} width="2.6" rx="1.3" y={22-20*Math.sqrt(n/max)} height={3+40*Math.sqrt(n/max)}/>)
+ },[raw])
  return <><nav className="playbar" dir="ltr">
-  <button aria-label={p.paused?'נגינה':'השהיה'} onClick={()=>p.paused?void p.play().catch(()=>error(true)):p.pause()}><SymbolIcon name={p.paused?'play':'pause'}/></button>
+  <IconButton color="inherit" aria-label={p.paused?'נגינה':'השהיה'} onClick={()=>p.paused?void p.play().catch(()=>error(true)):p.pause()}><SymbolIcon name={p.paused?'play':'pause'}/></IconButton>
   <span>{clock(p.currentTime||0)}</span>
+  <div className={peaks?'timeline accents':'timeline'}>
+  {peaks&&<svg aria-hidden="true" viewBox="0 0 512 47" preserveAspectRatio="none"><defs><linearGradient id="progress5"><stop offset={(p.currentTime||0)/(duration||1)} stopColor="var(--accent)"/><stop offset={(p.currentTime||0)/(duration||1)} stopColor="var(--wave)"/></linearGradient></defs><g fill="url(#progress5)">{peaks}</g></svg>}
   <input type="range" aria-label="מיקום בשיר" min="0" max={duration} step=".01" value={p.currentTime||0} onChange={e=>{p.currentTime=+e.target.value;p.dispatchEvent(new Event('systemseek'));refresh(n=>n+1)}}/>
-  <span>{clock(duration)}</span>
-  <button aria-label={p.muted?'הפעלת שמע':'השתקה'} onClick={()=>{p.muted=!p.muted;refresh(n=>n+1)}}><SymbolIcon name={p.muted?'muted':'speaker'}/></button>
+  </div><span>{clock(duration)}</span>
+  <IconButton color="inherit" aria-label={p.muted?'הפעלת שמע':'השתקה'} onClick={()=>{p.muted=!p.muted;refresh(n=>n+1)}}><SymbolIcon name={p.muted?'muted':'speaker'}/></IconButton>
  </nav>{failed&&<p role="alert">לא ניתן לנגן את הקובץ במכשיר זה.</p>}</>
 }

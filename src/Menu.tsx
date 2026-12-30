@@ -1,3 +1,4 @@
+import {Updates} from './Updates'
 import {Tip} from './Practice'
 import {Licenses} from './Licenses'
 import React,{useEffect,useRef,useState} from 'react'
@@ -85,7 +86,7 @@ export function Menu({settings,start,training,open,manage,sol,change,info,hidden
   window.addEventListener('flow-back',previous)
   return ()=>window.removeEventListener('flow-back',previous)
  },[view])
- const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['פרטי השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה','רישיונות קוד פתוח']
+ const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['פרטי השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה','עדכונים','רישיונות קוד פתוח']
  function close(){direct.current=false;d.current?.close();set('')}
  return <><button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span/></button>
  <dialog className="drawer" ref={d} onClose={()=>{if(!d.current?.open)set('')}}>
@@ -105,6 +106,7 @@ export function Menu({settings,start,training,open,manage,sol,change,info,hidden
  {(view==='תור ניתוח'||view==='כשלים בתור')&&installed()&&<Queue failed={view==='כשלים בתור'} showFailed={v=>present(v?'כשלים בתור':'תור ניתוח')}/>}
  {view==='פרטי השיר'&&info}
  {view==='הרשאות'&&<Permissions/>}
+ {view==='עדכונים'&&<Updates/>}
  {view==='עזרה'&&<>
  <Guide/>
  <button onClick={()=>{
@@ -120,7 +122,7 @@ export function Menu({settings,start,training,open,manage,sol,change,info,hidden
  <h3>איך שומרים?</h3>
  <p>הניתוחים נשמרים במכשיר. לייצוא שיר אחד פתחו את פרטיו. לגיבוי הספרייה בחרו ״ניתוחים שמורים״. שמרו את קובצי השמע בנפרד.</p>
  {installed()&&<p>לתרגול מחר הוסיפו שירים לתור והפעילו אותו עכשיו או בחיבור למטען. הניתוק משהה תור אוטומטי. {android?'אם העיבוד נעצר, בדקו את הרשאות הרקע והסוללה.':'סגירת החלון משאירה את התור פעיל. ליציאה השתמשו בסמל ליד השעון.'}</p>}
- <p dir="ltr">Chord Flow 2.0.0-beta.4</p></>}
+ <p dir="ltr">Chord Flow 2.0.0-beta.5</p></>}
  {view==='רישיונות קוד פתוח'&&<Licenses/>}
  </dialog></>
 }

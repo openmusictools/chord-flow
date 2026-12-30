@@ -1,7 +1,7 @@
 import {fingering} from './voicing.js'
 import React from 'react'
 import shapes from './shapes.json'
-export function Guitar({name,license="./chords-db-LICENSE.txt"}:{name:string,license?:string}){
+export function Guitar({left=false,name,license="./chords-db-LICENSE.txt"}:{left?:boolean,name:string,license?:string}){
  const [i,set]=React.useState(0)
  const [trial,tryShape]=React.useState<any>()
  const list=shapes[name]||(trial?[trial]:null)
@@ -16,9 +16,9 @@ export function Guitar({name,license="./chords-db-LICENSE.txt"}:{name:string,lic
  <svg viewBox="0 0 224 217" role="img" aria-label={'אצבוע גיטרה '+name}>
  {[0,1,2,3,4,5].map(j=><g key={j}>
  <path stroke="currentColor" opacity=".55" strokeWidth={j===0&&base===1?4:1} d={'M37 '+(36+j*32)+'h150'}/>
- <path stroke="currentColor" opacity=".6" strokeWidth={2-j/4} d={'M'+(37+j*30)+' 36v160'}/></g>)}
- {base>1&&<text x="15" y="57" fill="currentColor">{base}</text>}
- {f.map((n,j)=><g key={j} transform={'translate('+(37+j*30)+','+(n<=0?16:52+32*(n-base))+')'}>
+ <path stroke="currentColor" opacity=".6" strokeWidth={2-j/4} d={'M'+(37+(left?5-j:j)*30)+' 36v160'}/></g>)}
+ {base>1&&<text x={left?209:15} y="57" fill="currentColor">{base}</text>}
+ {f.map((n,j)=><g key={j} transform={'translate('+(37+(left?5-j:j)*30)+','+(n<=0?16:52+32*(n-base))+')'}>
  {n>=0&&<circle r="12" fill={j===low?'#097968':'#6048d9'}/>}
  <text y="5" fill={n<0?'currentColor':'white'} fontSize="15">{n<0?'×':n===0?'○':d[j]||'•'}</text></g>)}
  </svg>
