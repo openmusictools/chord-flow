@@ -114,6 +114,14 @@ export function meterRuns(beats,indices,accents){
   if(runs.at(-1)?.size===size)runs.at(-1).count++
   else runs.push({start:indices[j],size,count:1})
  }
+ // Repair an isolated missed downbeat only with matching evidence on both sides.
+ for(let i=1;i+1<runs.length;i++){
+  const a=runs[i-1],b=runs[i],c=runs[i+1]
+  if(a.size===c.size&&a.count>=2&&c.count>=2&&b.count===1&&b.size===2*a.size){
+   a.count+=2+c.count
+   runs.splice(i,2);i--
+  }
+ }
  const stable=runs.filter(r=>lengths.includes(r.size)&&r.count>=3)
  if(new Set(stable.map(r=>r.size)).size<2)return []
  return stable.map(({start,size},i)=>{

@@ -44,3 +44,19 @@ test('backups restore personal changes without overwriting local choices',async(
  song.source='bad'
  await assert.rejects(importLibrary(doc))
 })
+import {stableUpdate,releases} from './src/releases.js'
+test('missed downbeat preserves the meter change across two short runs',()=>{
+ const raw={duration:36,beats:Array.from({length:36},(_,i)=>i),downbeats:[0,4,8,16,20,24,27,30,33]}
+ assert.deepEqual(rhythmGrid(raw).bars,[0,4,8,12,16,20,24,27,30,33])
+})
+test('release check filters prereleases, old versions and external links',()=>{
+ const data={tag_name:'v2.0.0',assets:[{name:'app.apk',browser_download_url:'https://example.org/app.apk'}]}
+ const test=version=>stableUpdate(data,version,'android')
+ assert.equal(test('2.0.0-beta.5').newer,true)
+ assert.equal(test('2.0.1').newer,false)
+ assert.equal(test('2.0.0').direct,false)
+ data.assets[0].browser_download_url=releases+'/download/v2.0.0/app.apk'
+ assert.equal(test('1.0.0').direct,true)
+ data.prerelease=true
+ assert.throws(()=>test('1.0.0'))
+})

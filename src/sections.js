@@ -1,4 +1,4 @@
-import {assess} from './music.ts'
+import {assess,label} from './music.ts'
 import {keys,move} from './preference.js'
 
 // Analyse sustained tonal centres over overlapping four-bar windows.
@@ -20,18 +20,19 @@ export function centres(rows,grid,manualSource){
   if(key===prior||key==='—'||margin<.045){streak=0;continue}
   if(!streak||candidate!==key){candidate=key;first=bar;streak=0}
   if(++streak!==2)continue
-  const root=key.replace(/m$/,'')
+
   const start=Math.max(1,first-1)
   let j=left
   while(j>0&&rows[j-1][0]>=bars[start])j--
-  let at=bars[first+1]
+  let at=bars[first+1],confirmed=false
   for(;j<rows.length&&rows[j][0]<bars[first+4];j++){
    const [s,,c]=rows[j]
-   if(s>=bars[start]&&c.split(':')[0]===root&&c.includes(':min')===key.endsWith('m')){at=s;break}
+   if(s>=bars[start]&&label(c,0,true)===key){at=s;confirmed=true;break}
   }
   const time=bars.slice(start,first+4).reduce((x,y)=>Math.abs(y-at)<Math.abs(x-at)?y:x)
   if(time<=changes.at(-1).time)continue
-  const suspect=margin<.1||time-changes.at(-1).time<3
+  const previous=changes.at(-1)
+  const suspect=!confirmed||margin<.1||time-previous.time<3||time<(bars[bars.indexOf(previous.time)+2]??Infinity)
   changes.push({time,key,suspect})
   prior=key;streak=0
  }
