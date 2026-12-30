@@ -39,72 +39,107 @@ async function alternatives(rows,lv,signal){
  }
  return result
 }
-export function Training({rows,player,grid,source,close,degrees,time,override}:any){
- const [list,setList]=useState<string[][]>(),[position,setPos]=useState(-1),[round,repeat]=useState(0)
- const [start,from]=useState(0),[end,to]=useState(grid.bars.length)
- const [offset,shift]=useState(0),[msg,say]=useState(''),[wrong,hide]=useState<string[]>([])
- const [feedback,flash]=useState({kind:'',id:0})
- const [solved,solve]=useState(false)
- const solvedNow=React.useRef(false)
- const [clock,tick]=useState(0)
- const row=rows[position], p=player.current
- const questions=rows.filter(r=>r[2]!=='N'&&r[0]>=(start?grid.bars[start]:0)&&r[0]<(grid.bars[end]??Infinity))
- const [reveal,show]=useState(false)
+import {high,record,result} from './quiz.js'
+import {degree} from './rhythm.js'
+import {rootIndex} from './music'
+import {atTime} from './sections.js'
+const percent=(n:number)=>Number(n.toFixed(2))+'%'
+export function Training({digest,parts,rows,player,grid,source,close,degrees,override}:any){
+ const [list,setList]=useState<string[][]>(),[q,setQ]=useState(-1)
+ const [offset,shift]=useState(0),[msg,say]=useState('')
+ const [auto,toggle]=useState(false),[waiting,wait]=useState(false)
+ const [wrong,hide]=useState<string[]>([]),[solved,solve]=useState(false)
+ const [clock,tick]=useState(0),[error,warn]=useState('')
+ const [best]=useState(()=>high(digest))
+ const stats=React.useRef({hits:0,count:0,answered:false})
+ const p=player.current
+ const questions=React.useMemo(()=>rows.flatMap((r,i)=>r[2]==='N'?[]:[i]),[rows])
+ const position=questions[q],row=rows[position],done=q===questions.length&&q>=0
+ const choices=list?.[position]||[]
+ const single=choices.length===1
+ const score=result(stats.current.hits,stats.current.count)
+ const displayParts=React.useMemo(()=>parts.map(x=>({...x,shift:offset,target:move(x.key,offset)})),[parts,offset])
+ function play(){Promise.resolve(p.play()).catch(()=>say('לחצו להשמעה חוזרת'))}
+ function leave(e?:Event){
+  if(stats.current.answered&&!done&&!confirm('לצאת מהאימון? ציון חלקי לא יישמר.')){e?.preventDefault();return}
+  close()
+ }
  useEffect(()=>{
   const ctrl=new AbortController()
   p.pause()
-  alternatives(rows,(rows as any).detail,ctrl.signal).then(setList).catch(()=>{if(!ctrl.signal.aborted)setList(rows.map(r=>[r[2]]))})
-  function back(e){e.preventDefault();close()}
-  window.addEventListener('flow-back',back)
-  return ()=>{ctrl.abort();p.pause();window.removeEventListener('flow-back',back)}
+  alternatives(rows,rows.detail,ctrl.signal).then(setList).catch(()=>{if(!ctrl.signal.aborted)setList(rows.map(r=>[r[2]]))})
+  return ()=>{ctrl.abort();p.pause()}
  },[])
  useEffect(()=>{
-  if(!row)return
-  const id=setInterval(()=>tick(p.currentTime),70)
-  return ()=>clearInterval(id)
- },[row])
- useEffect(()=>{
-  if(!solved)return
-  const id=setInterval(()=>{if(p.paused||p.ended||p.currentTime>=row[1]-.03){solve(false);next()}},20)
-  return ()=>clearInterval(id)
- },[solved])
- useEffect(()=>{
-  if(!row)return
-  let timer
+  function back(e){if(e.defaultPrevented||document.querySelector('dialog[open]'))return;e.preventDefault();leave()}
+  window.addEventListener('flow-back',back,true)
+  window.addEventListener('quiz-exit',leave)
+  return ()=>{window.removeEventListener('flow-back',back,true);window.removeEventListener('quiz-exit',leave)}
+ },[done])
+ function replay(){
   const pre=grid.bars.filter(t=>t<=row[0])
-  const length=(grid.bars[1]??grid.duration)-(grid.bars[0]??0)
-  if(round||questions[0]===row)p.currentTime=pre.length<2?0:Math.max(0,row[0]-(pre.at(-1)-pre.at(-2)||length))
-  else if(p.currentTime<row[0]-.1||p.currentTime>=row[1])p.currentTime=row[0]
-  Promise.resolve(p.play()).catch(()=>say('לחצו להשמעה חוזרת'))
-  const interval=setInterval(()=>{
-   if(solvedNow.current)return
-   if(p.currentTime>=row[1]-.015||p.ended){
-    clearInterval(interval);p.pause()
-    timer=setTimeout(()=>{if(!solvedNow.current)repeat(n=>n+1)},2500)
-   }
-  },35)
-  return ()=>{clearInterval(interval);clearTimeout(timer)}
- },[position,round])
- function next(){
-  solvedNow.current=false
-  const n=questions[questions.indexOf(row)+1]
-  if(!n){p.pause();setPos(-2);return}
-  hide([]);show(false);say('');repeat(0);setPos(rows.indexOf(n))
+  p.currentTime=pre.length<2?0:Math.max(0,row[0]-(pre.at(-1)-pre.at(-2)))
+  wait(false);play()
  }
- return <section className="setup2 practice2"><nav><strong>אימון שמיעה</strong><button onClick={close}>סיום</button></nav>
- {position===-2?'האימון הושלם':!row?<><label>סולם לתשובות בלבד <select value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{move(source,i)}</option>)}</select></label>
- <label>מתיבה <input type="number" min={1} max={end} value={start+1} onChange={e=>from(Math.max(0,+e.target.value-1))}/></label>
- <label>עד תיבה <input type="number" min={start+1} max={grid.bars.length} value={end} onChange={e=>to(+e.target.value)}/></label>
- <button className="primary" disabled={!list||!questions.length||end<=start} onClick={next}>{list?'התחלת אימון':'מכין אפשרויות…'}</button></>:<>
- <Rhythm {...{rows,grid,player,degrees,override}} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}
- quiz={{start:questions[0][0],until:solved||reveal?row[1]:row[0]}}/>
- <div className="answers2" dir="ltr">{list![position].length===1?<button onClick={()=>reveal?next():show(true)}>{reveal?label(row[2],offset)+' · המשך':'חשיפת האקורד'}</button>:list![position].map(c=><button key={position+':'+c} disabled={solved||wrong.includes(c)} className={wrong.includes(c)?'miss':solved&&c===row[2]?'hit':''} onClick={()=>{
-  const ok=c===row[2]
-  say(ok?'נכון':'לא נכון')
-  flash(old=>({kind:ok?'yes':'no',id:old.id+1}))
-  if(ok){solvedNow.current=true;solve(true)}
-  else hide([...wrong,c])
- }}>{label(c,offset)}</button>)}</div>
- <nav><span key={feedback.id} role="status" className={'answerFeedback '+feedback.kind}>{msg}</span><button disabled={solved} onClick={()=>repeat(n=>n+1)}>השמעה חוזרת</button></nav></>}
+ useEffect(()=>{
+  if(!auto||!waiting||solved)return
+  const id=setTimeout(replay,2500)
+  return ()=>clearTimeout(id)
+ },[auto,waiting,solved,q])
+ useEffect(()=>{
+  if(!row)return
+  const id=setInterval(()=>{
+   const t=p.currentTime
+   tick(t)
+   if(waiting)return
+   if(!solved){
+    if(t>=row[1]||p.ended&&t>=row[0]){
+     p.pause();wait(true)
+    }
+    return
+   }
+   const next=rows[questions[q+1]]
+   if(next&&t>=next[0]){
+    hide([]);solve(false);say('');setQ(q+1)
+   }else if(!next&&(p.ended||t>=p.duration&&p.duration>0)){
+    clearInterval(id)
+    const {hits,count}=stats.current
+    if(count)try{record(digest,result(hits,count))}catch{warn('השיא לא נשמר במכשיר')}
+    setQ(q+1)
+   }
+  },25)
+  return ()=>clearInterval(id)
+ },[q,waiting,solved])
+ function answer(c:string){
+  if(solved||wrong.includes(c))return
+  stats.current.answered=true
+  if(c!==row[2]){hide([...wrong,c]);say('לא נכון');return}
+  if(!single){
+   stats.current.count++
+   if(!wrong.length)stats.current.hits++
+  }
+  solve(true);say(single?label(c,offset):'נכון')
+  wait(false)
+  if(p.paused&&!p.ended)play()
+ }
+ return <section className="setup2 practice2">
+ <nav><strong>אימון שמיעה</strong><button onClick={()=>leave()}>סיום</button></nav>
+ {error&&<p role="alert">{error}</p>}
+ {done?<div className="quizResult" role="status">
+ {score==null?'האימון הסתיים ללא שאלות לניקוד':<>
+ <div style={{background:'conic-gradient(#0c9683 '+score+'%,var(--line) 0)'}}><b dir="ltr">{percent(score)}</b></div>
+ <strong>{best==null?'שיא ראשון':score>best?'שיא חדש!':'האימון הסתיים'}</strong>
+ <p>{stats.current.hits} מתוך {stats.current.count} נכונות בניסיון הראשון</p>
+ {best!=null&&<p>{score>best?'שיא קודם':'שיא אישי'} · {percent(best)}</p>}</>}</div>
+ :!row?<><p>{best==null?'עדיין אין שיא לשיר הזה':'השיא לשיר הזה · '+percent(best)}</p>
+ <label>סולם לתשובות בלבד <select value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{move(source,i)}</option>)}</select></label>
+ <button className="primary" disabled={!list||!questions.length} onClick={()=>{p.currentTime=0;setQ(0);play()}}>{!questions.length?'אין אקורדים לאימון':list?'התחלת אימון':'מכין אפשרויות…'}</button></>:<>
+ <label>שאלה {q+1} מתוך {questions.length} <progress value={q+Number(solved)} max={questions.length}/></label>
+ <Rhythm {...{rows,grid,player,degrees,override}} parts={displayParts} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}
+ quiz={{start:row[0],end:row[1],until:position-Number(!solved)}}/>
+ <div className="answers2" dir="ltr">{choices.map(c=><button key={q+':'+c} disabled={solved||wrong.includes(c)||clock<row[0]&&!waiting} className={wrong.includes(c)?'miss':solved&&c===row[2]?'hit':''} onClick={()=>answer(c)}>
+ {single&&!solved?'חשיפה ללא ניקוד':<>{label(c,offset)}{degrees&&<small> · {degree(atTime(displayParts,row[0]).target,rootIndex(c,offset))}</small>}</>}</button>)}</div>
+ <nav><span key={q+':'+wrong.length+msg} role="status" className={'answerFeedback '+(solved?'yes':'no')}>{msg}</span><button onClick={replay}>השמע שוב</button></nav></>}
+ {!done&&<label><input type="checkbox" role="switch" checked={auto} onChange={e=>toggle(e.target.checked)}/> חזרה אוטומטית</label>}
  </section>
 }

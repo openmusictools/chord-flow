@@ -151,6 +151,7 @@ function App(){
  const [limited,markLimited]=useState(false)
  async function load(f?:File,compact=false,retry=false,refresh=false){
   if(!f)return
+  if(training&&!window.dispatchEvent(new Event('quiz-exit',{cancelable:true})))return
   draft([]);note('');hold('');earlyKey.current=''
   returnTo.current=''
   let started=false
@@ -197,7 +198,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report([nativeEngine?'Chord Flow 2.0.0-beta.3 · App':'Chord Flow 2.0.0-beta.3 · Web',navigator.userAgent,
+    report([nativeEngine?'Chord Flow 2.0.0-beta.4 · App':'Chord Flow 2.0.0-beta.4 · Web',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))
@@ -296,7 +297,7 @@ function App(){
   }
   localStorage.audioShift=on?'yes':'no';pitchWarning(false);enableAudio(on);return true
  }
- const info=rows.length?<Details source={source} parts={parts} guitar={guitar} audioShift={audioShift} changesPanel={<Changes {...{changes,player,grid,save}} manual={!!song.changes}/>} annotations={song} {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
+ const info=rows.length?<Details digest={songId.slice(6)} source={source} parts={parts} guitar={guitar} audioShift={audioShift} changesPanel={<Changes {...{changes,player,grid,save}} manual={!!song.changes}/>} annotations={song} {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
  const sync=React.useCallback((t:number)=>seek(old=>{
    if(player.current?.paused||activeIndex(starts,t)!==activeIndex(starts,old))return t
    if(grid&&activeIndex(grid.beats,t)!==activeIndex(grid.beats,old))return t
@@ -329,7 +330,7 @@ function App(){
  <button onClick={()=>load(file,false,!!rows.length)}>{rows.length?'נסה שוב לנתח קצב בלבד':'נסה שוב'}</button>
  <button onClick={()=>load(file,true,!!rows.length)}>ניסיון במקטעים (עשוי להשפיע על הדיוק)</button></nav>}
  {limited&&<small>ניתוח במקטעים · ייתכנו שינויים בזיהוי</small>}
- {training&&grid?.bars.length?<Training {...{rows,player,grid,source,degrees,time,override}} close={()=>train(false)}/>:!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
+ {training&&grid?.bars.length?<Training digest={songId.slice(6)} parts={parts} {...{rows,player,grid,source,degrees,time,override}} close={()=>train(false)}/>:!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
  <nav className="options">{step!==0&&<>סולם יעד <b dir="ltr">{target}</b></>}
  {song.source?'סולם מקור מתוקן':shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{local.key}</b>
  {!song.source&&analysis.weak&&<small>רמת ביטחון נמוכה</small>}

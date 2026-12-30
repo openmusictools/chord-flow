@@ -6,6 +6,7 @@ import {android,windows,saveText,installed,permissions,permission,readSource} fr
 import {library,importLibrary,exportLibrary} from './cache.js'
 
 function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
+ const [scores,include]=useState(false)
  const [query,search]=useState('')
  const [list,set]=useState<any[]>([])
  const [error,warn]=useState('')
@@ -16,11 +17,12 @@ function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
  }).catch(()=>warn('אין גישה לאחסון'))
  useEffect(()=>{void refresh()},[])
  async function download(){
-  try{await saveText('Chord-Flow-Analyses.json',JSON.stringify(await exportLibrary()))}
+  try{await saveText('Chord-Flow-Analyses.json',JSON.stringify(await exportLibrary(scores)))}
   catch{warn('קריאת הניתוחים לייצוא נכשלה')}
  }
  return <>
  <Tip id="saved">חפשו שיר שכבר פתחתם. אם קובץ השמע עבר למקום אחר, פתחו אותו שוב מהמכשיר.</Tip>
+ <label><input type="checkbox" checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>
  <nav><button onClick={download}>ייצוא ללא נתיבים</button>
  <label className="import">ייבוא<input type="file" accept=".json" onChange={async e=>{
   const file=e.target.files?.[0];e.target.value=''
@@ -118,7 +120,7 @@ export function Menu({settings,start,training,open,manage,sol,change,info,hidden
  <h3>איך שומרים?</h3>
  <p>הניתוחים נשמרים במכשיר. לייצוא שיר אחד פתחו את פרטיו. לגיבוי הספרייה בחרו ״ניתוחים שמורים״. שמרו את קובצי השמע בנפרד.</p>
  {installed()&&<p>לתרגול מחר הוסיפו שירים לתור והפעילו אותו עכשיו או בחיבור למטען. הניתוק משהה תור אוטומטי. {android?'אם העיבוד נעצר, בדקו את הרשאות הרקע והסוללה.':'סגירת החלון משאירה את התור פעיל. ליציאה השתמשו בסמל ליד השעון.'}</p>}
- <p dir="ltr">Chord Flow 2.0.0-beta.3</p></>}
+ <p dir="ltr">Chord Flow 2.0.0-beta.4</p></>}
  {view==='רישיונות קוד פתוח'&&<Licenses/>}
  </dialog></>
 }

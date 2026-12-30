@@ -1,3 +1,4 @@
+import {owner} from './quiz.js'
 import {atTime,measures,linesOf} from './sections.js'
 import {Choices} from './ChordPicker'
 import {meterText} from './meter.js'
@@ -6,7 +7,7 @@ import React,{useMemo,useEffect,useRef} from 'react'
 import {activeIndex,beatCells,degree} from './rhythm.js'
 import {notation,label,estimate,rootIndex,type Segment} from './music'
 
-type Props={parts?:any[],quiz?:{start:number,until:number},target:string,words:any,write:any,
+type Props={parts?:any[],quiz?:{start:number,end:number,until:number},target:string,words:any,write:any,
  degrees:boolean,player:PlayerRef,edit:(e:Segment)=>void,
  grid:{runs?:any[],beats:number[],bars:number[],duration:number,bpm:number|null,meter:number,numerator:number,denominator:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
@@ -34,7 +35,8 @@ export default function Rhythm({parts,quiz,target,words,write,grid,time,jump,ove
  const cells=useMemo(()=>{
 
   return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>{
-   const masked=quiz&&c!=='N'&&(b>quiz.until+1e-6||a<quiz.start-1e-6)
+   if(quiz&&c==='N')return {a,b,c,name:'𝄽',number:''}
+   const masked=quiz&&owner(rows,a,b,c)>quiz.until
    if(masked)return {a,b,c:'?',name:'?',number:degrees?'?':''}
    const part=parts?atTime(parts,a):{target,shift}
    return {a,b,c,name:label(c,part.shift,simple),number:degrees?degree(part.target,rootIndex(c,part.shift)):''}
@@ -117,7 +119,7 @@ export default function Rhythm({parts,quiz,target,words,write,grid,time,jump,ove
    if(!cell)return <td key={j}/>
    const repeat=cell.c!=="?"&&cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.name===cell.name
    return <td key={j} className={j&&starts.has(k)?'measure':''}>
-   <button className="chord" aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b} onPointerDown={e=>{
+   <button className={quiz&&cell.b>quiz.start&&cell.a<quiz.end?"chord asking":"chord"} aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b} onPointerDown={e=>{
      if(quiz)return
      cancel();pressed.current=false
      if(e.button===0)timer.current=window.setTimeout(()=>choose(cell),520)

@@ -1,3 +1,4 @@
+import {validScore,high,record} from './quiz.js'
 import {keys as tonalKeys} from './preference.js'
 import {validRhythm,rhythmVersion,legacyRhythmVersion} from './rhythm.js'
 // Bump only for changes to inference, preprocessing, or raw output semantics.
@@ -109,7 +110,7 @@ export async function library(){
 }
 // Keep legacy backups importable. Lookups only use the current rhythm key.
 const engines=[version,'lv-window-400-80-v1',rhythmVersion,rhythmVersion+'-window-400-80',legacyRhythmVersion,legacyRhythmVersion+'-window-400-80']
-export async function exportLibrary(){
+export async function exportLibrary(includeScores=false){
  const list=await library()
  return database(async db=>({format:'flow-1',songs:await Promise.all(list.map(async({digest,name})=>{
   const units=[]
@@ -129,14 +130,18 @@ export async function exportLibrary(){
     if(value)extras[prefix]=value
    }catch{}
   }
-  return {digest,name,units,...(Object.keys(extras).length?{extras}:{})}
+  return {digest,name,units,...(includeScores&&high(digest)!=null?{bestScore:high(digest)}:{}),...(Object.keys(extras).length?{extras}:{})}
  }))}))
 }
 export async function importLibrary(doc){
  const invalid=()=>{throw Error('קובץ ניתוחים לא תקין או גרסה לא נתמכת')}
  if(doc?.format!=='flow-1'||!Array.isArray(doc.songs))invalid()
- const entries=[],personal=[]
- for(const {digest,name,units,extras} of doc.songs){
+ const entries=[],personal=[],scores=[]
+ for(const {digest,name,units,extras,bestScore} of doc.songs){
+  if(bestScore!==undefined){
+   if(!validScore(bestScore))invalid()
+   scores.push([digest,bestScore])
+  }
   const sec=t=>Number.isFinite(t)&&t>=0
   const song=extras?.['flow2:'],edits=extras?.['beat-edits:']
   if(song){
@@ -170,6 +175,7 @@ export async function importLibrary(doc){
    req.onsuccess=()=>{if(!req.result)s.put(data,key)}
   }
  }))
+ for(const [digest,score] of scores)record(digest,score)
  for(const [k,v] of personal){
   if(localStorage.getItem(k)===null)localStorage.setItem(k,JSON.stringify(v))
  }

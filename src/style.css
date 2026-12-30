@@ -257,3 +257,10 @@ dialog.choices{width:min(92%,420px);height:fit-content;max-height:84vh;overflow:
 .paperOptions,.sectionEdit{display:grid;gap:8px;margin-block:10px}
 .sectionEdit{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));background:var(--soft);padding:8px;border-radius:12px}
 .paperOptions select,.sectionEdit select{max-width:100%;min-width:0}
+.practice2 .chord.asking{box-shadow:inset 0 -4px #8974ff;background:#8974ff22}
+.practice2 .chord.asking[aria-current=true]{background:#6048d9;color:white}
+.practice2 progress{accent-color:#6850d7;max-width:40%}
+.quizResult{text-align:center;padding:1rem}
+.quizResult>div,.quizResult b{display:grid;place-items:center;border-radius:50%;direction:ltr}
+.quizResult>div{width:min(48vw,175px);aspect-ratio:1;margin:0 auto 16px}
+.quizResult b{width:85%;aspect-ratio:1;background:#222039;color:white;font:700 clamp(19px,6vw,32px) var(--mono)}
