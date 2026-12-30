@@ -1,3 +1,4 @@
+import {predict} from './quick.js'
 import {night,type Source} from './platform'
 import {attachNativeDetails,savedSong,associate,acceptNightResult,version} from './cache.js'
 import type {Segment} from './music'
@@ -6,7 +7,7 @@ import type {Segment} from './music'
 // listeners are only observers. No browser event is needed to finish a song.
 export async function nativeSong(file:File&{source:Source,digest:string},signal:AbortSignal,
  msg:(s:string)=>void,show:(rows:Segment[])=>void,remember:(key:string)=>void,
- storage:(s:string)=>void,refresh:boolean,beforeWork:()=>void){
+ storage:(s:string)=>void,refresh:boolean,beforeWork:()=>void,preview?:(rows:Segment[])=>void){
  const {source,digest:hash}=file
  const cached=await savedSong(hash).catch(()=>null)
  signal.throwIfAborted()
@@ -37,6 +38,10 @@ export async function nativeSong(file:File&{source:Source,digest:string},signal:
     if(closed)return
     const item=status.singleJobs[0]
     if(item?.hash!==hash)throw Error('הקובץ הוחלף')
+    if(!displayed&&preview&&status.quick?.hash===hash){
+     preview(predict(status.quick.frames) as Segment[])
+     preview=undefined
+    }
     const complete=!status.singleActive
     if(status.singleStage)msg(status.singleStage)
     if(complete||(!displayed&&status.singleStage==='ניתוח קצב')){
@@ -61,7 +66,7 @@ export async function nativeSong(file:File&{source:Source,digest:string},signal:
   window.addEventListener('flow-night',check)
   night('Status').then(status=>{
    if(closed||status.singleActive&&status.singleJobs?.[0]?.hash===hash)return
-   return night('Start',{single:true,items:[{...source,hash,state:'ממתין'}],hidden:localStorage.getItem('private')==='yes'})
+   return night('Start',{single:true,items:[{...source,hash,quick:!!preview,state:'ממתין'}],hidden:localStorage.getItem('private')==='yes'})
   }).then(()=>{ready=true;void check()}).catch(e=>{finish();reject(e)})
  })
 }

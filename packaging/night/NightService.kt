@@ -37,6 +37,7 @@ class NightService:JobService(){
         @Volatile var running=false
         @Volatile var single=false
         @Volatile var progress=""
+        @Volatile var quick:JSONObject?=null
         @Volatile var current=""
         @Volatile var signal:(()->Unit)?=null
         fun prefs(ctx:Context)=ctx.getSharedPreferences("night-v1",Context.MODE_PRIVATE)
@@ -62,10 +63,12 @@ class NightService:JobService(){
             signal?.invoke()
         }
         fun snapshot(ctx:Context)=JSONObject().put("automatic",chargingOnly&&!single&&running).put("running",running&&!single).put("progress",if(single)"" else progress)
+            .put("quick",if(single&&running)quick else null)
             .put("singleActive",single&&running).put("singleStage",if(single)progress else "")
             .put("singleJobs",JSONArray(prefs(ctx).getString("song","[]")!!))
             .put("current",current).put("jobs",JSONArray(prefs(ctx).getString("jobs","[]")!!))
         fun start(ctx:Context,items:JSONArray,automatic:Boolean,hidden:Boolean,one:Boolean){
+            quick=null
             val next=generation.incrementAndGet()
             if(!one){resumeQueue=false;chargingOnly=automatic}
             single=one
@@ -213,7 +216,7 @@ class NightService:JobService(){
                 val hash=engine.digest(uri)
                 if(one)require(item.getString("hash")==hash)
                 item.put("hash",hash)
-                item.put("state",engine.process(uri,hash))
+                item.put("state",engine.process(uri,hash,one&&item.optBoolean("quick")))
                 ok++
             }catch(e:CancellationException){throw e}
              catch(e:Exception){

@@ -237,3 +237,18 @@ dialog.choices{width:min(92%,420px);height:fit-content;max-height:84vh;overflow:
 .setup2 nav{display:flex;flex-wrap:wrap;gap:6px}
 .score .word2{padding:2px}
 .word2 input{width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:0;border-bottom:1px dashed currentColor;font:inherit;text-align:center}
+.guitar2{display:grid;justify-items:center;gap:6px}
+.guitar2 strong{font:700 32px var(--mono)}
+.guitar2 svg{width:min(100%,230px);text-anchor:middle;direction:ltr;font:600 15px var(--mono)}
+.practice2{min-width:0;grid-template-columns:minmax(0,1fr)}
+.practice2 nav{justify-content:space-between}
+.practice2 .track.score{margin:0;max-height:38vh}
+.answers2{display:flex;gap:5px}
+.answers2 button{flex:1;min-width:0;overflow-wrap:anywhere;padding:12px 2px;font:600 clamp(13px,4vw,22px) var(--mono);border:1px solid var(--line)}
+.answers2 .hit,.answerFeedback.yes{background:#087455;color:white;opacity:1}
+.answers2 .miss{animation:miss2 .32s forwards;background:#b52f45;color:white}
+.answerFeedback:not(:empty){border-radius:22px;padding:5px 16px;animation:appear2 .28s}
+.answerFeedback.no{background:#b52f45;color:white}
+@keyframes appear2{from{transform:scale(.8)}70%{transform:scale(1.08)}}
+@keyframes miss2{25%{transform:translateX(4px)}50%{transform:translateX(-4px)}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.answers2 .miss{animation:none;visibility:hidden}.answerFeedback:not(:empty){animation:none}}

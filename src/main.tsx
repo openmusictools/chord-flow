@@ -1,3 +1,4 @@
+import {Guitar} from './Guitar'
 import {Setup,Source,defaults} from './Setup'
 import {preferred,move} from './preference.js'
 import {Training} from './Training'
@@ -91,9 +92,12 @@ function App(){
  const pos=activeIndex(starts,time)
  const index=pos>=0&&time<rows[pos][1]?pos:-1
  useDisplay(!!rows.length)
+ const [preview,draft]=useState<Segment[]>([])
+ const [practiceNote,note]=useState('')
  const [training,train]=useState(false)
  const [prefs,setPrefs]=useState(()=>JSON.parse(localStorage.flowPreferences||'null')||defaults)
  const [revision,refreshSong]=useState(0)
+ useEffect(()=>{document.documentElement.style.zoom=String((prefs.scale??100)/100)},[prefs.scale])
  const firstDialog=useRef<HTMLDialogElement>(null)
  useEffect(()=>{
   if(!prefs.instrument&&!firstDialog.current?.open)firstDialog.current?.showModal()
@@ -129,6 +133,7 @@ function App(){
  const [limited,markLimited]=useState(false)
  async function load(f?:File,compact=false,retry=false,refresh=false){
   if(!f)return
+  draft([]);note('')
   returnTo.current=''
   let started=false
   job.current?.abort()
@@ -165,7 +170,7 @@ function App(){
    error=>{if(!signal.aborted)warn(error)},()=>cached=true,refresh,()=>{
     signal.throwIfAborted()
     if(!started){started=true;foregroundAnalysis(true)}
-   })
+   },prefs.quick&&!retry&&!refresh?early=>{if(!signal.aborted)draft(early)}:undefined)
    if(!signal.aborted){if(nativeFiles&&!nativeQueue&&!cached)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');msg('');setRaw(result);if(compact)markLimited(true)}
   }catch(e){
    if(job.current!==controller)return
@@ -173,7 +178,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report([nativeEngine?'Chord Flow 2.0.0-beta.1 · App':'Chord Flow 2.0.0-beta.1 · Web',navigator.userAgent,
+    report([nativeEngine?'Chord Flow 2.0.0-beta.2 · App':'Chord Flow 2.0.0-beta.2 · Web',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))
@@ -294,6 +299,10 @@ function App(){
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
  <p className="privacy">השיר נשאר במכשיר שלכם. הניתוח יישמר לפתיחה הבאה.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
  <><div className="songTitle"><h2>{file.name}</h2>{info&&<button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</button>}</div>{!!edits.length&&<nav>בוצעו שינויים באקורדים <button onClick={()=>saveEdits([])}>חזור לברירת המחדל</button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
+ {!rows.length&&busy&&preview.length>0&&<section className="draft2">
+ <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
+ <nav dir="ltr">{Array.from(new Set(preview.map(r=>r[2]))).sort((a,b)=>preview.filter(r=>r[2]===b).length-preview.filter(r=>r[2]===a).length).slice(0,6).map(c=><button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</button>)}</nav>
+ {practiceNote&&(guitar?<Guitar name={practiceNote}/>:<Lab chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
  {failure&&<details><summary>פרטי התקלה</summary><pre dir="ltr">{failure}</pre>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת דוח אבחון</button></details>}
  {storage&&<details><summary>הניתוח זמין · בעיה במטמון המקומי</summary><pre>{storage}</pre></details>}
@@ -301,7 +310,7 @@ function App(){
  <button onClick={()=>load(file,false,!!rows.length)}>{rows.length?'נסה שוב לנתח קצב בלבד':'נסה שוב'}</button>
  <button onClick={()=>load(file,true,!!rows.length)}>ניסיון במקטעים (עשוי להשפיע על הדיוק)</button></nav>}
  {limited&&<small>ניתוח במקטעים · ייתכנו שינויים בזיהוי</small>}
- {training&&grid?.bars.length?<Training {...{rows,player,grid,source}} close={()=>train(false)}/>:!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
+ {training&&grid?.bars.length?<Training {...{rows,player,grid,source,degrees,time,override}} close={()=>train(false)}/>:!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
  <nav className="options">{shift!==0&&<>סולם יעד <b dir="ltr">{target}</b></>}
  {song.source?'סולם מקור מתוקן':shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{source}</b>
  <Keys source={source} rows={rows} shift={shift} change={transpose}/>
@@ -318,7 +327,7 @@ function App(){
  <p className="accuracy">ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
  <aside><nav>{!collapsed&&<button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>}
  <button onClick={()=>{lock('');collapse(!collapsed)}}>{collapsed?'הצג אקורד מתנגן':'הסתר אקורד מתנגן'}</button></nav>
- {!collapsed&&(pin||current)!=='—'&&<Lab sol={sol} light={light} chord={pin||current} full={false}/>}</aside></div>}</>}
+ {!collapsed&&(pin||current)!=='—'&&(guitar?<Guitar key={pin||current} name={pin||current}/>:<Lab sol={sol} light={light} chord={pin||current} full={false}/>)}</aside></div>}</>}
  {!training&&!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
  <audio hidden ref={audio}/>{file&&!training&&<PlayBar {...{player,file,seek}}/>}
  {full&&<dialog open><button onClick={closeDictionary}>סגירה ×</button><Lab sol={sol} light={light} chord="" full/></dialog>}

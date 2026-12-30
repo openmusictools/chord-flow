@@ -5,20 +5,20 @@ import React,{useMemo,useEffect,useRef} from 'react'
 import {activeIndex,beatCells,degree} from './rhythm.js'
 import {notation,label,estimate,rootIndex,type Segment} from './music'
 
-type Props={target:string,words:any,write:any,
+type Props={quiz?:{start:number,until:number},target:string,words:any,write:any,
  degrees:boolean,player:PlayerRef,edit:(e:Segment)=>void,
  grid:{beats:number[],bars:number[],duration:number,bpm:number|null,meter:number,numerator:number,denominator:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
-export default function Rhythm({target,words,write,grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
+export default function Rhythm({quiz,target,words,write,grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
  const [selected,select]=React.useState<{a:number,b:number,c:string,start:number,end:number,count:number}>()
  const timer=useRef(0),pressed=useRef(false)
  function cancel(){clearTimeout(timer.current)}
  useEffect(()=>cancel,[])
  function choose(cell:typeof cells[number]){
   cancel()
-  if(!grid?.beats.length)return
+  if(quiz||!grid?.beats.length)return
   pressed.current=true
   let left=cells.indexOf(cell),right=left
   while(left>0&&cells[left-1].c===cell.c)left--
@@ -31,8 +31,12 @@ export default function Rhythm({target,words,write,grid,time,jump,override,setMe
  const columns=meter*Math.max(1,Math.min(meter===1?16:4,Math.floor(width/(meter*66))))
  const cells=useMemo(()=>{
   const key=degrees?target:''
-  return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>({a,b,c,name:label(c,shift,simple),number:degrees?degree(key,rootIndex(c,shift)):''}))
- },[rows,grid,shift,simple,degrees,target])
+  return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>{
+   const masked=quiz&&c!=='N'&&(b>quiz.until+1e-6||a<quiz.start-1e-6)
+   if(masked)return {a,b,c:'?',name:'?',number:degrees?'?':''}
+   return {a,b,c,name:label(c,shift,simple),number:degrees?degree(key,rootIndex(c,shift)):''}
+  })
+ },[rows,grid,shift,simple,degrees,target,quiz?.start,quiz?.until])
  const first=grid?.bars.length?grid.beats.indexOf(grid.bars[0])%meter:0
  const padding=(meter-first)%meter
  const lines=useMemo(()=>Array.from({length:Math.ceil((padding+cells.length)/columns)},(_,i)=>
@@ -83,7 +87,7 @@ export default function Rhythm({target,words,write,grid,time,jump,override,setMe
   }
  },[cells,lines,player])
  return <>
- {grid&&<div className="rhythm">{grid.bpm?<nav aria-label="קצב ומשקל">
+ {grid&&!quiz&&<div className="rhythm">{grid.bpm?<nav aria-label="קצב ומשקל">
   <b dir="ltr">≈ {grid.bpm} BPM</b>
   <select aria-label="משקל" value={override} onChange={e=>setMeter(Number(e.target.value))}>
    <option value="0">{override?'משקל אוטומטי':(grid.denominator?'משקל משוער ':'')+meterText(grid)}</option>
@@ -99,16 +103,17 @@ export default function Rhythm({target,words,write,grid,time,jump,override,setMe
   <React.Fragment key={r}><tr>{line.map((k,j)=>{
    const cell=cells[k]
    if(!cell)return <td key={j}/>
-   const repeat=cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.c===cell.c
+   const repeat=cell.c!=="?"&&cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.c===cell.c
    return <td key={j} className={j&&meter>1&&j%meter===0?'measure':''}>
    <button className="chord" aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b} onPointerDown={e=>{
+     if(quiz)return
      cancel();pressed.current=false
      if(e.button===0)timer.current=window.setTimeout(()=>choose(cell),520)
     }}
     onPointerUp={cancel} onPointerLeave={cancel} onPointerCancel={cancel}
     onContextMenu={e=>{e.preventDefault();choose(cell)}}
     onKeyDown={e=>{if(e.key==='F2'){e.preventDefault();choose(cell)}}}
-    onClick={e=>{if(!pressed.current||e.detail===0)jump(cell.a);pressed.current=false}}>
+    onClick={e=>{if(!quiz&&(!pressed.current||e.detail===0))jump(cell.a);pressed.current=false}}>
    {!repeat&&cell.number&&<small>{cell.number}</small>}
    <span style={{fontSize:Math.min(22,Math.max(9,width/columns/Math.max(3,cell.name.replace(/[\u2067\u2069]/g,'').length)*1.23))}}>{repeat?'/':cell.name}</span>
    </button></td>

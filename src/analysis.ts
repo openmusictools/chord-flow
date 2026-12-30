@@ -1,3 +1,4 @@
+import {chroma,predict} from './quick.js'
 import {nativeSong} from './nativeSong'
 import {nativeQueue,readSource,type Source} from './platform'
 import {lookup,lookupRhythm,associate} from './cache.js'
@@ -80,9 +81,9 @@ function decode(bytes:ArrayBuffer,signal:AbortSignal){
 }
 
 export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,show:(rows:Segment[])=>void,
- compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{},fromCache=()=>{},refresh=false,beforeWork=()=>{}){
+ compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{},fromCache=()=>{},refresh=false,beforeWork=()=>{},preview?:(rows:Segment[])=>void){
  const sourceFile=file as File&{source:Source,digest:string}
- if(nativeQueue&&sourceFile.source&&!compact)return nativeSong(sourceFile,signal,msg,show,remember,storage,refresh,beforeWork)
+ if(nativeQueue&&sourceFile.source&&!compact)return nativeSong(sourceFile,signal,msg,show,remember,storage,refresh,beforeWork,preview)
  if(nativeQueue&&sourceFile.source&&compact&&!file.size)file=await readSource(sourceFile.source,false)
  let samples:Float32Array|undefined
  let hit=false
@@ -95,6 +96,7 @@ export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,
    beforeWork()
    msg('מכין שמע לניתוח…')
    const pcm=await decode(typeof bytes==='string'?await file.arrayBuffer():bytes,signal)
+   if(preview)preview(predict(chroma(pcm)) as Segment[])
    const duration=pcm.length/22050
    msg('מתחיל לזהות אקורדים…')
    const data=await run('./worker.js',pcm,signal,compact,s=>msg('אקורדים · '+s))

@@ -121,7 +121,33 @@ internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(Strin
         }
         return out
     }
-    fun process(uri:Uri,hash:String):String{
+    private fun draft(pcm:ByteBuffer,n:Int,hash:String){
+        val samples=pcm.asFloatBuffer()
+        val count=minOf(64,n/4096)
+        val frames=JSONArray()
+        val x=DoubleArray(1024)
+        val w=DoubleArray(1024){0.5-0.5*Math.cos(it*2.0*Math.PI/1023)}
+        val cos=DoubleArray(48){2*Math.cos(2*Math.PI*110*Math.pow(2.0,it/12.0)/5512.5)}
+        for(k in 0 until count){
+            check()
+            val pos=((n-4096)*(k+0.5)/count).toInt()
+            for(i in x.indices){
+                val j=pos+i*4
+                x[i]=(samples.get(j)+samples.get(j+1)+samples.get(j+2)+samples.get(j+3))*w[i]
+            }
+            val bin=DoubleArray(12)
+            for(m in cos.indices){
+                val c=cos[m]
+                var a=0.0
+                var b=0.0
+                for(v in x){val z=v+c*a-b;b=a;a=z}
+                bin[(9+m)%12]+=Math.sqrt(maxOf(0.0,a*a+b*b-c*a*b))
+            }
+            frames.put(JSONArray(bin.toList()))
+        }
+        NightService.quick=JSONObject().put("hash",hash).put("frames",frames)
+    }
+    fun process(uri:Uri,hash:String,quick:Boolean=false):String{
         val file=File(dir,"$hash.json")
         val result=if(file.exists())JSONObject(file.readText()) else JSONObject()
         if(result.has("beats")&&result.has("frames")&&result.has("accents")&&result.optInt("rhythmVersion")==2)return "כבר נשמר"
@@ -139,6 +165,7 @@ internal class NightAnalysis(val ctx:Context,val check:()->Unit,val stage:(Strin
         val pcm=NightAudio(ctx,check).decode(uri,ctx.cacheDir)
         val n=pcm.capacity()/4
         require(n>=2)
+        if(quick&& !result.has("frames"))runCatching{draft(pcm,n,hash)}
         result.put("duration",n/22050.0)
         fun save(){
             check()

@@ -6,6 +6,9 @@ export function Setup({prefs:p,update,first}:{prefs:any,update:any,first?:boolea
  <nav>{[['piano','קלידים'],['guitar','גיטרה']].map(([id,title])=><button key={id} className={p.instrument===id?'primary':''} onClick={()=>update({instrument:id})}>{title}</button>)}</nav>
  {first?<small>אפשר לשנות את הבחירה בתפריט</small>:<>
  {p.instrument==='guitar'&&<label>סריג קאפו מרבי · {p.capo}<input type="range" min="0" max="11" value={p.capo} onChange={e=>update({capo:+e.target.value})}/></label>}
+ <label>גודל התצוגה · {p.scale??100}%<input type="range" min="75" max="140" step="5" value={p.scale??100} onChange={e=>update({scale:+e.target.value})}/></label>
+ <button onClick={()=>update({scale:100})}>גודל מקורי</button>
+ <label><input type="checkbox" checked={!!p.quick} onChange={()=>update({quick:!p.quick})}/> ניתוח מקדים מהיר · ניסיוני</label>
  <strong>סולמות מועדפים</strong>
  <label><input type="checkbox" checked={p.manual} onChange={()=>update({manual:!p.manual})}/> בחירה ידנית</label>
  {p.manual?<nav dir="ltr">{pairs.map(i=><button key={i} className={p.chosen.includes(i)?'primary':''} onClick={()=>update({chosen:p.chosen.includes(i)?p.chosen.filter(x=>x!==i):[...p.chosen,i]})}>{notes[i]}m / {notes[(i+3)%12]}</button>)}</nav>:<>
