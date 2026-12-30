@@ -16,5 +16,3 @@
 .embedded .notes-row{margin:10px 0;padding:5px}
 .embedded .piano-box{padding:0}
 .embedded .piano-wrap{height:118px}
-.leftHand #guitar-diagram svg{transform:scaleX(-1)}
-.leftHand #guitar-diagram svg text{transform-box:fill-box;transform-origin:center;transform:scaleX(-1)}

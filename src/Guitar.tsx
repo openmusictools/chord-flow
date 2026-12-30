@@ -24,5 +24,5 @@ export function Guitar({left=false,name,license="./chords-db-LICENSE.txt"}:{left
  </svg>
  <small>ירוק · בס {name.split('/')[1]||name.match(/^[A-G]#?/)?.[0]}　× מיתר מושתק</small>
  {license.startsWith("js/")&&list.length>1&&<button onClick={()=>set((i+1)%list.length)}>אצבוע אחר · {i%list.length+1}/{list.length}</button>}
- <small><a href={license} target="_blank">chords-db · MIT</a></small></div>
+ </div>
 }

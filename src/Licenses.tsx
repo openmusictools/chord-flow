@@ -4,9 +4,9 @@ const groups={
  'Material UI · Emotion':['licenses/material.txt'],
  'ניתוח אקורדים · LV-Chordia':['lv/LICENSE','lv/THIRD_PARTY_NOTICES.md'],
  'ניתוח קצב · Beat This!':['beat/LICENSE','beat/LICENSE.infer','beat/THIRD_PARTY_NOTICES.md'],
- 'עיבוד שמע · libsoxr':['lv/LICENSE.soxr','lv/COPYING.LESSER','licenses/wasm-audio-resampler.txt'],
+ 'עיבוד שמע · libsoxr':['lv/assets/DEPENDENCY.txt','lv/assets/LICENSE.wrapper','lv/LICENSE.soxr','lv/COPYING.LESSER','licenses/wasm-audio-resampler.txt'],
  'הרצת המודלים · ONNX Runtime':['licenses/onnxruntime.txt','licenses/onnxruntime-notices.txt','licenses/ort-rust-MIT.txt','licenses/ort-rust-Apache.txt'],
- 'מילון אקורדים · Tonal':['lab/LICENSE','lab/js/vendor/TONAL-LICENSE.txt'],
+ 'מילון אקורדים · Chord Lab, chords-db, Tonal':['chords-db-LICENSE.txt','lab/LICENSE','lab/js/vendor/TONAL-LICENSE.txt'],
  'ממשק · React ו־Tauri':['licenses/react.txt','licenses/react-dom.txt','licenses/scheduler.txt','licenses/tauri-api-MIT.txt','licenses/tauri-api-Apache.txt'],
  'גופנים · SIL OFL':['Heebo','Nunito','JetBrainsMono','Cormorant'].map(name=>'lab/assets/fonts/OFL-'+name+'.txt')
 }

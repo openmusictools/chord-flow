@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: openmusictools/chord-lab
-          ref: a0d25f651b805ba5bfdc9f63514660dec9e160c0
+          ref: 61955ebf457e93ee3670da7443eff4ff7c024160
           path: upstream/lab
           persist-credentials: false
       - run: python assets.py upstream/lv upstream/lab

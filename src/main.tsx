@@ -38,7 +38,6 @@ function PianoLab({chord,full,light,sol,left}:{left?:boolean,chord:string,full:b
  if(!w||!w.document.querySelector('main'))return
  const doc=w.document
  doc.documentElement.classList.toggle('night',!light)
- doc.documentElement.classList.toggle('leftHand',!!left)
  doc.documentElement.classList.toggle('embedded',!full)
  if(!doc.getElementById('flow-theme')){
    const css=doc.createElement('link')
@@ -55,7 +54,7 @@ function PianoLab({chord,full,light,sol,left}:{left?:boolean,chord:string,full:b
  w.dispatchEvent(new PopStateEvent('popstate'))
  }
  useEffect(sync,[chord,light,sol,left])
- return <iframe ref={frame} title="מילון אקורדים" src={"./lab/index.html?c="+encodeURIComponent(initial.current)+'&sol='+(sol?1:0)} onLoad={sync}/>
+ return <iframe ref={frame} title="מילון אקורדים" src={"./lab/index.html?c="+encodeURIComponent(initial.current)+'&sol='+(sol?1:0)+'&full='+(full?1:0)} onLoad={sync}/>
 }
 function Lab(props:any){
  return !props.full&&props.chord.includes('/')?<Keyboard name={props.chord}/>:<PianoLab {...props}/>
