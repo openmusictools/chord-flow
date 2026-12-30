@@ -1,3 +1,4 @@
+import LinearProgress from '@mui/material/LinearProgress'
 import {assess} from './music'
 import {centres,sections,atTime} from './sections.js'
 import {Changes} from './Changes'
@@ -25,8 +26,8 @@ import {cacheCount,clearCache} from './cache.js'
 import {label,estimate,type Segment} from './music'
 import './style.css'
 import Button from '@mui/material/Button'
-import {createTheme,ThemeProvider} from '@mui/material/styles'
-const themes=[false,true].map(light=>createTheme({direction:'rtl',palette:{mode:light?'light':'dark',primary:{main:light?'#6049d8':'#c2b6ff'}},typography:{fontFamily:'Heebo,Arial',button:{fontWeight:650,textTransform:'none',fontSize:15}},shape:{borderRadius:24},components:{MuiButton:{defaultProps:{disableElevation:true},styleOverrides:{root:{padding:'9px 17px'}}}}}))
+import {ThemeProvider} from '@mui/material/styles'
+import {themes} from './material'
 import {Transport} from './Transport'
 import {Details} from './Details'
 
@@ -321,7 +322,7 @@ function App(){
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
  <p className="privacy">השיר נשאר במכשיר שלכם. הניתוח יישמר לפתיחה הבאה.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
- <><div className="songTitle"><h2>{file.name}</h2>{info&&<button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</button>}</div>{!training&&<PlayBar raw={raw} {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <button onClick={()=>saveEdits([])}>חזור לברירת המחדל</button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>
+ <><div className="songTitle"><h2>{file.name}</h2>{info&&<button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</button>}</div>{!training&&<PlayBar raw={raw} {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <button onClick={()=>saveEdits([])}>חזור לברירת המחדל</button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<button onClick={()=>job.current?.abort()}>ביטול ניתוח</button>}</p>{busy&&<LinearProgress aria-label="ניתוח השיר" sx={{borderRadius:3,mb:2}}/>}
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
  <nav dir="ltr">{Array.from(new Set(preview.map(r=>r[2]))).sort((a,b)=>preview.filter(r=>r[2]===b).length-preview.filter(r=>r[2]===a).length).slice(0,6).map(c=><button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</button>)}</nav>

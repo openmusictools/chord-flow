@@ -1,3 +1,7 @@
+import ListItemButton from '@mui/material/ListItemButton'
+import IconButton from '@mui/material/IconButton'
+import Switch from '@mui/material/Switch'
+import Button from '@mui/material/Button'
 import {Updates} from './Updates'
 import {Tip} from './Practice'
 import {Licenses} from './Licenses'
@@ -90,17 +94,17 @@ export function Menu({settings,start,training,open,manage,sol,change,info,hidden
  function close(){direct.current=false;d.current?.close();set('')}
  return <><button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span/></button>
  <dialog className="drawer" ref={d} onClose={()=>{if(!d.current?.open)set('')}}>
- <nav><button onClick={close} aria-label="סגירת תפריט">×</button>{view&&<button onClick={back}>חזרה</button>}<strong>{view||'Chord Flow'}</strong></nav>
- {!view&&<><button onClick={()=>present('הגדרות נגינה')}>הגדרות נגינה</button>
- {info&&!training&&<button disabled={!start} onClick={()=>{close();start()}}>{start?'אימון שמיעה':'אימון זמין לאחר זיהוי תיבות'}</button>}{items.map(x=><button key={x} onClick={()=>present(x)}>{x}</button>)}
- <label><input type="checkbox" role="switch" checked={sol} onChange={()=>change(!sol)}/> שמות תווים · {sol?'דו רה מי':'ABC'}</label>
- <label><input type="checkbox" role="switch" checked={degrees} onChange={()=>setDegrees(!degrees)}/> הצגת דרגות</label>
- <label><input type="checkbox" role="switch" checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
- <label><input type="checkbox" role="switch" defaultChecked={localStorage.keepScreen!=='off'} onChange={e=>{
+ <nav><IconButton onClick={close} aria-label="סגירת תפריט">×</IconButton>{view&&<Button onClick={back}>חזרה</Button>}<strong>{view||'Chord Flow'}</strong></nav>
+ {!view&&<><ListItemButton component="button" onClick={()=>present('הגדרות נגינה')}>הגדרות נגינה</ListItemButton>
+ {info&&!training&&<ListItemButton component="button" disabled={!start} onClick={()=>{close();start()}}>{start?'אימון שמיעה':'אימון זמין לאחר זיהוי תיבות'}</ListItemButton>}{items.map(x=><ListItemButton component="button" key={x} onClick={()=>present(x)}>{x}</ListItemButton>)}
+ <label><Switch checked={sol} onChange={()=>change(!sol)}/> שמות תווים · {sol?'דו רה מי':'ABC'}</label>
+ <label><Switch checked={degrees} onChange={()=>setDegrees(!degrees)}/> הצגת דרגות</label>
+ <label><Switch checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
+ <label><Switch defaultChecked={localStorage.keepScreen!=='off'} onChange={e=>{
   localStorage.keepScreen=e.target.checked?'on':'off'
   window.dispatchEvent(new Event('screen-setting'))
  }}/> השארת המסך דולק בתצוגת האקורדים</label>
- <label><input type="checkbox" role="switch" checked={!light} onChange={theme}/> מצב כהה</label><button onClick={()=>{close();dict()}}>מילון אקורדים</button></>}
+ <label><Switch checked={!light} onChange={theme}/> מצב כהה</label><ListItemButton component="button" onClick={()=>{close();dict()}}>מילון אקורדים</ListItemButton></>}
  {view==='הגדרות נגינה'&&settings}
  {view==='ניתוחים שמורים'&&<Saved manage={manage} open={f=>{close();open(f)}}/>}
  {(view==='תור ניתוח'||view==='כשלים בתור')&&installed()&&<Queue failed={view==='כשלים בתור'} showFailed={v=>present(v?'כשלים בתור':'תור ניתוח')}/>}

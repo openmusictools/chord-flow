@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert'
 import React,{useState} from 'react'
 import Button from '@mui/material/Button'
 import {android,windows,installed} from './platform'
@@ -17,7 +18,7 @@ export function Updates(){
  return <section><p>גרסה מותקנת · <bdi>{config.version}</bdi></p>
  <p>לחיצה על בדיקה תפנה ל־GitHub לקבלת הגרסה היציבה האחרונה. קבצים ונתוני ניתוח יישארו במכשיר.</p>
  <Button variant="contained" disabled={busy} onClick={check}>{busy?'בודק…':'בדיקת עדכונים'}</Button>
- <div role="status">{failed&&<p>הבדיקה נכשלה. אפשר לנסות שוב או לפתוח את דף הגרסאות.</p>}
+ <div role="status">{failed&&<Alert severity="warning">הבדיקה נכשלה. אפשר לנסות שוב או לפתוח את דף הגרסאות.</Alert>}
  {result&&<><h3>{result.newer?'גרסה חדשה זמינה':'אין גרסה יציבה חדשה יותר'}</h3>
  <strong>מה חדש בגרסה {result.version}</strong><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{result.notes||'אין פירוט לגרסה זו'}</p>
  {result.newer&&<a href={android||windows?result.url:'https://openmusictools.github.io/chord-flow/app/'} target="_blank" rel="noopener noreferrer">{android||windows?result.direct?'הורדת העדכון':'בחירת הורדה':'פתיחת גרסת הרשת'}</a>}</>}</div>

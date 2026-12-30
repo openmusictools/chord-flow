@@ -1,3 +1,5 @@
+import LinearProgress from '@mui/material/LinearProgress'
+import Switch from '@mui/material/Switch'
 import Button from '@mui/material/Button'
 import Rhythm from './RhythmPanel'
 import React,{useEffect,useState} from 'react'
@@ -134,13 +136,13 @@ export function Training({digest,parts,rows,player,grid,source,close,degrees,ove
  {best!=null&&<p>{score>best?'שיא קודם':'שיא אישי'} · {percent(best)}</p>}</>}</div>
  :!row?<><p>{best==null?'עדיין אין שיא לשיר הזה':'השיא לשיר הזה · '+percent(best)}</p>
  <label>סולם לתשובות בלבד <select value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{move(source,i)}</option>)}</select></label>
- <button className="primary" disabled={!list||!questions.length} onClick={()=>{p.currentTime=0;setQ(0);play()}}>{!questions.length?'אין אקורדים לאימון':list?'התחלת אימון':'מכין אפשרויות…'}</button></>:<>
- <label>שאלה {q+1} מתוך {questions.length} <progress value={q+Number(solved)} max={questions.length}/></label>
+ <Button variant="contained" className="primary" disabled={!list||!questions.length} onClick={()=>{p.currentTime=0;setQ(0);play()}}>{!questions.length?'אין אקורדים לאימון':list?'התחלת אימון':'מכין אפשרויות…'}</Button></>:<>
+ <label>שאלה {q+1} מתוך {questions.length} <LinearProgress aria-label="התקדמות באימון" variant="determinate" value={100*(q+Number(solved))/questions.length} sx={{height:7,borderRadius:6,mt:1}}/></label>
  <Rhythm {...{rows,grid,player,degrees,override}} parts={displayParts} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}
  quiz={{start:row[0],end:row[1],until:position-Number(!solved)}}/>
  <div className="answers2" dir="ltr">{choices.map(c=><Button variant="outlined" key={q+':'+c} disabled={solved||wrong.includes(c)||clock<row[0]&&!waiting} className={wrong.includes(c)?'miss':solved&&c===row[2]?'hit':''} onClick={()=>answer(c)}>
  {single&&!solved?'חשיפה ללא ניקוד':<>{label(c,offset)}{degrees&&<small> · {degree(atTime(displayParts,row[0]).target,rootIndex(c,offset))}</small>}</>}</Button>)}</div>
- <nav><span key={q+':'+wrong.length+msg} role="status" className={'answerFeedback '+(solved?'yes':'no')}>{msg}</span><button onClick={replay}>השמע שוב</button></nav></>}
- {!done&&<label><input type="checkbox" role="switch" checked={auto} onChange={e=>toggle(e.target.checked)}/> חזרה אוטומטית</label>}
+ <nav><span key={q+':'+wrong.length+msg} role="status" className={'answerFeedback '+(solved?'yes':'no')}>{msg}</span><Button variant="outlined" onClick={replay}>השמע שוב</Button></nav></>}
+ {!done&&<label><Switch checked={auto} onChange={e=>toggle(e.target.checked)}/> חזרה אוטומטית</label>}
  </section>
 }

@@ -323,3 +323,10 @@ button.primary,.playbar button:first-child,.track.score .chord[aria-current=true
 main>.playbar .timeline:focus-within{outline-offset:2px}
 .timeline.accents input:focus-visible{opacity:1}
 @media(max-width:550px){.hint{display:flex;align-items:center;gap:4px;padding:7px;font-size:12px}.hint button{padding:5px 9px;flex:none}.options button,.options select{padding:6px 9px}.options{gap:4px}}
+.drawer button.MuiListItemButton-root{display:flex;align-items:center;justify-content:space-between;text-align:right;font:600 16px Heebo,Arial;color:var(--ink);background:var(--soft);border:0;padding:12px 16px}
+.drawer button.MuiListItemButton-root:after{content:"‹";color:var(--accent);font:24px/1 Arial;direction:ltr}
+.drawer button.MuiListItemButton-root:hover{background:var(--wash)}
+.drawer .MuiSwitch-root{direction:ltr;flex:none}
+.drawer>label:has(.MuiSwitch-root){display:flex;align-items:center;margin:0;padding:5px 0}
+.keyButtons .MuiButtonGroup-root button{padding:4px 9px;min-width:38px;min-height:39px}
+@media(prefers-reduced-motion:reduce){.MuiLinearProgress-root *,.MuiTouchRipple-root *{animation:none!important;transition:none!important}}

@@ -1,3 +1,6 @@
+import Button from '@mui/material/Button'
+import ButtonGroup from '@mui/material/ButtonGroup'
+import Tooltip from '@mui/material/Tooltip'
 import {move} from './preference.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {estimate,type Segment} from './music'
@@ -40,9 +43,11 @@ export function Keys({source,rows,shift,change}:{source:string,rows:Segment[],sh
   return ()=>window.removeEventListener('flow-back',back)
  },[])
  return <div className="keyButtons" dir="ltr">
-  <button onClick={()=>change(shift===-6?5:shift-1)}>−</button>
-  <button title="בחירת סולם יעד" onClick={()=>ref.current?.showModal()}>{shift}</button>
-  <button onClick={()=>change(shift===6?-5:shift+1)}>+</button>
+  <ButtonGroup size="small" aria-label="טרנספוזיציה">
+   <Button aria-label="הורדה בחצי טון" onClick={()=>change(shift===-6?5:shift-1)}>−</Button>
+   <Tooltip title="בחירת סולם יעד" describeChild><Button aria-label="בחירת סולם יעד" onClick={()=>ref.current?.showModal()}>{shift}</Button></Tooltip>
+   <Button aria-label="העלאה בחצי טון" onClick={()=>change(shift===6?-5:shift+1)}>+</Button>
+  </ButtonGroup>
   <dialog dir="rtl" className="choices" ref={ref}>
    <nav><button aria-label="סגירה" onClick={()=>ref.current?.close()}>×</button><strong>בחירת סולם יעד</strong></nav>
    <p>המרחק מסולם המקור בחצאי טונים</p>

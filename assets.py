@@ -2,7 +2,7 @@
 from pathlib import Path
 import re, json, hashlib, subprocess, concurrent.futures, sys, shutil
 lv,lab=map(Path,sys.argv[1:])
-for folder,ref in [(lv,'91f77c5f829cf5839b7a28af84728153eebd7a53'),(lab,'61955ebf457e93ee3670da7443eff4ff7c024160')]:
+for folder,ref in [(lv,'91f77c5f829cf5839b7a28af84728153eebd7a53'),(lab,'3deeb8df67f8ab360f94d53554881b7986536530')]:
     assert subprocess.check_output(['git','-C',folder,'rev-parse','HEAD']).decode().strip()==ref
 out=Path('public/lv')
 (out/'dsp').mkdir(exist_ok=True,parents=True)
