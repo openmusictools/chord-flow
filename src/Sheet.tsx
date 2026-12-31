@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
-import {atTime,linesOf,measures} from './sections.js'
-import {beatCells} from './rhythm.js'
+import {move} from './preference.js'
+import {beatCells,linesOf,measures} from './rhythm.js'
 import {meterText} from './meter.js'
 import {label} from './music'
 import {saveText,sendSheet} from './platform'
@@ -25,7 +25,7 @@ function documentPDF(images:string[]){
  })
  return out+'xref\n0 '+(objects.length+1)+'\n'+table+'trailer\n<< /Root 1 0 R /Size '+(objects.length+1)+' >>\nstartxref\n'+out.length+'\n%%EOF\n'
 }
-async function sheet({left,file,grid,rows,parts,annotations,source,simple,guitar,audioShift}:any,opts:any){
+async function sheet({left,file,grid,rows,shift,annotations,source,simple,guitar,audioShift}:any,opts:any){
  const logo=new Image()
  logo.src='./flow.svg'
  await Promise.all([document.fonts.ready,logo.decode()])
@@ -35,13 +35,13 @@ async function sheet({left,file,grid,rows,parts,annotations,source,simple,guitar
  const cells=beatCells(rows,grid)
  const bars=measures(grid,cells.length)
  const lines=linesOf(bars,12)
- const names=cells.map(c=>label(c.c,opts.original?0:atTime(parts,c.a).shift,opts.original?false:simple))
+ const names=cells.map(c=>label(c.c,opts.original?0:shift,opts.original?false:simple))
  const h=90+Number(opts.gap)*60+(opts.words?44:0)
  const pages:string[]=[]
  const hex=Array.from({length:256},(_,i)=>i.toString(16).padStart(2,'0'))
  const positions=new Map(bars.map(b=>[b[0],b.length]))
  const diagrams=opts.diagrams?[...new Set(names.filter(n=>n!=='—'))]:[]
- const info=[opts.key&&(opts.original?source:parts[0].target),opts.tempo&&grid.bpm&&grid.bpm+' BPM',opts.meter&&meterText(grid),opts.hint&&!opts.original&&!audioShift&&parts[0].shift&&(guitar?'Capo '+(12-parts[0].shift)%12:'Transpose '+(-parts[0].shift))].filter(Boolean).join('    ·    ')
+ const info=[opts.key&&(opts.original?source:move(source,shift)),opts.tempo&&grid.bpm&&grid.bpm+' BPM',opts.meter&&meterText(grid),opts.hint&&!opts.original&&!audioShift&&shift&&(guitar?'Capo '+(12-shift)%12:'Transpose '+(-shift))].filter(Boolean).join('    ·    ')
  const per=Math.floor(1460/h)
  const total=Math.ceil(lines.length/per)+Math.ceil(diagrams.length/30)
  for(let page=0;page<total;page++){
@@ -62,11 +62,8 @@ async function sheet({left,file,grid,rows,parts,annotations,source,simple,guitar
     if(size){
      ctx.fillStyle='#5340be';ctx.fillRect(x,y,4,68)
      ctx.font='20px sans-serif'
-     if(parts.some(p=>p.time===c.a&&p.time>0)||grid.runs?.some(p=>p.time===c.a)){
-      const m=grid.runs?.find(p=>p.time===c.a)
-      const part=atTime(parts,c.a)
-      ctx.fillText([opts.original?part.key:part.target,m&&meterText(m)].filter(Boolean).join(' · '),x+size*w/2,y-5,size*w-8)
-     }
+     const meter=grid.runs?.find(p=>p.time===c.a)
+     if(meter)ctx.fillText(meterText(meter),x+size*w/2,y-5,size*w-8)
      if(opts.words){
       ctx.direction='rtl';ctx.fillStyle='#15223b';ctx.font='26px sans-serif'
       ctx.fillText(annotations.words?.[Math.round(c.a*1000)]||'',x+size*w/2,y+103,size*w-8)

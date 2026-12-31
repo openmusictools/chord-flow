@@ -45,9 +45,8 @@ async function alternatives(rows,lv,signal){
 import {high,record,result} from './quiz.js'
 import {degree} from './rhythm.js'
 import {rootIndex} from './music'
-import {atTime} from './sections.js'
 const percent=(n:number)=>Number(n.toFixed(2))+'%'
-export function Training({digest,parts,rows,player,grid,source,close,degrees,override}:any){
+export function Training({digest,rows,player,grid,source,close,degrees,override}:any){
  const [list,setList]=useState<string[][]>(),[q,setQ]=useState(-1)
  const [offset,shift]=useState(0),[msg,say]=useState('')
  const [auto,toggle]=useState(false),[waiting,wait]=useState(false)
@@ -61,7 +60,6 @@ export function Training({digest,parts,rows,player,grid,source,close,degrees,ove
  const choices=list?.[position]||[]
  const single=choices.length===1
  const score=result(stats.current.hits,stats.current.count)
- const displayParts=React.useMemo(()=>parts.map(x=>({...x,shift:offset,target:move(x.key,offset)})),[parts,offset])
  function play(){Promise.resolve(p.play()).catch(()=>say('לחצו להשמעה חוזרת'))}
  function leave(e?:Event){
   if(stats.current.answered&&!done&&!confirm('לצאת מהאימון? ציון חלקי לא יישמר.')){e?.preventDefault();return}
@@ -138,10 +136,10 @@ export function Training({digest,parts,rows,player,grid,source,close,degrees,ove
  <label>סולם לתשובות בלבד <select value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{move(source,i)}</option>)}</select></label>
  <Button variant="contained" className="primary" disabled={!list||!questions.length} onClick={()=>{p.currentTime=0;setQ(0);play()}}>{!questions.length?'אין אקורדים לאימון':list?'התחלת אימון':'מכין אפשרויות…'}</Button></>:<>
  <label>שאלה {q+1} מתוך {questions.length} <LinearProgress aria-label="התקדמות באימון" variant="determinate" value={100*(q+Number(solved))/questions.length} sx={{height:7,borderRadius:6,mt:1}}/></label>
- <Rhythm {...{rows,grid,player,degrees,override}} parts={displayParts} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}
+ <Rhythm {...{rows,grid,player,degrees,override}} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}
  quiz={{start:row[0],end:row[1],until:position-Number(!solved)}}/>
  <div className="answers2" dir="ltr">{choices.map(c=><Button variant="outlined" key={q+':'+c} disabled={solved||wrong.includes(c)||clock<row[0]&&!waiting} className={wrong.includes(c)?'miss':solved&&c===row[2]?'hit':''} onClick={()=>answer(c)}>
- {single&&!solved?'חשיפה ללא ניקוד':<>{label(c,offset)}{degrees&&<small> · {degree(atTime(displayParts,row[0]).target,rootIndex(c,offset))}</small>}</>}</Button>)}</div>
+ {single&&!solved?'חשיפה ללא ניקוד':<>{label(c,offset)}{degrees&&<small> · {degree(move(source,offset),rootIndex(c,offset))}</small>}</>}</Button>)}</div>
  <nav><span key={q+':'+wrong.length+msg} role="status" className={'answerFeedback '+(solved?'yes':'no')}>{msg}</span><Button variant="outlined" onClick={replay}>השמע שוב</Button></nav></>}
  {!done&&<label><Switch checked={auto} onChange={e=>toggle(e.target.checked)}/> חזרה אוטומטית</label>}
  </section>

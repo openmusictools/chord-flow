@@ -85,3 +85,27 @@ for(const minor of [false,true]){
  })
 }
 export function degree(key,root){return scales.get(key)?.[root]??''}
+
+export function meterAt(runs,t){
+ let l=0,r=runs.length
+ while(l+1<r){const m=(l+r)>>1;if(runs[m].time<=t)l=m;else r=m}
+ return runs[l]
+}
+export function measures(grid,count){
+ if(!grid?.bars.length)return Array.from({length:count},(_,i)=>[i])
+ const starts=new Set(grid.bars),out=[]
+ for(let i=0;i<count;i++){
+  if(!i||starts.has(grid.beats[i]))out.push([])
+  out.at(-1).push(i)
+ }
+ return out
+}
+export function linesOf(bars,max){
+ const lines=[]
+ for(const bar of bars){
+  const prev=lines.at(-1)
+  if(!prev||prev.length+bar.length>max)lines.push([...bar])
+  else prev.push(...bar)
+ }
+ return lines
+}

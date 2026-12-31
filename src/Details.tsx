@@ -47,7 +47,7 @@ function Frames({lv,beat,rows,time}:{lv:any,beat:any,rows:Segment[],time:number}
  <p dir="ltr">LV-Chordia · {lv.dictionary} · {lv.sampleRate} Hz<br/>{lv.frames} frames × {(lv.frameDurationSeconds*1000).toFixed(3)} ms · {lv.analyzedDurationSeconds.toFixed(3)} s<br/>{beat&&'Beat This! · '+beat.fps+' fps · '+beat.durationSeconds.toFixed(3)+' s'}</p>
  </>
 }
-export function Details({left,digest,source,parts,guitar,audioShift,changesPanel,annotations,file,tags,rows,raw,grid,shift,simple,sol,override,player,busy,refresh}:any){
+export function Details({left,digest,source,guitar,audioShift,annotations,file,tags,rows,raw,grid,shift,simple,sol,override,player,busy,refresh}:any){
  const [scores,include]=useState(false)
  const [format,choose]=useState('json')
  const [technical,expand]=useState(false)
@@ -59,13 +59,14 @@ export function Details({left,digest,source,parts,guitar,audioShift,changesPanel
  if(grid)metrics.push(['קצב',grid.bpm?'≈ '+grid.bpm+' BPM':'—'],[override?'משקל ידני':'משקל משוער',meterText(grid)],['תיבות',grid.bars.length||'—'])
  function save(){
   const original=raw&&{beats:raw.beats,downbeats:raw.downbeats,duration:raw.duration}
-  void saveText(file.name+'.'+format,serialize(format,file.name,rows,shift,simple,grid?{...grid,manual:!!override,original,parts}:undefined,annotations,scores?high(digest):undefined))
+  void saveText(file.name+'.'+format,serialize(format,file.name,rows,shift,simple,grid?{...grid,manual:!!override,original}:undefined,annotations,scores?high(digest):undefined))
  }
  return <div className="songDetails">
  <h3>{tags.title||file.name}</h3><p>{[tags.artist,tags.album].filter(Boolean).join(' · ')}</p>
  <div className="metrics">{metrics.map(([k,v])=><div key={k}><small>{k}</small><strong dir="ltr">{v}</strong></div>)}</div>
- {changesPanel}
- {grid?.bars.length>0&&<Sheet left={left} {...{file,grid,rows,parts,annotations,source,simple,guitar,audioShift}}/>}
+ {!!grid?.runs?.length&&<details><summary>שינויי משקל</summary>
+ {grid.runs.map(r=><button key={r.time} onClick={()=>player.current.currentTime=r.time}>{r.time.toFixed(1)}s · {meterText(r)}</button>)}</details>}
+ {grid?.bars.length>0&&<Sheet left={left} {...{file,grid,rows,shift,annotations,source,simple,guitar,audioShift}}/>}
  {format==='json'&&high(digest)!=null&&<label><input type="checkbox" checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>}
  <nav><select aria-label="פורמט ייצוא" value={format} onChange={e=>choose(e.target.value)}>{['json','csv','txt','lab'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select>
  <button className="primary" onClick={save}>ייצוא</button></nav>

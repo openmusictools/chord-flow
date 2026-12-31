@@ -1,23 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {centres,sections,measures,linesOf} from './src/sections.js'
-import {rhythmGrid} from './src/rhythm.js'
+import {measures,linesOf,rhythmGrid,meterAt} from './src/rhythm.js'
 import {voicing,fingering} from './src/voicing.js'
 import {serialize} from './src/export.ts'
-test('tonal transition follows first new tonic and export uses local shift',()=>{
- const rows=['A:min D:min E:maj A:min','B:min E:min F#:maj B:min'].flatMap(x=>(x+' '+x).split(' ')).map((c,i)=>[2*i,2*i+2,c])
- const grid={duration:32,bars:rows.map(r=>r[0])}
- const changes=centres(rows,grid)
- assert.deepEqual(changes.map(c=>[c.time,c.key]),[[0,'Am'],[16,'Bm']])
- const parts=sections(changes,'Am',0,true)
- assert.equal(parts[1].target,'Am')
- assert.match(serialize('csv','test',rows,0,false,{parts}),/16,18,"Am"/)
- assert.equal(centres(rows.slice(0,8),grid,'C').length,1)
+test('the same transpose applies to the whole song, including the last bars',()=>{
+ const rows=[[0,16,'A:min'],[16,32,'B:min']]
+ const doc=JSON.parse(serialize('json','song',rows,2,false,{bars:[0,16]},{source:'Am'}))
+ assert.equal(doc.key,'Bm')
+ assert.deepEqual(doc.displayed,[[0,16,'Bm'],[16,32,'C#m']])
+ assert.match(serialize('csv','test',rows,0,false),/16,32,"Bm"/)
 })
 test('stable meter changes preserve whole bars and manual override wins',()=>{
  const raw={duration:22,beats:Array.from({length:22},(_,i)=>i),downbeats:[0,4,8,12,15,18,21]}
  const grid=rhythmGrid(raw)
  assert.deepEqual(grid.bars,raw.downbeats)
+ assert.equal(meterAt(grid.runs,11).meter,4)
+ assert.equal(meterAt(grid.runs,12).meter,3)
  assert.deepEqual(linesOf(measures(grid,22),8).map(l=>l.length),[8,7,7])
  assert.equal(rhythmGrid(raw,4).runs.length,0)
 })
@@ -32,10 +30,13 @@ test('backups restore personal changes without overwriting local choices',async(
  const map=new Map()
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)}})
  const digest='a'.repeat(64),key='flow2:'+digest
- const song={source:'Am',words:{0:'בדיקה'},changes:[{time:2,key:'Bm'}]}
+ const song={source:'Am',piano:2,guitar:-1,words:{0:'בדיקה'},align:true,changes:[{time:2,key:'Bm'}]}
  const extras={'flow2:':song,'beat-edits:':[[0,1,'A:min']]}
  await importLibrary({format:'flow-1',songs:[{digest,name:'a',units:[{engine:version,version:1,data:[[0,1,'C:maj']]}],extras}]})
- assert.deepEqual((await exportLibrary()).songs[0].extras,extras)
+ const clean={source:song.source,piano:2,guitar:-1,words:song.words}
+ assert.deepEqual(JSON.parse(map.get(key)),clean)
+ map.set(key,JSON.stringify(song))
+ assert.deepEqual((await exportLibrary()).songs[0].extras,{...extras,'flow2:':clean})
  map.set(key,'{}')
  const doc=await exportLibrary()
  doc.songs[0].extras=extras

@@ -110,6 +110,10 @@ export async function library(){
 }
 // Keep legacy backups importable. Lookups only use the current rhythm key.
 const engines=[version,'lv-window-400-80-v1',rhythmVersion,rhythmVersion+'-window-400-80',legacyRhythmVersion,legacyRhythmVersion+'-window-400-80']
+// Only portable per-song preferences are restored from old and new backups.
+export function songSettings({source,words,piano,guitar}={}){
+ return {source,words,piano,guitar}
+}
 export async function exportLibrary(includeScores=false){
  const list=await library()
  return database(async db=>({format:'flow-1',songs:await Promise.all(list.map(async({digest,name})=>{
@@ -127,7 +131,7 @@ export async function exportLibrary(includeScores=false){
   for(const prefix of ['flow2:','beat-edits:']){
    try{
     const value=JSON.parse(globalThis.localStorage?.getItem(prefix+digest)||'null')
-    if(value)extras[prefix]=value
+    if(value)extras[prefix]=prefix==='flow2:'?songSettings(value):value
    }catch{}
   }
   return {digest,name,units,...(includeScores&&high(digest)!=null?{bestScore:high(digest)}:{}),...(Object.keys(extras).length?{extras}:{})}
@@ -146,13 +150,11 @@ export async function importLibrary(doc){
   const song=extras?.['flow2:'],edits=extras?.['beat-edits:']
   if(song){
    if(typeof song!=='object'||Array.isArray(song))invalid()
-   const {source,words,changes,piano,guitar,align}=song
+   const {source,words,piano,guitar}=songSettings(song)
    if(source!==undefined&&!tonalKeys.includes(source))invalid()
    if([piano,guitar].some(n=>n!==undefined&&(!Number.isInteger(n)||Math.abs(n)>12)))invalid()
-   if(align!==undefined&&typeof align!=='boolean')invalid()
    if(words!==undefined&&(!words||typeof words!=='object'||Array.isArray(words)||Object.entries(words).some(([k,v])=>!/^\d+$/.test(k)||typeof v!=='string')))invalid()
-   if(changes!==undefined&&(!Array.isArray(changes)||changes.some((c,i)=>!c||!sec(c.time)||!tonalKeys.includes(c.key)||i&&c.time<=changes[i-1].time)))invalid()
-   personal.push(['flow2:'+digest,{source,words,changes,piano,guitar,align}])
+   personal.push(['flow2:'+digest,songSettings(song)])
   }
   if(edits){
    if(!Array.isArray(edits)||edits.some(r=>!Array.isArray(r)||r.length!==3||!sec(r[0])||!sec(r[1])||r[0]>=r[1]||typeof r[2]!=='string'||!/^[-A-Za-z0-9:#/(),+*.]{1,64}$/.test(r[2])))invalid()

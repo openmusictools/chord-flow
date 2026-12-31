@@ -1,7 +1,5 @@
 import LinearProgress from '@mui/material/LinearProgress'
 import {assess} from './music'
-import {centres,sections,atTime} from './sections.js'
-import {Changes} from './Changes'
 import {Keyboard} from './Keyboard'
 import {Guitar} from './Guitar'
 import {Setup,Source,defaults} from './Setup'
@@ -22,7 +20,7 @@ import {createRoot} from 'react-dom/client'
 import Rhythm from './RhythmPanel.tsx'
 import {rhythmGrid,activeIndex} from './rhythm.js'
 import {analyze,nativeEngine} from './analysis'
-import {cacheCount,clearCache} from './cache.js'
+import {songSettings,cacheCount,clearCache} from './cache.js'
 import {label,estimate,type Segment} from './music'
 import './style.css'
 import Button from '@mui/material/Button'
@@ -125,28 +123,21 @@ function App(){
  const [audioShift,enableAudio]=useState(localStorage.audioShift==='yes')
  const chordKey=useRef('')
  const songId='flow2:'+chordKey.current.split(':').pop()
- const song=React.useMemo(()=>JSON.parse(localStorage.getItem(songId)||'{}'),[songId,revision])
+ const song=React.useMemo(()=>songSettings(JSON.parse(localStorage.getItem(songId)||'{}')),[songId,revision])
  function save(fields:any){
   try{localStorage.setItem(songId,JSON.stringify({...song,...fields}));refreshSong(v=>v+1);lock('')}
   catch{alert('לא ניתן לשמור את השינויים במכשיר')}
  }
  const analysis=React.useMemo(()=>assess(rows),[rows])
- const detected=React.useMemo(()=>centres(rows,grid,song.source),[rows,grid,song.source])
- const fullKey=detected[0]?.key||analysis.key
+ const fullKey=analysis.key
  const source=song.source||held||fullKey
- const changes=React.useMemo(()=>[{time:0,key:source},...(grid?.bars.length?(song.changes||detected).filter(c=>c.time>0&&grid.bars.includes(c.time)):[])],[song.changes,grid,detected,source])
  const instrument=prefs.instrument
  const guitar=instrument==='guitar'
  const automatic=preferred(source,prefs,audioShift)
  const shift=training?0:song[instrument]??automatic
  const transpose=(n:number)=>save({[instrument]:n})
- const align=!!song.align&&(!guitar||audioShift)&&!training
- const parts=React.useMemo(()=>sections(changes,source,shift,align),[changes,source,shift,align])
- const local=atTime(parts,time)
- const step=local.shift
- const target=local.target
- const nextPart=parts[parts.indexOf(local)+1]
- const display=(i:number)=>label(rows[i]?.[2]||'N',atTime(parts,rows[i]?.[0]??time).shift,simple)
+ const target=move(source,shift)
+ const display=(i:number)=>label(rows[i]?.[2]||'N',shift,simple)
  const [degrees,setDegrees]=useState(localStorage.degrees==='yes')
  const [collapsed,collapse]=useState(localStorage.collapsed==='yes')
  const current=collapsed?'':display(index)
@@ -290,10 +281,10 @@ function App(){
   let active=true
   function fail(){if(active){enableAudio(false);pitchWarning(true)}}
   p.addEventListener('pitchError',fail)
-  if(!(p instanceof LocalPlayer)||audioShift||step!==0||localStorage.pitchWarning)
-    void changePitch(p,audioShift?step:0).catch(fail)
+  if(!(p instanceof LocalPlayer)||audioShift||shift!==0||localStorage.pitchWarning)
+    void changePitch(p,audioShift?shift:0).catch(fail)
   return ()=>{active=false;p.removeEventListener('pitchError',fail)}
- },[file,step,audioShift])
+ },[file,shift,audioShift])
  function sound(on:boolean){
   if(on&&!localStorage.pitchWarning){
    if(!confirm('שינוי גובה הצליל מיועד לתרגול ושומר על מהירות השיר. ייתכנו עיוותים בצליל. להפעיל?'))return
@@ -301,7 +292,7 @@ function App(){
   }
   localStorage.audioShift=on?'yes':'no';pitchWarning(false);enableAudio(on);return true
  }
- const info=rows.length?<Details left={prefs.left} digest={songId.slice(6)} source={source} parts={parts} guitar={guitar} audioShift={audioShift} changesPanel={<Changes {...{changes,player,grid,save}} manual={!!song.changes}/>} annotations={song} {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
+ const info=rows.length?<Details left={prefs.left} digest={songId.slice(6)} source={source} guitar={guitar} audioShift={audioShift} annotations={song} {...{file,tags,rows,raw,grid,shift,simple,sol,override,player,busy}} refresh={()=>load(file,limited,false,true)}/>:null
  const sync=React.useCallback((t:number)=>seek(old=>{
    if(player.current?.paused||activeIndex(starts,t)!==activeIndex(starts,old))return t
    if(grid&&activeIndex(grid.beats,t)!==activeIndex(grid.beats,old))return t
@@ -334,31 +325,26 @@ function App(){
  <button onClick={()=>load(file,false,!!rows.length)}>{rows.length?'נסה שוב לנתח קצב בלבד':'נסה שוב'}</button>
  <button onClick={()=>load(file,true,!!rows.length)}>ניסיון במקטעים (עשוי להשפיע על הדיוק)</button></nav>}
  {limited&&<small>ניתוח במקטעים · ייתכנו שינויים בזיהוי</small>}
- {training&&grid?.bars.length?<Training digest={songId.slice(6)} parts={parts} {...{rows,player,grid,source,degrees,time,override}} close={()=>train(false)}/>:!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
- <nav className="options">{step!==0&&<>סולם יעד <b dir="ltr">{target}</b></>}
- {song.source?'סולם מקור מתוקן':shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{local.key}</b>
+ {training&&grid?.bars.length?<Training digest={songId.slice(6)} {...{rows,player,grid,source,degrees,time,override}} close={()=>train(false)}/>:!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
+ <nav className="options">{shift!==0&&<>סולם יעד <b dir="ltr">{target}</b></>}
+ {song.source?'סולם מקור מתוקן':shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{source}</b>
  {!song.source&&analysis.weak&&<small>רמת ביטחון נמוכה</small>}
  {!song.source&&held&&held!==fullKey&&fullKey!=='—'&&<button onClick={()=>hold('')}>עדכון לסולם מהניתוח המלא · <bdi>{fullKey}</bdi></button>}
  {guitar&&!audioShift&&song[instrument]==null&&!automatic&&preferred(source,prefs,true)!==0&&<small>אין סולם מועדף בטווח הקאפו שנבחר. סולם המקור נשמר.</small>}
  <Keys source={source} rows={rows} shift={shift} change={transpose}/>
  <button onClick={()=>toggle(!simple)}>{simple?'פשוט':'מלא'}</button>
 </nav>
- {parts.length>1&&<label className="soundShift"><input type="checkbox" checked={align} onChange={e=>{
-  if(e.target.checked&&guitar&&!audioShift&&!sound(true))return
-  save({align:e.target.checked})
- }}/> נגינה בסולם אחיד {guitar?'· עם התאמת השמע':''}</label>}
- {align&&!audioShift&&nextPart&&<small>במעבר הבא ב־{nextPart.time.toFixed(1)} שנ׳ כוונן ל־<bdi>{nextPart.shift<0?'+':''}{-nextPart.shift}</bdi></small>}
  <Source source={source} manual={song.source} save={(key:string)=>{
   hold('')
   const next=preferred(key||fullKey,prefs,audioShift)
   save({source:key,[instrument]:next!==shift&&confirm('להתאים מחדש את סולם היעד לפי ההעדפות?')?next:shift})
  }}/>
  {song[instrument]!=null&&<button onClick={()=>save({[instrument]:undefined})}>חזרה להתאמה אוטומטית</button>}
- {step!==0&&!audioShift&&<p>{guitar?'קאפו בסריג '+((12-step)%12):<>כוונן טרנספוזיציה ל־<bdi dir="ltr">{step<0?'+':''}{-step}</bdi></>}</p>}
- {(shift!==0||parts.length>1||audioShift)&&<label className="soundShift"><input type="checkbox" role="switch" checked={audioShift} onChange={e=>sound(e.target.checked)}/> שינוי גובה השמע עם הסולם</label>}
+ {shift!==0&&!audioShift&&<p>{guitar?'קאפו בסריג '+((12-shift)%12):<>כוונן טרנספוזיציה ל־<bdi dir="ltr">{shift<0?'+':''}{-shift}</bdi></>}</p>}
+ {(shift!==0||audioShift)&&<label className="soundShift"><input type="checkbox" role="switch" checked={audioShift} onChange={e=>sound(e.target.checked)}/> שינוי גובה השמע עם הסולם</label>}
  {pitchError&&<p role="alert">שינוי גובה השמע אינו זמין במכשיר זה.</p>}
  <Tip id="grid">לחצו על משבצת כדי לדלג אליה. לחיצה ארוכה מאפשרת לתקן אקורד. לשינוי סולם לחצו על המספר בין מינוס לפלוס.</Tip>
- <Rhythm parts={parts} target={move(source,shift)} words={prefs.lyrics?song.words||{}:null} write={(k:string,v:string)=>save({words:{...song.words,[k]:v}})} key={chordKey.current} edit={e=>saveEdits([...edits,e])} {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,player}}
+ <Rhythm target={target} words={prefs.lyrics?song.words||{}:null} write={(k:string,v:string)=>save({words:{...song.words,[k]:v}})} key={chordKey.current} edit={e=>saveEdits([...edits,e])} {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,player}}
  jump={t=>{player.current!.currentTime=t+0.0001;seek(t+0.0001)}}/>
  <p className="accuracy">ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
  <aside>{!collapsed&&<div className="nowTitle">{pin?'אקורד נעוץ':'האקורד המתנגן'}</div>}<nav>{!collapsed&&<button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>}

@@ -252,11 +252,8 @@ dialog.choices{width:min(92%,420px);height:fit-content;max-height:84vh;overflow:
 @keyframes appear2{from{transform:scale(.8)}70%{transform:scale(1.08)}}
 @keyframes miss2{25%{transform:translateX(4px)}50%{transform:translateX(-4px)}100%{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.answers2 .miss{animation:none;visibility:hidden}.answerFeedback:not(:empty){animation:none}}
-.changeBar{color:var(--accent);font:600 13px var(--mono);text-align:center}
-.changeBar:not(:empty){background:var(--wash);border-radius:8px}
-.paperOptions,.sectionEdit{display:grid;gap:8px;margin-block:10px}
-.sectionEdit{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));background:var(--soft);padding:8px;border-radius:12px}
-.paperOptions select,.sectionEdit select{max-width:100%;min-width:0}
+.paperOptions{display:grid;gap:8px;margin-block:10px}
+.paperOptions select{max-width:100%;min-width:0}
 .practice2 .chord.asking{box-shadow:inset 0 -4px #8974ff;background:#8974ff22}
 .practice2 .chord.asking[aria-current=true]{background:#6048d9;color:white}
 .practice2 progress{accent-color:#6850d7;max-width:40%}

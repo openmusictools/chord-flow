@@ -1,19 +1,18 @@
 import {owner} from './quiz.js'
-import {atTime,measures,linesOf} from './sections.js'
 import {Choices} from './ChordPicker'
 import {meterText} from './meter.js'
 import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useMemo,useEffect,useRef} from 'react'
-import {activeIndex,beatCells,degree} from './rhythm.js'
+import {meterAt,measures,linesOf,activeIndex,beatCells,degree} from './rhythm.js'
 import {notation,label,estimate,rootIndex,type Segment} from './music'
 
-type Props={parts?:any[],quiz?:{start:number,end:number,until:number},target:string,words:any,write:any,
+type Props={quiz?:{start:number,end:number,until:number},target:string,words:any,write:any,
  degrees:boolean,player:PlayerRef,edit:(e:Segment)=>void,
  grid:{runs?:any[],beats:number[],bars:number[],duration:number,bpm:number|null,meter:number,numerator:number,denominator:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
-export default function Rhythm({parts,quiz,target,words,write,grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
+export default function Rhythm({quiz,target,words,write,grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
  const [selected,select]=React.useState<{a:number,b:number,c:string,start:number,end:number,count:number}>()
  const timer=useRef(0),pressed=useRef(false)
  function cancel(){clearTimeout(timer.current)}
@@ -31,27 +30,18 @@ export default function Rhythm({parts,quiz,target,words,write,grid,time,jump,ove
  const [width,resize]=React.useState(300)
  const meter=grid?.meter||1
  const columns=Math.max(meter,Math.min(16,Math.floor(width/60)))
- const signature=grid?.runs?.length?atTime(grid.runs,time):grid
+ const signature=grid?.runs?.length?meterAt(grid.runs,time):grid
  const cells=useMemo(()=>{
 
   return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>{
    if(quiz&&c==='N')return {a,b,c,name:'𝄽',number:''}
    const masked=quiz&&owner(rows,a,b,c)>quiz.until
    if(masked)return {a,b,c:'?',name:'?',number:degrees?'?':''}
-   const part=parts?atTime(parts,a):{target,shift}
-   return {a,b,c,name:label(c,part.shift,simple),number:degrees?degree(part.target,rootIndex(c,part.shift)):''}
+   return {a,b,c,name:label(c,shift,simple),number:degrees?degree(target,rootIndex(c,shift)):''}
   })
- },[parts,rows,grid,shift,simple,degrees,target,quiz?.start,quiz?.until])
+ },[rows,grid,shift,simple,degrees,target,quiz?.start,quiz?.until])
  const bars=useMemo(()=>measures(grid,cells.length),[grid,cells.length])
  const starts=useMemo(()=>new Map(bars.map(b=>[b[0],b.length])),[bars])
- const marks=useMemo(()=>{
-  const map=new Map<number,string>()
-  if(grid&&parts)for(const part of parts.slice(1)){
-   const i=grid.beats.indexOf(part.time)
-   map.set(i,'↗ '+part.target)
-  }
-  return map
- },[grid,parts])
  const lines=useMemo(()=>linesOf(bars,columns),[bars,columns])
  const active=grid?.beats.length?activeIndex(grid.beats,time):index
  useEffect(()=>{
@@ -109,11 +99,10 @@ export default function Rhythm({parts,quiz,target,words,write,grid,time,jump,ove
   {!!override&&<button onClick={()=>setMeter(0)}>איפוס</button>}
  {signature.denominator===8&&<small>{signature.meter} פעימות בתיבה · 3 שמיניות בפעימה</small>}
  </nav>:<span>לא זוהו מספיק פעימות להערכת הקצב</span>}</div>}
- {selected&&<Choices {...selected} shift={parts?atTime(parts,selected.a).shift:shift} lv={(rows as any).detail} finish={e=>{select(undefined);if(e)edit(e)}}/>}
+ {selected&&<Choices {...selected} shift={shift} lv={(rows as any).detail} finish={e=>{select(undefined);if(e)edit(e)}}/>}
  <div className="track score" ref={rail} dir="ltr">
  <table aria-label={grid?.beats.length?'טבלת פעימות':'אקורדים לפי סדר הנגינה'}><tbody>{lines.map((line,r)=>
   <React.Fragment key={r}>
- {line.some(i=>marks.has(i))&&<tr>{line.filter(i=>starts.has(i)).map(i=><td key={i} colSpan={starts.get(i)} className="changeBar">{marks.get(i)}</td>)}</tr>}
  <tr>{line.map((k,j)=>{
    const cell=cells[k]
    if(!cell)return <td key={j}/>
