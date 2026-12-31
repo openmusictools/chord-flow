@@ -1,3 +1,4 @@
+import {notifyUI} from './Feedback'
 import {Choice,Option} from './Choice'
 import Checkbox from '@mui/material/Checkbox'
 import Button from '@mui/material/Button'
@@ -123,7 +124,7 @@ export function Sheet(props:any){
    const name=props.file.name+'.pdf'
    if(mode==='save')await saveText(name,text)
    else await sendSheet(name,text,mode)
-  }catch{alert('הפעולה נכשלה. אפשר לנסות לשמור את קובץ ה־PDF ולפתוח אותו במכשיר.')}
+  }catch{notifyUI('הפעולה נכשלה. אפשר לנסות לשמור את קובץ ה־PDF ולפתוח אותו במכשיר.')}
   finally{working(false)}
  }
  return <details><summary>הדפסה ושמירת PDF</summary><div className="paperOptions">

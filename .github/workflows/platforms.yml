@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: openmusictools/chord-lab
-          ref: c9d8100cab4ed4e6833f9f480fe8be526e7e1894
+          ref: 5ca8f4310fea0af624947373b363dfa2b00b9b60
           path: upstream/lab
           persist-credentials: false
       - name: Verify and prepare the pinned Chord Lab UI
@@ -129,7 +129,7 @@ jobs:
           ! grep -E 'ort-wasm.*wasm$' files.txt
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt" dump badging unsigned.apk > metadata.txt
-          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='199005'" metadata.txt
+          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='201000'" metadata.txt
           grep -F "application-label:'Chord Flow'" metadata.txt
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -161,7 +161,7 @@ jobs:
           PASS=$(printf %s "$PASS" | tr -d '[:space:]')
           test "$PASS" = "$KEY_PASS"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          apk=Chord-Flow-Native-2.0.0-beta.5-arm64.apk
+          apk=Chord-Flow-Native-2.1.0-arm64.apk
           "$tools/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
           "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$ALIAS" --ks-pass env:PASS --key-pass env:KEY_PASS --out "$apk" aligned.apk
           "$tools/apksigner" verify --verbose --print-certs "$apk" > cert.txt

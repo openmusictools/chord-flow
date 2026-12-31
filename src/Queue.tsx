@@ -1,3 +1,4 @@
+import {notifyUI} from './Feedback'
 import Checkbox from '@mui/material/Checkbox'
 import Switch from '@mui/material/Switch'
 import Button from '@mui/material/Button'
@@ -225,7 +226,7 @@ export function Queue({failed,showFailed}:{failed:boolean,showFailed:(v:boolean)
  async function add(){
   try{
    await enqueue(await sources('pick',true))
-  }catch{alert('לא ניתן לגשת לקבצים')}
+  }catch{notifyUI('לא ניתן לגשת לקבצים')}
  }
  const failures=entries.filter(e=>e.state!==pending)
  const visible=failed?failures:entries.filter(e=>e.state===pending)

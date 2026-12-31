@@ -208,7 +208,7 @@ pre{white-space:pre-wrap;user-select:text}
 @media(max-width:450px){.track.score .chord{border-radius:6px}.score td{padding:1px}.score td.measure{padding-left:2px}.score .chord small{font-size:9px}.track.score{scrollbar-gutter:auto}}
 dialog:not(.drawer) iframe{border-radius:18px;overflow:hidden}
 p[role=status]:empty{display:none}
-dialog.choices{width:min(92%,420px);height:fit-content;max-height:84vh;overflow:auto;margin:auto}
+dialog.choices{white-space:normal;overflow-wrap:anywhere;width:min(92%,420px);height:fit-content;max-height:84vh;overflow:auto;margin:auto}
 .choices::backdrop{background:#10122877}
 .choices>button{width:100%;margin:4px 0;display:flex;align-items:center;gap:6px;border-radius:12px}
 .choices meter{flex:1;min-width:0}
@@ -413,3 +413,15 @@ body,body.light{background-color:var(--bg)}
  }
  .draft2{animation:flowIn .2s ease-out}
 }
+dialog.flowQuestion{height:fit-content;inset:0;margin:auto;width:min(400px,94vw);padding:8px;border:0;border-radius:22px;background:var(--surface);color:var(--ink);max-height:92dvh}
+.flowQuestion .MuiDialogTitle-root{white-space:normal;overflow-wrap:anywhere;font-size:1.06rem;padding:16px}
+.flowQuestion .MuiDialogActions-root{gap:8px;flex-wrap:wrap}
+.flowQuestion::backdrop{background:#10132b88}
+.drawer .MuiAccordion-root{border-radius:16px;margin:6px 0;overflow:hidden;color:inherit;background:color-mix(in srgb,currentColor 6%,transparent)}
+.drawer .MuiAccordion-root:before{display:none}
+.drawer .MuiAccordionSummary-root{text-align:start;font-weight:650}
+.drawer .MuiAccordionDetails-root{padding-top:0}
+.drawer .MuiListItemButton-root{border-radius:16px;min-height:46px;text-align:start}
+.choices .candidate{gap:8px;min-height:44px;max-width:100%}
+.MuiAlert-message{overflow-wrap:anywhere}
+body :is(summary,.MuiButtonBase-root):focus-visible{outline:2px solid currentColor;outline-offset:-3px}

@@ -1,3 +1,7 @@
+import Accordion from '@mui/material/Accordion'
+import AccordionSummary from '@mui/material/AccordionSummary'
+import AccordionDetails from '@mui/material/AccordionDetails'
+import {notifyUI} from './Feedback'
 import TextField from '@mui/material/TextField'
 import Checkbox from '@mui/material/Checkbox'
 import ListItemButton from '@mui/material/ListItemButton'
@@ -46,7 +50,7 @@ function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
   for(const path of paths){
    try{open(await readSource({path,name}));return}catch{}
   }
-  alert('קובץ השמע אינו זמין. יש לפתוח אותו ידנית דרך פתיחת שיר.')
+  notifyUI('קובץ השמע אינו זמין. יש לפתוח אותו ידנית דרך פתיחת שיר.')
  }}>{name}</Button>)}
  </>
 }
@@ -105,7 +109,7 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['פרטי השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה','עדכונים','רישיונות קוד פתוח']
  function close(){direct.current=false;d.current?.close();set('')}
  return <><Button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span/></Button>
- <dialog className="drawer" ref={d} onClose={()=>{if(!d.current?.open)set('')}}>
+ <dialog className="drawer" ref={d} onCancel={e=>{e.preventDefault();back()}} onClose={()=>{if(!d.current?.open)set('')}}>
  <nav><IconButton onClick={close} aria-label="סגירת תפריט">×</IconButton>{view&&<Button onClick={back}>חזרה</Button>}<strong>{view||'Chord Flow'}</strong></nav>
  {!view&&<><ListItemButton component="button" onClick={()=>present('הגדרות')}>הגדרות</ListItemButton>
  {info&&!training&&<ListItemButton component="button" disabled={!start} onClick={()=>{close();start()}}>{start?'אימון שמיעה':'אימון שמיעה · זמין אחרי זיהוי התיבות'}</ListItemButton>}{items.map(x=><ListItemButton component="button" key={x} onClick={()=>present(x)}>{x}</ListItemButton>)}
@@ -141,34 +145,34 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  <Guide/>
  <h3>נגינה עם השיר</h3>
  <p>בחרו ״פתיחת שיר״ ופתחו קובץ מהמכשיר. אפשר להתחיל לנגן ברגע שהאקורדים מופיעים. אחרי זיהוי הקצב, כל משבצת מייצגת פעימה.</p>
- <details><summary>איך קוראים את הטבלה?</summary>
+ <Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>איך קוראים את הטבלה?</AccordionSummary><AccordionDetails>
  <p>קראו משמאל לימין. הקו בין התיבות מסמן התחלה של תיבה חדשה. לוכסן לבדו <bdi>/</bdi> אומר להמשיך את האקורד הקודם. מקף מציין שלא זוהה אקורד.</p>
  <p>לוכסן בתוך שם האקורד מציין בס. למשל, ב־<bdi>C/E</bdi> מנגנים את האקורד <bdi>C</bdi> כשהצליל הנמוך הוא <bdi>E</bdi>.</p>
- <p>לחצו על משבצת כדי לעבור אליה. כדי להשאיר את התרשים מולכם בזמן שהשיר ממשיך, בחרו ״נעיצת אקורד״. ״חזרה למעקב״ תחזיר את התצוגה לאקורד שמתנגן.</p></details>
- <details><summary>איך מתרגלים קטע שוב ושוב?</summary>
+ <p>לחצו על משבצת כדי לעבור אליה. כדי להשאיר את התרשים מולכם בזמן שהשיר ממשיך, בחרו ״נעיצת אקורד״. ״חזרה למעקב״ תחזיר את התצוגה לאקורד שמתנגן.</p></AccordionDetails></Accordion>
+ <Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>איך מתרגלים קטע שוב ושוב?</AccordionSummary><AccordionDetails>
  <p>לחצו על <bdi>A</bdi> בתחילת הקטע ועל <bdi>B</bdi> בסופו. הנגינה תחזור לנקודת ההתחלה בכל פעם שתגיע לסוף הקטע. לחצו על ״ביטול הלולאה״ כדי להמשיך בשיר.</p>
- {!android&&<p>במקלדת, מקש הרווח עוצר וממשיך את הנגינה. חץ ימינה מדלג חמש שניות קדימה וחץ שמאלה חוזר חמש שניות לאחור. המקש <bdi>M</bdi> משתיק ומחזיר את השמע.</p>}</details>
- <details><summary>איך מתקנים אקורד או משקל?</summary>
+ {!android&&<p>במקלדת, מקש הרווח עוצר וממשיך את הנגינה. חץ ימינה מדלג חמש שניות קדימה וחץ שמאלה חוזר חמש שניות לאחור. המקש <bdi>M</bdi> משתיק ומחזיר את השמע.</p>}</AccordionDetails></Accordion>
+ <Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>איך מתקנים אקורד או משקל?</AccordionSummary><AccordionDetails>
  <p>אחרי הופעת הפעימות, לחצו לחיצה ארוכה על משבצת. בחרו אם לתקן רק אותה או את כל רצף הפעימות של אותו אקורד. בחירת אקורד מהרשימה מחילה את התיקון מיד.</p>
- <p>אם התיבות מתחילות במקום לא צפוי, נסו לבחור משקל אחר ליד הקצב. ״איפוס״ מחזיר את המשקל שזוהה בשיר.</p></details>
- <details><summary>איך עוברים לסולם נוח יותר?</summary>
+ <p>אם התיבות מתחילות במקום לא צפוי, נסו לבחור משקל אחר ליד הקצב. ״איפוס״ מחזיר את המשקל שזוהה בשיר.</p></AccordionDetails></Accordion>
+ <Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>איך עוברים לסולם נוח יותר?</AccordionSummary><AccordionDetails>
  <p>הכפתורים <bdi>−</bdi> ו־<bdi>+</bdi> מזיזים את האקורדים בחצי טון בכל לחיצה. לחצו על המספר ביניהם כדי לבחור סולם או לחזור ל״מקור״.</p>
  <p>רוצים לשמוע את השיר בסולם המוצג? הפעילו את ״שינוי גובה השמע עם הסולם״. כשהשמע נשאר בסולם המקורי, היעזרו בהנחיות לקאפו או לקלידים.</p>
- <p>אם הסולם שזוהה שגוי, פתחו את ״תיקון סולם המקור״. התיקון משנה את שם הסולם ואת הדרגות. ב״הגדרות״ אפשר לבחור כלי נגינה וסולמות מועדפים.</p></details>
- <details><summary>איך מתאמנים בזיהוי אקורדים?</summary>
+ <p>אם הסולם שזוהה שגוי, פתחו את ״תיקון סולם המקור״. התיקון משנה את שם הסולם ואת הדרגות. ב״הגדרות״ אפשר לבחור כלי נגינה וסולמות מועדפים.</p></AccordionDetails></Accordion>
+ <Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>איך מתאמנים בזיהוי אקורדים?</AccordionSummary><AccordionDetails>
  <p>אחרי זיהוי התיבות, פתחו בתפריט את ״אימון שמיעה״. האזינו לקטע המסומן ובחרו את האקורד ששמעתם. אפשר להשמיע אותו שוב או להפעיל חזרה אוטומטית.</p>
- <p>הציון מבוסס על התשובות הנכונות בניסיון הראשון. אם מופיע רק כפתור לגילוי האקורד, השאלה לא נכללת בציון.</p></details>
- <details><summary>איך מדפיסים או שומרים קובץ?</summary>
+ <p>הציון מבוסס על התשובות הנכונות בניסיון הראשון. אם מופיע רק כפתור לגילוי האקורד, השאלה לא נכללת בציון.</p></AccordionDetails></Accordion>
+ <Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>איך מדפיסים או שומרים קובץ?</AccordionSummary><AccordionDetails>
  <p>פתחו את ״פרטי השיר״. לאחר זיהוי התיבות, בחרו ״הדפסה ושמירת PDF״. אפשר להשאיר רווח לכתיבה ולהוסיף תרשימי אצבוע לכלי שבחרתם בהגדרות.</p>
- <p>לשמירת האקורדים עם זמני המעבר, בחרו סוג קובץ ולחצו על ״ייצוא״. לגיבוי כל הניתוחים פתחו ״ניתוחים שמורים״ ובחרו ״גיבוי הניתוחים״. שמרו את קובצי השמע בנפרד.</p></details>
- {installed()&&<details><summary>איך מכינים כמה שירים מראש?</summary>
+ <p>לשמירת האקורדים עם זמני המעבר, בחרו סוג קובץ ולחצו על ״ייצוא״. לגיבוי כל הניתוחים פתחו ״ניתוחים שמורים״ ובחרו ״גיבוי הניתוחים״. שמרו את קובצי השמע בנפרד.</p></AccordionDetails></Accordion>
+ {installed()&&<Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>איך מכינים כמה שירים מראש?</AccordionSummary><AccordionDetails>
  <p>פתחו ״תור ניתוח״ ובחרו ״הוספת שירים״. לחצו על ״הפעלת התור״ כדי להתחיל מיד. להפעלה בזמן טעינה, פתחו ״הגדרות״ והפעילו את ״הפעלה אוטומטית בחיבור למטען״.</p>
  <p>ניתוק המטען משהה תור שהתחיל אוטומטית. תור שהפעלתם ידנית ממשיך גם בלי מטען. התוצאות יופיעו ב״ניתוחים שמורים״.</p>
- <p>{android?'אם הניתוח נעצר כשהמסך כבוי, פתחו בתפריט את ״הרשאות״ ובדקו אם המכשיר מגביל פעילות ברקע.':'סגירת החלון משאירה את התור פעיל. ליציאה מלאה השתמשו בסמל של Chord Flow ליד השעון.'}</p></details>}
- <details><summary>מה עושים אם הניתוח נעצר?</summary>
+ <p>{android?'אם הניתוח נעצר כשהמסך כבוי, פתחו בתפריט את ״הרשאות״ ובדקו אם המכשיר מגביל פעילות ברקע.':'סגירת החלון משאירה את התור פעיל. ליציאה מלאה השתמשו בסמל של Chord Flow ליד השעון.'}</p></AccordionDetails></Accordion>}
+ <Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>מה עושים אם הניתוח נעצר?</AccordionSummary><AccordionDetails>
  <p>אם האקורדים כבר זמינים, בחרו ״ניסיון נוסף לזיהוי הקצב״. אם השיר כולו לא נותח, נסו ״ניתוח במקטעים״. חלוקה למקטעים עשויה להשפיע על הדיוק.</p>
- <p>כדי לראות שוב את ההסברים הקצרים במסכי האפליקציה, פתחו ״הגדרות״ ובחרו ״הצגת הטיפים מחדש״.</p></details>
- <p dir="ltr">Chord Flow 2.0.0-beta.5</p></>}
+ <p>כדי לראות שוב את ההסברים הקצרים במסכי האפליקציה, פתחו ״הגדרות״ ובחרו ״הצגת הטיפים מחדש״.</p></AccordionDetails></Accordion>
+ <p dir="ltr">Chord Flow 2.1.0</p></>}
  {view==='רישיונות קוד פתוח'&&<Licenses/>}
  </dialog></>
 }

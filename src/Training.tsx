@@ -1,3 +1,4 @@
+import {ask} from './Feedback'
 import {Finish} from './Finish'
 import {Choice,Option} from './Choice'
 import LinearProgress from '@mui/material/LinearProgress'
@@ -63,8 +64,12 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
  const single=choices.length===1
  const score=result(stats.current.hits,stats.current.count)
  function play(){Promise.resolve(p.play()).catch(()=>say('לחצו על ״השמעה חוזרת״ כדי לנסות שוב'))}
- function leave(e?:Event){
-  if(stats.current.answered&&!done&&!confirm('לצאת מהאימון? ציון חלקי לא יישמר.')){e?.preventDefault();return}
+ async function leave(e?:Event){
+  if(stats.current.answered&&!done){
+   e?.preventDefault()
+   if(await ask('לצאת מהאימון? ציון חלקי לא יישמר.','יציאה')){close();(e as CustomEvent)?.detail?.()}
+   return
+  }
   close()
  }
  useEffect(()=>{

@@ -1,3 +1,4 @@
+import {notifyUI} from './Feedback'
 import Button from '@mui/material/Button'
 import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useEffect,useState,type RefObject} from 'react'
@@ -51,7 +52,7 @@ export function Transport({player,rows,index,seek}:{player:PlayerRef,rows:Segmen
  <Button aria-label="B · סימון סוף הקטע" disabled={a==null} onClick={()=>{
    const t=player.current!.currentTime
    if(a!=null&&t>a+0.1){end(t);jump(a)}
-   else alert('המשיכו לנגן מעבר לנקודה A ואז לחצו שוב על B.')
+   else notifyUI('המשיכו לנגן מעבר לנקודה A ואז לחצו שוב על B.')
  }}>B {b?.toFixed(2)}</Button>
  {a!=null&&<Button onClick={()=>{start(undefined);end(undefined)}}>ביטול הלולאה</Button>}
  </nav>

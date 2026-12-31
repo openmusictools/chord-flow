@@ -1,3 +1,4 @@
+import {notifyUI} from './Feedback'
 import {invoke} from '@tauri-apps/api/core'
 import {listen} from '@tauri-apps/api/event'
 const w=window as any
@@ -58,7 +59,7 @@ export async function connect(open:(f:File)=>void,navigate:(target:Target)=>void
    if(list.length>1&&installed())window.dispatchEvent(new CustomEvent('flow-enqueue',{detail:list}))
    else if(list.length)open(await readSource(list[list.length-1]))
   }
-  catch{alert('אין גישה לקובץ. יש לפתוח אותו ידנית.')}
+  catch{notifyUI('אין גישה לקובץ. יש לפתוח אותו ידנית.')}
  }
  if(desktop){
   w.FlowORT={postMessage(packet:ArrayBuffer){
@@ -81,9 +82,9 @@ export async function saveText(name:string,text:string){
   name=name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_')
   if(mobile){
    const result=await call('save',{name,text})
-   if(result==='saved')alert('הקובץ נשמר')
+   if(result==='saved')notifyUI('הקובץ נשמר','success')
   }else if(desktop){
-   if(await invoke('flow_save',{name,text}))alert('הקובץ נשמר')
+   if(await invoke('flow_save',{name,text}))notifyUI('הקובץ נשמר','success')
   }else{
    const a=document.createElement('a')
    a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}))
@@ -93,7 +94,7 @@ export async function saveText(name:string,text:string){
    a.remove()
    setTimeout(()=>URL.revokeObjectURL(a.href),60000)
   }
- }catch{alert('השמירה נכשלה. בדקו מקום פנוי ובחרו תיקייה עם הרשאת כתיבה.')}
+ }catch{notifyUI('השמירה נכשלה. בדקו מקום פנוי ובחרו תיקייה עם הרשאת כתיבה.')}
 }
 export async function background(active:boolean,preventSleep=false){
  if(mobile)await call('background',{active})

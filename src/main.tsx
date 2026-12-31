@@ -1,3 +1,5 @@
+import Alert from '@mui/material/Alert'
+import {notifyUI,ask,Feedback} from './Feedback'
 import Switch from '@mui/material/Switch'
 import LinearProgress from '@mui/material/LinearProgress'
 import {trackPlayback,previewMeter,mainChords} from './preview.js'
@@ -85,11 +87,11 @@ function App(){
  const job=useRef<AbortController|null>(null)
  async function manage(){
    try{
-     if(busy)return alert("יש להמתין לסיום הניתוח")
+     if(busy)return notifyUI("יש להמתין לסיום הניתוח")
    const count=await cacheCount()
-     if(!count)return alert('אין ניתוחים שמורים למחיקה')
-     if(confirm('מחיקת כל הניתוחים השמורים ('+count+')? בפתיחה הבאה השירים ינותחו מחדש.')){if(nativeQueue)await night('Clear');await clearCache()}
-   }catch{alert('לא הצלחנו לגשת לניתוחים השמורים')}
+     if(!count)return notifyUI('אין ניתוחים שמורים למחיקה')
+     if(await ask('מחיקת כל הניתוחים השמורים ('+count+')? בפתיחה הבאה השירים ינותחו מחדש.','מחיקה')){if(nativeQueue)await night('Clear');await clearCache()}
+   }catch{notifyUI('לא הצלחנו לגשת לניתוחים השמורים')}
  }
  const [edits,revise]=useState<Segment[]>([])
  const editKey=(key:string)=>'beat-edits:'+key.split(':').pop()
@@ -98,7 +100,7 @@ function App(){
    if(next.length)localStorage.setItem(editKey(chordKey.current),JSON.stringify(next))
    else localStorage.removeItem(editKey(chordKey.current))
    revise(next);lock('')
-  }catch{alert('אין מקום לשמירת השינוי')}
+  }catch{notifyUI('אין מקום לשמירת השינוי')}
  }
  const rows=React.useMemo(()=>corrected(original,edits) as Segment[],[original,edits])
  const starts=React.useMemo(()=>rows.map(r=>r[0]),[rows])
@@ -114,6 +116,8 @@ function App(){
  const [prefs,setPrefs]=useState(()=>JSON.parse(localStorage.flowPreferences||'null')||defaults)
  const [revision,refreshSong]=useState(0)
  useEffect(()=>{document.documentElement.style.zoom=String((prefs.scale??100)/100)},[prefs.scale])
+ const dictionary=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{if(full)dictionary.current?.showModal()},[full])
  const firstDialog=useRef<HTMLDialogElement>(null)
  useEffect(()=>{
   if(!prefs.instrument&&!firstDialog.current?.open)firstDialog.current?.showModal()
@@ -131,7 +135,7 @@ function App(){
  const song=React.useMemo(()=>songSettings(JSON.parse(localStorage.getItem(songId)||'{}')),[songId,revision])
  function save(fields:any){
   try{localStorage.setItem(songId,JSON.stringify({...song,...fields}));refreshSong(v=>v+1);lock('')}
-  catch{alert('לא ניתן לשמור את השינויים במכשיר')}
+  catch{notifyUI('לא ניתן לשמור את השינויים במכשיר')}
  }
  const analysis=React.useMemo(()=>assess(rows),[rows])
  const fullKey=analysis.key
@@ -149,9 +153,9 @@ function App(){
  useEffect(()=>{localStorage.degrees=degrees?'yes':'no';localStorage.collapsed=collapsed?'yes':'no'},[degrees,collapsed])
  const [failure,report]=useState(''),[storage,warn]=useState('')
  const [limited,markLimited]=useState(false)
- async function load(f?:File,compact=false,retry=false,refresh=false){
+ async function load(f?:File,compact=false,retry=false,refresh=false,confirmed=false){
   if(!f)return
-  if(training&&!window.dispatchEvent(new Event('quiz-exit',{cancelable:true})))return
+  if(training&&!confirmed&&!window.dispatchEvent(new CustomEvent('quiz-exit',{cancelable:true,detail:()=>load(f,compact,retry,refresh,true)})))return
   draft([]);note('');setDraftMeter('')
   if(!retry&&!refresh)hold('')
   let earlyKey='',received=false
@@ -209,7 +213,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report([nativeEngine?'Chord Flow 2.0.0-beta.5 · App':'Chord Flow 2.0.0-beta.5 · Web',navigator.userAgent,
+    report([nativeEngine?'Chord Flow 2.1.0 · App':'Chord Flow 2.1.0 · Web',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))
@@ -239,7 +243,15 @@ function App(){
  useEffect(()=>{
   function previous(e:Event){
    if(e.defaultPrevented||document.querySelector('dialog.drawer[open],dialog.choices[open]'))return
-   if(full){e.preventDefault();closeDictionary()}
+   if(full){
+    e.preventDefault()
+    const doc=document.querySelector<HTMLIFrameElement>('iframe[title="מילון אקורדים"]')?.contentDocument
+    const modal=doc?.querySelector<HTMLDialogElement>('dialog[open]')
+    if(modal){if(modal.dispatchEvent(new Event('cancel',{cancelable:true})))modal.close();return}
+    const bass=doc?.querySelector<HTMLElement>('#bass-toggle[aria-expanded="true"]')
+    if(bass){bass.click();bass.focus();return}
+    closeDictionary()
+   }
    else if(returnTo.current){e.preventDefault();menu(returnTo.current);returnTo.current=''}
   }
   window.addEventListener('flow-back',previous)
@@ -269,7 +281,7 @@ function App(){
   try{
    const [source]=await sources('pick')
    if(source)await load(await readSource(source))
-  }catch{alert('לא ניתן לקרוא את הקובץ')}
+  }catch{notifyUI('לא ניתן לקרוא את הקובץ')}
  }
  useEffect(()=>{
   const p=player.current!
@@ -302,9 +314,9 @@ function App(){
     void changePitch(p,audioShift?shift:0).catch(fail)
   return ()=>{active=false;p.removeEventListener('pitchError',fail)}
  },[file,shift,audioShift])
- function sound(on:boolean){
+ async function sound(on:boolean){
   if(on&&!localStorage.pitchWarning){
-   if(!confirm('שינוי גובה הצליל מיועד לתרגול ושומר על מהירות השיר. ייתכנו עיוותים בצליל. להפעיל?'))return
+   if(!await ask('שינוי גובה הצליל מיועד לתרגול ושומר על מהירות השיר. ייתכנו עיוותים בצליל. להפעיל?','הפעלה'))return
    localStorage.pitchWarning='1'
   }
   localStorage.audioShift=on?'yes':'no';pitchWarning(false);enableAudio(on);return true
@@ -330,14 +342,14 @@ function App(){
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
  <p className="privacy">השיר נשאר במכשיר שלכם. הניתוח יישמר לפתיחה הבאה.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
- <><div className="songTitle"><h2>{file.name}</h2>{info&&<Button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</Button>}</div>{!training&&<PlayBar raw={raw} {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <Button onClick={()=>saveEdits([])}>ביטול כל תיקוני האקורדים</Button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<Button onClick={()=>job.current?.abort()}>ביטול ניתוח</Button>}</p>{busy&&<LinearProgress aria-label="ניתוח השיר" sx={{borderRadius:3,mb:2}}/>}
+ <><div className="songTitle"><h2>{file.name}</h2>{info&&<Button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</Button>}</div>{!training&&<PlayBar raw={raw} {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <Button onClick={()=>saveEdits([])}>ביטול כל תיקוני האקורדים</Button></nav>}{failure?<Alert severity="error">{status}</Alert>:<p role="status" aria-busy={busy}>{status}{busy&&<Button onClick={()=>job.current?.abort()}>ביטול ניתוח</Button>}</p>}{busy&&<LinearProgress aria-label="ניתוח השיר" sx={{borderRadius:3,mb:2}}/>}
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
  {draftMeter&&<small>משקל מהניתוח השמור · <bdi>{draftMeter}</bdi></small>}
  <nav dir="ltr">{topChords.map(c=><Button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</Button>)}</nav>
  {practiceNote&&(<Lab guitar={guitar} left={prefs.left} chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
  {failure&&<details><summary>פרטים לצורך דיווח על התקלה</summary><pre dir="ltr">{failure}</pre>
- <Button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת פרטי התקלה</Button></details>}
+ <Button onClick={async()=>{try{await navigator.clipboard.writeText(failure);notifyUI('הדוח הועתק','success')}catch{notifyUI('אפשר לסמן את הדוח ולהעתיק אותו ידנית','info')}}}>העתקת פרטי התקלה</Button></details>}
  {storage&&<details><summary>אפשר לנגן עכשיו, אך ייתכן שהניתוח לא נשמר</summary><pre>{storage}</pre></details>}
  {!busy&&!raw&&(failure||rows.length>0)&&<nav>
  <Button onClick={()=>load(file,false,!!rows.length)}>{rows.length?'ניסיון נוסף לזיהוי הקצב':'ניסיון נוסף'}</Button>
@@ -352,10 +364,10 @@ function App(){
  <Keys source={source} rows={rows} shift={shift} change={transpose}/>
  <Button onClick={()=>toggle(!simple)} aria-pressed={simple}>{simple?'הצגת אקורדים מלאים':'פישוט אקורדים'}</Button>
 </nav>
- <Source source={source} manual={song.source} save={(key:string)=>{
+ <Source source={source} manual={song.source} save={async(key:string)=>{
   hold('')
   const next=preferred(key||fullKey,prefs,audioShift)
-  save({source:key,[instrument]:next!==shift&&confirm('להתאים מחדש את סולם היעד לפי ההעדפות?')?next:shift})
+  save({source:key,[instrument]:next!==shift&&await ask('להתאים מחדש את סולם היעד לפי ההעדפות?','התאמה')?next:shift})
  }}/>
  {song[instrument]!=null&&<Button onClick={()=>save({[instrument]:undefined})}>חזרה להתאמה אוטומטית</Button>}
  {shift!==0&&!audioShift&&<p>{guitar?'קאפו בסריג '+((12-shift)%12):<>כוונו את הטרנספוזיציה בקלידים ל־<bdi dir="ltr">{shift<0?'+':''}{-shift}</bdi></>}</p>}
@@ -370,8 +382,8 @@ function App(){
  {!collapsed&&(pin||current)!=='—'&&(<Lab guitar={guitar} left={prefs.left} sol={sol} light={light} chord={pin||current} full={false}/>)}{!collapsed&&!pin&&index>=0&&index+1<rows.length&&<div className="nextChord">האקורד הבא <bdi>{display(index+1)}</bdi></div>}</aside></div>}</>}
  {!training&&!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
  <audio hidden ref={audio}/>
- {full&&<dialog open><Button onClick={closeDictionary}>סגירה ×</Button><Lab left={prefs.left} sol={sol} light={light} chord="" full/></dialog>}
- </main></ThemeProvider>
+ {full&&<dialog ref={dictionary} aria-label="מילון אקורדים" onCancel={e=>{e.preventDefault();closeDictionary()}}><Button onClick={closeDictionary}>סגירה ×</Button><Lab left={prefs.left} sol={sol} light={light} chord="" full/></dialog>}
+ <Feedback/></main></ThemeProvider>
 }
 
 document.body.classList.toggle('light',matchMedia('(prefers-color-scheme: light)').matches)
