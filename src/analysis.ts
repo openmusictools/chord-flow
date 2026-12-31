@@ -5,8 +5,8 @@ import {lookup,lookupRhythm,associate} from './cache.js'
 import type {Segment} from './music'
 
 const stages:Record<string,string>={
- model:'טוען מודל',initialize:'מאתחל מנוע',tuning:'מזהה גובה צליל',cqt:'מעבד תדרים',
- inference:'מנתח',decoding:'מפענח רצף אקורדים',spectrogram:'מעבד תדרים',complete:'מסיים'
+ model:'טוען את כלי הזיהוי',initialize:'מתכונן לניתוח',tuning:'מזהה גובה צליל',cqt:'מזהה צלילים בשיר',
+ inference:'מנתח',decoding:'מסדר את האקורדים לפי זמן',spectrogram:'מזהה צלילים בשיר',complete:'מסיים'
 }
 export const nativeEngine=import.meta.env.VITE_FLOW_NATIVE==='1'
 let nextJob=0
@@ -94,7 +94,7 @@ export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,
   signal.throwIfAborted()
   const result=await lookup(bytes,async()=>{
    beforeWork()
-   msg('מכין שמע לניתוח…')
+   msg('מכין את השיר לניתוח…')
    const pcm=await decode(typeof bytes==='string'?await file.arrayBuffer():bytes,signal)
    if(preview)preview(predict(chroma(pcm)) as Segment[])
    const duration=pcm.length/22050

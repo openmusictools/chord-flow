@@ -86,9 +86,9 @@ function App(){
    try{
      if(busy)return alert("יש להמתין לסיום הניתוח")
    const count=await cacheCount()
-     if(!count)return alert('המטמון ריק')
+     if(!count)return alert('אין ניתוחים שמורים למחיקה')
      if(confirm('מחיקת כל הניתוחים השמורים ('+count+')? בפתיחה הבאה השירים ינותחו מחדש.')){if(nativeQueue)await night('Clear');await clearCache()}
-   }catch{alert('לא ניתן לגשת למטמון')}
+   }catch{alert('לא הצלחנו לגשת לניתוחים השמורים')}
  }
  const [edits,revise]=useState<Segment[]>([])
  const editKey=(key:string)=>'beat-edits:'+key.split(':').pop()
@@ -316,17 +316,17 @@ function App(){
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
  <p className="privacy">השיר נשאר במכשיר שלכם. הניתוח יישמר לפתיחה הבאה.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
- <><div className="songTitle"><h2>{file.name}</h2>{info&&<Button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</Button>}</div>{!training&&<PlayBar raw={raw} {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <Button onClick={()=>saveEdits([])}>חזור לברירת המחדל</Button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<Button onClick={()=>job.current?.abort()}>ביטול ניתוח</Button>}</p>{busy&&<LinearProgress aria-label="ניתוח השיר" sx={{borderRadius:3,mb:2}}/>}
+ <><div className="songTitle"><h2>{file.name}</h2>{info&&<Button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</Button>}</div>{!training&&<PlayBar raw={raw} {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <Button onClick={()=>saveEdits([])}>ביטול כל תיקוני האקורדים</Button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<Button onClick={()=>job.current?.abort()}>ביטול ניתוח</Button>}</p>{busy&&<LinearProgress aria-label="ניתוח השיר" sx={{borderRadius:3,mb:2}}/>}
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
  <nav dir="ltr">{Array.from(new Set(preview.map(r=>r[2]))).sort((a,b)=>preview.filter(r=>r[2]===b).length-preview.filter(r=>r[2]===a).length).slice(0,6).map(c=><Button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</Button>)}</nav>
  {practiceNote&&(<Lab guitar={guitar} left={prefs.left} chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
- {failure&&<details><summary>פרטי התקלה</summary><pre dir="ltr">{failure}</pre>
- <Button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת דוח אבחון</Button></details>}
- {storage&&<details><summary>הניתוח זמין · בעיה במטמון המקומי</summary><pre>{storage}</pre></details>}
+ {failure&&<details><summary>פרטים לצורך דיווח על התקלה</summary><pre dir="ltr">{failure}</pre>
+ <Button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת פרטי התקלה</Button></details>}
+ {storage&&<details><summary>אפשר לנגן עכשיו, אך ייתכן שהניתוח לא נשמר</summary><pre>{storage}</pre></details>}
  {!busy&&!raw&&(failure||rows.length>0)&&<nav>
- <Button onClick={()=>load(file,false,!!rows.length)}>{rows.length?'נסה שוב לנתח קצב בלבד':'נסה שוב'}</Button>
- <Button onClick={()=>load(file,true,!!rows.length)}>ניסיון במקטעים (עשוי להשפיע על הדיוק)</Button></nav>}
+ <Button onClick={()=>load(file,false,!!rows.length)}>{rows.length?'ניסיון נוסף לזיהוי הקצב':'ניסיון נוסף'}</Button>
+ <Button onClick={()=>load(file,true,!!rows.length)}>ניתוח במקטעים (הדיוק עשוי להשתנות)</Button></nav>}
  {limited&&<small>ניתוח במקטעים · ייתכנו שינויים בזיהוי</small>}
  {training&&grid?.bars.length?<Training digest={songId.slice(6)} {...{rows,player,grid,source,degrees,time,override}} close={()=>train(false)}/>:!!rows.length&&<div className={collapsed?"grid wide":"grid"}><section>
  <nav className="options">{shift!==0&&<>סולם יעד <b dir="ltr">{target}</b></>}
@@ -335,7 +335,7 @@ function App(){
  {!song.source&&held&&held!==fullKey&&fullKey!=='—'&&<Button onClick={()=>hold('')}>עדכון לסולם מהניתוח המלא · <bdi>{fullKey}</bdi></Button>}
  {guitar&&!audioShift&&song[instrument]==null&&!automatic&&preferred(source,prefs,true)!==0&&<small>אין סולם מועדף בטווח הקאפו שנבחר. סולם המקור נשמר.</small>}
  <Keys source={source} rows={rows} shift={shift} change={transpose}/>
- <Button onClick={()=>toggle(!simple)}>{simple?'פשוט':'מלא'}</Button>
+ <Button onClick={()=>toggle(!simple)} aria-pressed={simple}>{simple?'הצגת אקורדים מלאים':'פישוט אקורדים'}</Button>
 </nav>
  <Source source={source} manual={song.source} save={(key:string)=>{
   hold('')
@@ -343,15 +343,15 @@ function App(){
   save({source:key,[instrument]:next!==shift&&confirm('להתאים מחדש את סולם היעד לפי ההעדפות?')?next:shift})
  }}/>
  {song[instrument]!=null&&<Button onClick={()=>save({[instrument]:undefined})}>חזרה להתאמה אוטומטית</Button>}
- {shift!==0&&!audioShift&&<p>{guitar?'קאפו בסריג '+((12-shift)%12):<>כוונן טרנספוזיציה ל־<bdi dir="ltr">{shift<0?'+':''}{-shift}</bdi></>}</p>}
+ {shift!==0&&!audioShift&&<p>{guitar?'קאפו בסריג '+((12-shift)%12):<>כוונו את הטרנספוזיציה בקלידים ל־<bdi dir="ltr">{shift<0?'+':''}{-shift}</bdi></>}</p>}
  {(shift!==0||audioShift)&&<label className="soundShift"><Switch checked={audioShift} onChange={e=>sound(e.target.checked)}/> שינוי גובה השמע עם הסולם</label>}
  {pitchError&&<p role="alert">שינוי גובה השמע אינו זמין במכשיר זה.</p>}
- <Tip id="grid">לחצו על משבצת כדי לדלג אליה. לחיצה ארוכה מאפשרת לתקן אקורד. לשינוי סולם לחצו על המספר בין מינוס לפלוס.</Tip>
+ <Tip id="grid">לחצו על משבצת כדי לעבור אליה. אחרי זיהוי הקצב, לחיצה ארוכה מאפשרת לתקן אקורד. לוכסן לבדו מסמן שממשיכים לנגן את האקורד הקודם.</Tip>
  <Rhythm target={target} words={prefs.lyrics?song.words||{}:null} write={(k:string,v:string)=>save({words:{...song.words,[k]:v}})} key={chordKey.current} edit={e=>saveEdits([...edits,e])} {...{degrees,grid,time,override,setMeter,rows,index,shift,simple,player}}
  jump={t=>{player.current!.currentTime=t+0.0001;seek(t+0.0001)}}/>
  <p className="accuracy">ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
  <aside>{!collapsed&&<div className="nowTitle">{pin?'אקורד נעוץ':'האקורד המתנגן'}</div>}<nav>{!collapsed&&<Button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</Button>}
- <Button onClick={()=>{lock('');collapse(!collapsed)}}>{collapsed?'הצג אקורד מתנגן':'הסתר אקורד מתנגן'}</Button></nav>
+ <Button onClick={()=>{lock('');collapse(!collapsed)}}>{collapsed?'הצגת האקורד המתנגן':'הסתרת האקורד המתנגן'}</Button></nav>
  {!collapsed&&(pin||current)!=='—'&&(<Lab guitar={guitar} left={prefs.left} sol={sol} light={light} chord={pin||current} full={false}/>)}{!collapsed&&!pin&&index>=0&&index+1<rows.length&&<div className="nextChord">האקורד הבא <bdi>{display(index+1)}</bdi></div>}</aside></div>}</>}
  {!training&&!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
  <audio hidden ref={audio}/>

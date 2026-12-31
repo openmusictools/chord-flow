@@ -99,5 +99,5 @@ export function PlayBar({player,file,seek,raw}:{raw?:any,player:PlayerRef,file:F
   <input type="range" aria-label="מיקום בשיר" min="0" max={duration} step=".01" value={p.currentTime||0} onChange={e=>{p.currentTime=+e.target.value;p.dispatchEvent(new Event('systemseek'));refresh(n=>n+1)}}/>
   </div><span>{clock(duration)}</span>
   <IconButton color="inherit" aria-label={p.muted?'הפעלת שמע':'השתקה'} onClick={()=>{p.muted=!p.muted;refresh(n=>n+1)}}><SymbolIcon name={p.muted?'muted':'speaker'}/></IconButton>
- </nav>{failed&&<p role="alert">לא ניתן לנגן את הקובץ במכשיר זה.</p>}</>
+ </nav>{failed&&<p role="alert">לא הצלחנו לנגן את הקובץ. נסו לפתוח קובץ שמע אחר.</p>}</>
 }

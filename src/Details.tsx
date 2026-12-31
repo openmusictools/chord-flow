@@ -35,9 +35,9 @@ function Frames({lv,beat,rows,time}:{lv:any,beat:any,rows:Segment[],time:number}
  const down=beat?.native?scores?.bt?.[1]?.[0]:beat?.downbeatLogits?.[j]
  const ch=rows[Math.max(0,activeIndex(rows.map(r=>r[0]),at))][2]
  return <>
- <p>נתוני מקור לפני טרנספוזיציה. הערכים מתארים את פלט המודל בכל רגע ואינם מדד לדיוק הזיהוי.</p>
+ <p>הזיזו את המחוון כדי לבדוק אילו צלילים זוהו בשיר המקורי. המספרים משמשים להשוואה בין האפשרויות ואינם אחוזי דיוק.</p>
  <label>מיקום · {at.toFixed(2)} שניות<Slider aria-label="מיקום הניתוח" min={0} step={.01} max={lv.durationSeconds} value={at} onChange={(_,v)=>set(Number(v))}/></label>
- <p>אקורד לאחר פענוח <bdi dir="ltr">{label(ch,0)}</bdi> · {ch}</p>
+ <p>האקורד שזוהה <bdi dir="ltr">{label(ch,0)}</bdi></p>
  {heads.map((key,h)=>{
   if(lv.native&&!scores?.lv)return null
   const data:Float32Array=lv.native?Float32Array.from(scores.lv[h]):lv.probabilities[key]
@@ -47,8 +47,10 @@ function Frames({lv,beat,rows,time}:{lv:any,beat:any,rows:Segment[],time:number}
   return <details key={key}><summary>{names[h]} · <bdi dir="ltr">{category(h,values[0].n)}</bdi></summary>
    {values.map(({n,v})=><div className="distribution" key={n} dir="ltr"><span>{category(h,n)}</span><meter min={0} max={1} value={v}/><span>{v.toFixed(5)}</span></div>)}</details>
  })}
- {logit!=null&&down!=null&&<p>ציונים גולמיים (logits) · פעימה {logit.toFixed(3)} · ראש תיבה {down.toFixed(3)}</p>}
- <p dir="ltr">LV-Chordia · {lv.dictionary} · {lv.sampleRate} Hz<br/>{lv.frames} frames × {(lv.frameDurationSeconds*1000).toFixed(3)} ms · {lv.analyzedDurationSeconds.toFixed(3)} s<br/>{beat&&'Beat This! · '+beat.fps+' fps · '+beat.durationSeconds.toFixed(3)+' s'}</p>
+ <details><summary>פרטים טכניים</summary>
+ <p>סימון האקורד המקורי <bdi>{ch}</bdi></p>
+ {logit!=null&&down!=null&&<p>ציוני זיהוי גולמיים (logits) · פעימה {logit.toFixed(3)} · ראש תיבה {down.toFixed(3)}</p>}
+ <p dir="ltr">LV-Chordia · {lv.dictionary} · {lv.sampleRate} Hz<br/>{lv.frames} frames × {(lv.frameDurationSeconds*1000).toFixed(3)} ms · {lv.analyzedDurationSeconds.toFixed(3)} s<br/>{beat&&'Beat This! · '+beat.fps+' fps · '+beat.durationSeconds.toFixed(3)+' s'}</p></details>
  </>
 }
 export function Details({left,digest,source,guitar,audioShift,annotations,file,tags,rows,raw,grid,shift,simple,sol,override,player,busy,refresh}:any){
@@ -71,21 +73,22 @@ export function Details({left,digest,source,guitar,audioShift,annotations,file,t
  {!!grid?.runs?.length&&<details><summary>שינויי משקל</summary>
  {grid.runs.map(r=><Button key={r.time} onClick={()=>player.current.currentTime=r.time}>{r.time.toFixed(1)}s · {meterText(r)}</Button>)}</details>}
  {grid?.bars.length>0&&<Sheet left={left} {...{file,grid,rows,shift,annotations,source,simple,guitar,audioShift}}/>}
- {format==='json'&&high(digest)!=null&&<label><Checkbox checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>}
- <nav><Choice inputProps={{'aria-label':'פורמט ייצוא'}} value={format} onChange={e=>choose(String(e.target.value))}>{['json','csv','txt','lab'].map(f=><Option key={f} value={f}>{f.toUpperCase()}</Option>)}</Choice>
+ {format==='json'&&high(digest)!=null&&<label><Checkbox checked={scores} onChange={e=>include(e.target.checked)}/> כולל שיאים באימון שמיעה</label>}
+ <p>בחרו מה לשמור עבור השיר הזה. קובץ השמע נשאר במכשיר.</p>
+ <nav><Choice inputProps={{'aria-label':'פורמט ייצוא'}} value={format} onChange={e=>choose(String(e.target.value))}>{['json','csv','txt','lab'].map(f=><Option key={f} value={f}>{{json:'נתוני השיר · JSON',csv:'טבלה · CSV',txt:'טקסט · TXT',lab:'זמני אקורדים · LAB'}[f]}</Option>)}</Choice>
  <Button className="primary" onClick={save}>ייצוא</Button></nav>
  {raw&&!raw.accents&&!busy&&<Button onClick={refresh}>ניתוח מחדש לזיהוי חלוקת הפעימות</Button>}
- <details><summary>משך האקורדים והיפוכים</summary>
+ <details><summary>כמה זמן מתנגן כל אקורד?</summary>
  {[...durations].sort((x,y)=>y[1]-x[1]).map(([ch,t])=><div className="distribution" key={ch} dir="ltr"><bdi>{label(ch,shift,false)}</bdi><meter min={0} max={length} value={t}/><span>{t.toFixed(1)}s · {Math.round(t/length*100)}%</span></div>)}
  <p>התו שאחרי הלוכסן הוא צליל הבס. האחוזים מציינים חלק ממשך השיר.</p></details>
- {raw&&<details><summary>פעימות וראשי תיבות · {raw.beats.length} פעימות</summary>
+ {raw&&<details><summary>פעימות ותחילת התיבות · {raw.beats.length} פעימות</summary>
  <p>זמנים בשניות לפי הזיהוי המקורי, לפני שינוי ידני של המשקל.</p>
- <p>ראשי תיבות</p><div dir="ltr">{raw.downbeats.map((t:number)=>t.toFixed(2)).join(' · ')}</div>
+ <p>תחילת התיבות</p><div dir="ltr">{raw.downbeats.map((t:number)=>t.toFixed(2)).join(' · ')}</div>
  <p>כל הפעימות</p><div dir="ltr">{raw.beats.map((t:number)=>t.toFixed(2)).join(' · ')}</div></details>}
  {lv&&<p>סטיית כיוון משוערת <bdi dir="ltr">{Math.round(lv.tuning*100)} ¢</bdi></p>}
- <details onToggle={e=>expand(e.currentTarget.open)}><summary>פלט המודלים לפי זמן</summary>
+ <details onToggle={e=>expand(e.currentTarget.open)}><summary>מה זוהה בכל רגע בשיר?</summary>
  {!busy&&(!lv||!raw?.detail)&&<Button onClick={refresh}>ניתוח מחדש להשלמת נתונים חסרים</Button>}
  {busy&&<p>הניתוח מתבצע…</p>}
- {technical&&(lv?<Frames lv={lv} beat={raw?.detail} rows={rows} time={player.current.currentTime}/>:<p>בניתוח שמור זה אין נתוני מודל מפורטים.</p>)}</details>
+ {technical&&(lv?<Frames lv={lv} beat={raw?.detail} rows={rows} time={player.current.currentTime}/>:<p>הניתוח השמור אינו כולל פירוט לפי זמן.</p>)}</details>
  </div>
 }

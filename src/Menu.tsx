@@ -22,23 +22,23 @@ function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
   const recent:string[]=JSON.parse(localStorage.recentSongs||'[]')
   const rank=new Map(recent.map((key,i)=>[key,i]))
   set(songs.sort((a:{digest:string},b:{digest:string})=>(rank.get(a.digest)??Infinity)-(rank.get(b.digest)??Infinity)))
- }).catch(()=>warn('אין גישה לאחסון'))
+ }).catch(()=>warn('לא הצלחנו לפתוח את הניתוחים השמורים במכשיר'))
  useEffect(()=>{void refresh()},[])
  async function download(){
   try{await saveText('Chord-Flow-Analyses.json',JSON.stringify(await exportLibrary(scores)))}
-  catch{warn('קריאת הניתוחים לייצוא נכשלה')}
+  catch{warn('לא הצלחנו להכין את הגיבוי. נסו שוב.')}
  }
  return <>
- <Tip id="saved">חפשו שיר שכבר פתחתם. אם קובץ השמע עבר למקום אחר, פתחו אותו שוב מהמכשיר.</Tip>
- <label><Checkbox checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>
- <nav><Button onClick={download}>ייצוא ללא נתיבים</Button>
- <Button component="label" variant="outlined">ייבוא<input hidden type="file" accept=".json" onChange={async e=>{
+ <Tip id="saved">הגיבוי שומר את הניתוחים והתיקונים בלי קובצי השמע. כדי לנגן שיר שעבר לתיקייה אחרת, בחרו בו שוב דרך ״פתיחת שיר״.</Tip>
+ <label><Checkbox checked={scores} onChange={e=>include(e.target.checked)}/> כולל שיאים באימון שמיעה</label>
+ <nav><Button onClick={download}>גיבוי הניתוחים</Button>
+ <Button component="label" variant="outlined">שחזור מגיבוי<input hidden type="file" accept=".json" onChange={async e=>{
   const file=e.target.files?.[0];e.target.value=''
   if(!file)return
-  try{if(file.size>32e6)throw Error();await importLibrary(JSON.parse(await file.text()));warn('הייבוא הושלם');await refresh()}
-  catch{warn('הייבוא נכשל. יש לבחור קובץ ניתוחים תקין עד 32MB')}
+  try{if(file.size>32e6)throw Error();await importLibrary(JSON.parse(await file.text()));warn('הניתוחים שוחזרו');await refresh()}
+  catch{warn('בחרו קובץ גיבוי של Chord Flow בגודל עד 32 מ״ב.')}
  }}/></Button>
- <Button onClick={async()=>{await manage();await refresh()}}>ניקוי מטמון</Button></nav>
+ <Button onClick={async()=>{await manage();await refresh()}}>מחיקת כל הניתוחים</Button></nav>
  <p>{error||(!list.length?'עדיין אין ניתוחים שמורים':'בחרו שיר לפתיחה. קובצי השמע אינם כלולים בייצוא.')}</p>
  {list.length>0&&<TextField fullWidth size="small" margin="normal" type="search" label="חיפוש לפי שם השיר" value={query} onChange={e=>search(e.target.value)}/>}
  {query&&!list.some(x=>x.name.toLowerCase().includes(query.trim().toLowerCase()))&&<p>לא נמצאו שירים בשם הזה</p>}
@@ -108,19 +108,19 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  <dialog className="drawer" ref={d} onClose={()=>{if(!d.current?.open)set('')}}>
  <nav><IconButton onClick={close} aria-label="סגירת תפריט">×</IconButton>{view&&<Button onClick={back}>חזרה</Button>}<strong>{view||'Chord Flow'}</strong></nav>
  {!view&&<><ListItemButton component="button" onClick={()=>present('הגדרות')}>הגדרות</ListItemButton>
- {info&&!training&&<ListItemButton component="button" disabled={!start} onClick={()=>{close();start()}}>{start?'אימון שמיעה':'אימון זמין לאחר זיהוי תיבות'}</ListItemButton>}{items.map(x=><ListItemButton component="button" key={x} onClick={()=>present(x)}>{x}</ListItemButton>)}
+ {info&&!training&&<ListItemButton component="button" disabled={!start} onClick={()=>{close();start()}}>{start?'אימון שמיעה':'אימון שמיעה · זמין אחרי זיהוי התיבות'}</ListItemButton>}{items.map(x=><ListItemButton component="button" key={x} onClick={()=>present(x)}>{x}</ListItemButton>)}
  <ListItemButton component="button" onClick={()=>{close();dict()}}>מילון אקורדים</ListItemButton></>}
  {view==='הגדרות'&&<div className="preferences">
  <Setup prefs={prefs} update={update}
  playback={<label><Switch checked={audioShift} onChange={e=>sound(e.target.checked)}/> שינוי גובה השמע עם הסולם</label>}
  display={<>
  <label><Switch checked={!light} onChange={theme}/> מצב כהה</label> <label><Switch checked={sol} onChange={()=>change(!sol)}/> שמות תווים · {sol?'דו רה מי':'ABC'}</label>
- <label><Switch checked={degrees} onChange={()=>setDegrees(!degrees)}/> הצגת דרגות</label>
+ <label><Switch checked={degrees} onChange={()=>setDegrees(!degrees)}/> הצגת דרגת האקורד בסולם</label>
  <label><Switch checked={!collapsed} onChange={e=>collapse(!e.target.checked)}/> הצגת האקורד המתנגן והאצבוע</label>
  </>}
  analysis={installed()?<QueueSettings/>:null}/>
  <div className="setup2"><h3>מסך ופרטיות</h3>
- <label><Switch checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
+ <label><Switch checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת שם השיר בפקדי הנגינה של המכשיר</label>
  <label><Switch defaultChecked={localStorage.keepScreen!=='off'} onChange={e=>{
   localStorage.keepScreen=e.target.checked?'on':'off'
   window.dispatchEvent(new Event('screen-setting'))
@@ -139,15 +139,35 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  {view==='עדכונים'&&<Updates/>}
  {view==='עזרה'&&<>
  <Guide/>
- <h3>איך מתחילים?</h3>
- <p>פתחו שיר מהמכשיר ולחצו על נגינה. האקורדים יופיעו תחילה ואחריהם הפעימות. קראו משמאל לימין. / ממשיך את האקורד הקודם, ומקף מציין שאין אקורד.</p>
- <h3>איך מתרגלים מעבר?</h3>
- <p>לחצו על פעימה כדי לדלג אליה. סמנו התחלה עם A וסיום עם B. הקטע יחזור עד שתלחצו על ניקוי לולאה. במחשב השתמשו ברווח לעצירה ובהמשך, בחצים לדילוג ובמקש M להשתקה.</p>
- <p>לשינוי סולם לחצו על המספר בין מינוס לפלוס. בחרו ״מקור״ לאיפוס. לחיצה ארוכה על משבצת מאפשרת לשנות פעימה אחת או רצף שלם, גם בין תיבות.</p>
- <p>החלוקה לא מתאימה לשיר? נסו משקל אחר ליד הקצב. לחצו על איפוס כדי לחזור לזיהוי המקורי.</p>
- <h3>איך שומרים?</h3>
- <p>הניתוחים נשמרים במכשיר. לייצוא שיר אחד פתחו את פרטיו. לגיבוי הספרייה בחרו ״ניתוחים שמורים״. שמרו את קובצי השמע בנפרד.</p>
- {installed()&&<p>לתרגול מחר הוסיפו שירים לתור והפעילו אותו עכשיו או בחיבור למטען. הניתוק משהה תור אוטומטי. {android?'אם העיבוד נעצר, בדקו את הרשאות הרקע והסוללה.':'סגירת החלון משאירה את התור פעיל. ליציאה השתמשו בסמל ליד השעון.'}</p>}
+ <h3>נגינה עם השיר</h3>
+ <p>בחרו ״פתיחת שיר״ ופתחו קובץ מהמכשיר. אפשר להתחיל לנגן ברגע שהאקורדים מופיעים. אחרי זיהוי הקצב, כל משבצת מייצגת פעימה.</p>
+ <details><summary>איך קוראים את הטבלה?</summary>
+ <p>קראו משמאל לימין. הקו בין התיבות מסמן התחלה של תיבה חדשה. לוכסן לבדו <bdi>/</bdi> אומר להמשיך את האקורד הקודם. מקף מציין שלא זוהה אקורד.</p>
+ <p>לוכסן בתוך שם האקורד מציין בס. למשל, ב־<bdi>C/E</bdi> מנגנים את האקורד <bdi>C</bdi> כשהצליל הנמוך הוא <bdi>E</bdi>.</p>
+ <p>לחצו על משבצת כדי לעבור אליה. כדי להשאיר את התרשים מולכם בזמן שהשיר ממשיך, בחרו ״נעיצת אקורד״. ״חזרה למעקב״ תחזיר את התצוגה לאקורד שמתנגן.</p></details>
+ <details><summary>איך מתרגלים קטע שוב ושוב?</summary>
+ <p>לחצו על <bdi>A</bdi> בתחילת הקטע ועל <bdi>B</bdi> בסופו. הנגינה תחזור לנקודת ההתחלה בכל פעם שתגיע לסוף הקטע. לחצו על ״ביטול הלולאה״ כדי להמשיך בשיר.</p>
+ {!android&&<p>במקלדת, מקש הרווח עוצר וממשיך את הנגינה. חץ ימינה מדלג חמש שניות קדימה וחץ שמאלה חוזר חמש שניות לאחור. המקש <bdi>M</bdi> משתיק ומחזיר את השמע.</p>}</details>
+ <details><summary>איך מתקנים אקורד או משקל?</summary>
+ <p>אחרי הופעת הפעימות, לחצו לחיצה ארוכה על משבצת. בחרו אם לתקן רק אותה או את כל רצף הפעימות של אותו אקורד. בחירת אקורד מהרשימה מחילה את התיקון מיד.</p>
+ <p>אם התיבות מתחילות במקום לא צפוי, נסו לבחור משקל אחר ליד הקצב. ״איפוס״ מחזיר את המשקל שזוהה בשיר.</p></details>
+ <details><summary>איך עוברים לסולם נוח יותר?</summary>
+ <p>הכפתורים <bdi>−</bdi> ו־<bdi>+</bdi> מזיזים את האקורדים בחצי טון בכל לחיצה. לחצו על המספר ביניהם כדי לבחור סולם או לחזור ל״מקור״.</p>
+ <p>רוצים לשמוע את השיר בסולם המוצג? הפעילו את ״שינוי גובה השמע עם הסולם״. כשהשמע נשאר בסולם המקורי, היעזרו בהנחיות לקאפו או לקלידים.</p>
+ <p>אם הסולם שזוהה שגוי, פתחו את ״תיקון סולם המקור״. התיקון משנה את שם הסולם ואת הדרגות. ב״הגדרות״ אפשר לבחור כלי נגינה וסולמות מועדפים.</p></details>
+ <details><summary>איך מתאמנים בזיהוי אקורדים?</summary>
+ <p>אחרי זיהוי התיבות, פתחו בתפריט את ״אימון שמיעה״. האזינו לקטע המסומן ובחרו את האקורד ששמעתם. אפשר להשמיע אותו שוב או להפעיל חזרה אוטומטית.</p>
+ <p>הציון מבוסס על התשובות הנכונות בניסיון הראשון. אם מופיע רק כפתור לגילוי האקורד, השאלה לא נכללת בציון.</p></details>
+ <details><summary>איך מדפיסים או שומרים קובץ?</summary>
+ <p>פתחו את ״פרטי השיר״. לאחר זיהוי התיבות, בחרו ״הדפסה ושמירת PDF״. אפשר להשאיר רווח לכתיבה ולהוסיף תרשימי אצבוע לכלי שבחרתם בהגדרות.</p>
+ <p>לשמירת האקורדים עם זמני המעבר, בחרו סוג קובץ ולחצו על ״ייצוא״. לגיבוי כל הניתוחים פתחו ״ניתוחים שמורים״ ובחרו ״גיבוי הניתוחים״. שמרו את קובצי השמע בנפרד.</p></details>
+ {installed()&&<details><summary>איך מכינים כמה שירים מראש?</summary>
+ <p>פתחו ״תור ניתוח״ ובחרו ״הוספת שירים״. לחצו על ״הפעלת התור״ כדי להתחיל מיד. להפעלה בזמן טעינה, פתחו ״הגדרות״ והפעילו את ״הפעלה אוטומטית בחיבור למטען״.</p>
+ <p>ניתוק המטען משהה תור שהתחיל אוטומטית. תור שהפעלתם ידנית ממשיך גם בלי מטען. התוצאות יופיעו ב״ניתוחים שמורים״.</p>
+ <p>{android?'אם הניתוח נעצר כשהמסך כבוי, פתחו בתפריט את ״הרשאות״ ובדקו אם המכשיר מגביל פעילות ברקע.':'סגירת החלון משאירה את התור פעיל. ליציאה מלאה השתמשו בסמל של Chord Flow ליד השעון.'}</p></details>}
+ <details><summary>מה עושים אם הניתוח נעצר?</summary>
+ <p>אם האקורדים כבר זמינים, בחרו ״ניסיון נוסף לזיהוי הקצב״. אם השיר כולו לא נותח, נסו ״ניתוח במקטעים״. חלוקה למקטעים עשויה להשפיע על הדיוק.</p>
+ <p>כדי לראות שוב את ההסברים הקצרים במסכי האפליקציה, פתחו ״הגדרות״ ובחרו ״הצגת הטיפים מחדש״.</p></details>
  <p dir="ltr">Chord Flow 2.0.0-beta.5</p></>}
  {view==='רישיונות קוד פתוח'&&<Licenses/>}
  </dialog></>
@@ -163,7 +183,7 @@ function Permissions(){
  const [state,set]=useState<Record<string,boolean>>({})
  const [problem,warn]=useState('')
  useEffect(()=>{
-  const check=()=>permission('statuses').then(set).catch(()=>warn('קריאת מצב ההרשאות נכשלה'))
+  const check=()=>permission('statuses').then(set).catch(()=>warn('לא הצלחנו לבדוק אילו הרשאות אושרו. בדקו בהגדרות המכשיר.'))
   void check()
   window.addEventListener('flow-permissions',check)
   window.addEventListener('focus',check)
@@ -175,7 +195,7 @@ function Permissions(){
  return <><table className="data"><tbody>{permissions.map((p,i)=><tr key={p}><td>
   <strong>{['גישה למוזיקה','פעילות ברקע','התראות'][i]}</strong>
   {p==='battery'?<span className="grant" data-yes={state.battery&&!state.restricted}>
-   {state.battery===undefined?'בודק…':state.restricted?'מוגבלת במערכת':state.battery?'ללא אופטימיזציית סוללה':'חיסכון בסוללה פעיל'}</span>:
+   {state.battery===undefined?'בודק…':state.restricted?'מוגבלת במערכת':state.battery?'ללא הגבלת סוללה':'חיסכון בסוללה פעיל'}</span>:
   <span className="grant" data-yes={state[p]}>{state[p]===undefined?'בודק…':state[p]?'✓ מאושרת':'לא מאושרת'}</span>}
   {p==='battery'&&state.restricted&&<p role="alert">המערכת מגבילה פעילות ברקע. פתחו הגדרות ובחרו שימוש בסוללה ללא הגבלה.</p>}
   <p>{tips[p]}</p>

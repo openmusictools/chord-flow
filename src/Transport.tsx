@@ -44,15 +44,15 @@ export function Transport({player,rows,index,seek}:{player:PlayerRef,rows:Segmen
  },[a,b,seek])
  return <nav dir="ltr" aria-label="ניווט ולולאה">
  <Button disabled={index<=0} onClick={()=>jump(rows[index-1][0])}>הקודם</Button>
- <Button onClick={()=>jump(player.current!.currentTime-5)}>−5s</Button>
- <Button onClick={()=>jump(player.current!.currentTime+5)}>+5s</Button>
+ <Button aria-label="חמש שניות אחורה" onClick={()=>jump(player.current!.currentTime-5)}>−5s</Button>
+ <Button aria-label="חמש שניות קדימה" onClick={()=>jump(player.current!.currentTime+5)}>+5s</Button>
  <Button disabled={!rows[index+1]} onClick={()=>jump(rows[index+1][0])}>הבא</Button>
- <Button onClick={()=>{start(player.current!.currentTime);end(undefined)}}>A {a?.toFixed(2)}</Button>
- <Button disabled={a==null} onClick={()=>{
+ <Button aria-label="A · סימון תחילת הקטע" onClick={()=>{start(player.current!.currentTime);end(undefined)}}>A {a?.toFixed(2)}</Button>
+ <Button aria-label="B · סימון סוף הקטע" disabled={a==null} onClick={()=>{
    const t=player.current!.currentTime
    if(a!=null&&t>a+0.1){end(t);jump(a)}
-   else alert('יש לקבוע את סוף הלולאה אחרי ההתחלה')
+   else alert('המשיכו לנגן מעבר לנקודה A ואז לחצו שוב על B.')
  }}>B {b?.toFixed(2)}</Button>
- {a!=null&&<Button onClick={()=>{start(undefined);end(undefined)}}>ניקוי לולאה</Button>}
+ {a!=null&&<Button onClick={()=>{start(undefined);end(undefined)}}>ביטול הלולאה</Button>}
  </nav>
 }

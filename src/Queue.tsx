@@ -148,7 +148,7 @@ async function pump(){
   try{
    await night('Start',{items:entries,automatic,hidden:localStorage.getItem('private')==='yes'})
    await syncNight()
-  }catch{nightActive=false;running=false;progress='לא ניתן להפעיל את שירות הלילה. פתחו את האפליקציה ולחצו על הפעלה.';update()}
+  }catch{nightActive=false;running=false;progress='פתחו את ״תור ניתוח״ ולחצו על ״הפעלת התור״ כדי להתחיל ידנית.';update()}
   finally{if(!foreground)hold(false)}
   return
  }
@@ -185,7 +185,7 @@ async function pump(){
    }catch{
     if(!signal.aborted)item.state=savedKey?'אקורדים בלבד':'נכשל'
    }finally{
-    if(storageProblem){pauseQueue();item.state='שגיאת אחסון'}
+    if(storageProblem){pauseQueue();item.state='לא ניתן לשמור את התוצאה'}
     if(!signal.aborted&&!cached)void notify('item',(localStorage.getItem('private')==='yes'?'Chord Flow':item.name)+' · '+item.state)
     active=undefined;controller=undefined;progress='';update()
    }
@@ -237,28 +237,28 @@ export function Queue({failed,showFailed}:{failed:boolean,showFailed:(v:boolean)
   else if(nativeQueue)void night('Append',{items:list}).then(syncNight).catch(()=>{progress='השירים ימתינו להפעלה הבאה';update()})
  }
  return <>
- {!failed&&<Tip id="queue">לחצו על הוסף לבחירת כמה שירים. אפשר להתחיל מיד או לחכות לחיבור למטען.</Tip>}
+ {!failed&&<Tip id="queue">בחרו ״הוספת שירים״ ואז ״הפעלת התור״. רוצים להתחיל כשהמכשיר נטען? הפעילו את האפשרות בתפריט ההגדרות.</Tip>}
  <nav>{failed?<Button onClick={()=>{set([]);showFailed(false)}}>חזרה לתור</Button>:<>
- <Button onClick={add}>הוסף</Button>
+ <Button onClick={add}>הוספת שירים</Button>
  <Button onClick={()=>{set([]);showFailed(true)}}>שירים שהניתוח שלהם נכשל ({failures.length})</Button></>}</nav>
  {failed&&<nav>
- <Button disabled={!failures.length} onClick={()=>retry(failures)}>נסה שוב הכול</Button>
- <Button disabled={!selected.length} onClick={()=>retry(selected)}>נסה שוב בחירה</Button></nav>}
+ <Button disabled={!failures.length} onClick={()=>retry(failures)}>ניסיון חוזר לכולם</Button>
+ <Button disabled={!selected.length} onClick={()=>retry(selected)}>ניסיון חוזר לשירים שנבחרו</Button></nav>}
  {!failed&&<>
  <Button className="primary queueAction" disabled={!running&&!entries.some(e=>e.state===pending)}
  onClick={()=>running?pauseQueue():startQueue()}>
  <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
  {running?<path d="M4 3h4v14H4zM12 3h4v14h-4z"/>:<path d="M5 2l13 8-13 8z"/>}</svg>
- {running?'השהה':'הפעל ניתוח כעת'}</Button>
+ {running?'השהיית התור':'הפעלת התור'}</Button>
  {charging&&<small>{running?(automatic?'הופעל אוטומטית · יושהה בניתוק המטען':'הופעל ידנית · ימשיך גם ללא מטען'):paused?'מושהה עד להפעלה ידנית או חיבור מחדש':!connected?'אפשר להפעיל ידנית גם ללא מטען':''}</small>}
  <p aria-live="polite">{summary()} · {foreground?'ממתין לסיום ניתוח השיר':progress}</p>
  <small>שירים שהושלמו עוברים לניתוחים שמורים</small></>}
  {!!visible.length&&<nav>
- <Button onClick={()=>set(selected.length?[]:visible.map(e=>e.path))}>{selected.length?'בטל בחירה':'בחר הכול'}</Button>
+ <Button onClick={()=>set(selected.length?[]:visible.map(e=>e.path))}>{selected.length?'ביטול הבחירה':'בחירת הכול'}</Button>
  <Button disabled={!selected.length||nativeQueue&&running} onClick={()=>{
   if(active&&selected.includes(active))controller?.abort()
   entries=entries.filter(e=>!selected.includes(e));set([]);update()
- }}>מחק מהתור</Button></nav>}
+ }}>הסרה מהתור</Button></nav>}
  <table className="data"><tbody>{visible.map((e,i)=><tr className="queueEntry" key={e.path}>
   <td><label><Checkbox checked={checked.includes(e.path)} onChange={ev=>set(ev.target.checked?[...checked,e.path]:checked.filter(p=>p!==e.path))}/><bdi>{e.name}</bdi></label>
   <small> · {active===e?'מנתח':e.state}</small>

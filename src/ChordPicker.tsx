@@ -9,7 +9,7 @@ export function Choices({a,b,c,start,end,count,lv,shift,finish}:{a:number,b:numb
  const from=group?start:a,to=group?end:b
  const dialog=useRef<HTMLDialogElement>(null)
  const [result,set]=useState<{name:string,percent:number}[]>([])
- const [notice,msg]=useState('מחשב התאמה…')
+ const [notice,msg]=useState('מחפש אקורדים מתאימים…')
  useEffect(()=>{
   const d=dialog.current!
   if(!d.open)d.showModal()
@@ -22,15 +22,15 @@ export function Choices({a,b,c,start,end,count,lv,shift,finish}:{a:number,b:numb
    const items=await choices(lv,from,to,templates,(start:number,count:number)=>night('Frame',{hash:lv.native,lv:start,count,bt:0}))
    if(live){set(items);msg(items.length?'':'אין הצעות מעל 2%')}
   }
-  run().catch(()=>{if(live)msg('נתוני המודל חסרים. ניתן לנתח מחדש דרך פרטי השיר.')})
+  run().catch(()=>{if(live)msg('כדי לקבל הצעות, פתחו את ״פרטי השיר״ ובחרו בניתוח מחדש.')})
   return ()=>{live=false;window.removeEventListener('flow-back',back)}
  },[from,to,lv])
  return <dialog ref={dialog} className="choices" onClose={()=>finish()}>
   <nav><Button aria-label="סגירה" onClick={()=>finish()}>×</Button><strong>בחירת אקורד</strong></nav>
   <nav>{[false,true].map(v=><Button key={String(v)} disabled={v&&count===1} aria-pressed={group===v} onClick={()=>{
-   if(v!==group){set([]);msg('מחשב התאמה…');scope(v)}
-  }}>{v?'לקבוצה ('+count+' פעימות)':'לפעימה'}</Button>)}</nav>
-  <p>כעת <b dir="ltr">{label(c,shift)}</b> · האחוזים מציגים התאמה יחסית. האקורד בטבלה מתחשב גם ברצף השיר.</p>
+   if(v!==group){set([]);msg('מחפש אקורדים מתאימים…');scope(v)}
+  }}>{v?'לכל הרצף ('+count+' פעימות)':'לפעימה הזו בלבד'}</Button>)}</nav>
+  <p>כעת <b dir="ltr">{label(c,shift)}</b> · האחוזים עוזרים להשוות בין האפשרויות. האקורד בטבלה נקבע גם לפי מה שמתנגן לפניו ואחריו.</p>
   {notice&&<p>{notice}</p>}
   {result.map(({name,percent})=><Button className="candidate" aria-pressed={c===name} dir="ltr" key={name} onClick={()=>finish([from,to,name])}><b>{label(name,shift)}</b><meter min={0} max={100} value={percent}/><span>{percent.toFixed(1)}%</span></Button>)}
  </dialog>

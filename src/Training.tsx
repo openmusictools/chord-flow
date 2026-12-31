@@ -62,7 +62,7 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
  const choices=list?.[position]||[]
  const single=choices.length===1
  const score=result(stats.current.hits,stats.current.count)
- function play(){Promise.resolve(p.play()).catch(()=>say('לחצו להשמעה חוזרת'))}
+ function play(){Promise.resolve(p.play()).catch(()=>say('לחצו על ״השמעה חוזרת״ כדי לנסות שוב'))}
  function leave(e?:Event){
   if(stats.current.answered&&!done&&!confirm('לצאת מהאימון? ציון חלקי לא יישמר.')){e?.preventDefault();return}
   close()
@@ -116,7 +116,7 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
  function answer(c:string){
   if(solved||wrong.includes(c))return
   stats.current.answered=true
-  if(c!==row[2]){hide([...wrong,c]);say('לא נכון');return}
+  if(c!==row[2]){hide([...wrong,c]);say('נסו שוב');return}
   if(!single){
    stats.current.count++
    if(!wrong.length)stats.current.hits++
@@ -134,15 +134,15 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
  <strong>{best==null?'שיא ראשון':score>best?'שיא חדש!':'האימון הסתיים'}</strong>
  <p>{stats.current.hits} מתוך {stats.current.count} נכונות בניסיון הראשון</p>
  {best!=null&&<p>{score>best?'שיא קודם':'שיא אישי'} · {percent(best)}</p>}</>}</div>
- :!row?<><p>{best==null?'עדיין אין שיא לשיר הזה':'השיא לשיר הזה · '+percent(best)}</p>
- <label>סולם לתשובות בלבד <Choice inputProps={{'aria-label':'סולם לתשובות בלבד'}} value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><Option key={i} value={i}>{move(source,i)}</Option>)}</Choice></label>
+ :!row?<><p>האזינו לקטע המסומן ובחרו את האקורד ששמעתם. רק תשובה נכונה בניסיון הראשון מזכה בנקודה. בחירת הסולם כאן משנה רק את שמות התשובות.</p><p>{best==null?'עדיין אין שיא לשיר הזה':'השיא לשיר הזה · '+percent(best)}</p>
+ <label>סולם להצגת התשובות <Choice inputProps={{'aria-label':'סולם להצגת התשובות'}} value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><Option key={i} value={i}>{move(source,i)}</Option>)}</Choice></label>
  <Button variant="contained" className="primary" disabled={!list||!questions.length} onClick={()=>{p.currentTime=0;setQ(0);play()}}>{!questions.length?'אין אקורדים לאימון':list?'התחלת אימון':'מכין אפשרויות…'}</Button></>:<>
  <label>שאלה {q+1} מתוך {questions.length} <LinearProgress aria-label="התקדמות באימון" variant="determinate" value={100*(q+Number(solved))/questions.length} sx={{height:7,borderRadius:6,mt:1}}/></label>
  <Rhythm {...{rows,grid,player,degrees,override}} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}
  quiz={{start:row[0],end:row[1],until:position-Number(!solved)}}/>
  <div className="answers2" dir="ltr">{choices.map(c=><Button variant="outlined" key={q+':'+c} disabled={solved||wrong.includes(c)||clock<row[0]&&!waiting} className={wrong.includes(c)?'miss':solved&&c===row[2]?'hit':''} onClick={()=>answer(c)}>
- {single&&!solved?'חשיפה ללא ניקוד':<>{label(c,offset)}{degrees&&<small> · {degree(move(source,offset),rootIndex(c,offset))}</small>}</>}</Button>)}</div>
- <nav><span key={q+':'+wrong.length+msg} role="status" className={'answerFeedback '+(solved?'yes':'no')}>{msg}</span><Button variant="outlined" onClick={replay}>השמע שוב</Button></nav></>}
+ {single&&!solved?'גילוי האקורד ללא ניקוד':<>{label(c,offset)}{degrees&&<small> · {degree(move(source,offset),rootIndex(c,offset))}</small>}</>}</Button>)}</div>
+ <nav><span key={q+':'+wrong.length+msg} role="status" className={'answerFeedback '+(solved?'yes':'no')}>{msg}</span><Button variant="outlined" onClick={replay}>השמעה חוזרת</Button></nav></>}
  {!done&&<label><Switch checked={auto} onChange={e=>toggle(e.target.checked)}/> חזרה אוטומטית</label>}
  </section>
 }

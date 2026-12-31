@@ -50,7 +50,7 @@ export function Keys({source,rows,shift,change}:{source:string,rows:Segment[],sh
   </ButtonGroup>
   <dialog dir="rtl" className="choices" ref={ref}>
    <nav><Button aria-label="סגירה" onClick={()=>ref.current?.close()}>×</Button><strong>בחירת סולם יעד</strong></nav>
-   <p>המרחק מסולם המקור בחצאי טונים</p>
+   <p>בחרו סולם לנגינה. המספר ליד כל סולם מציין בכמה חצאי טון הוא שונה מהמקור.</p>
    <div className="keyGrid" dir="ltr">{Array.from({length:12},(_,i)=>i<6?i:i===6&&shift>=0?6:i-12).map(n=>
     <Button key={n} aria-pressed={n===shift} onClick={()=>{change(n);ref.current?.close()}}>
      {move(source,n)} <small>{n===0?'מקור':(n>0?'+':'')+n}</small>

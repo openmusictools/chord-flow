@@ -118,7 +118,7 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
   </Choice>
   {!!override&&<Button onClick={()=>setMeter(0)}>איפוס</Button>}
  {signature.denominator===8&&<small>{signature.meter} פעימות בתיבה · 3 שמיניות בפעימה</small>}
- </nav>:<span>לא זוהו מספיק פעימות להערכת הקצב</span>}</div>}
+ </nav>:<span>אין מספיק פעימות לחישוב הקצב. אפשר להמשיך לנגן לפי האקורדים.</span>}</div>}
  {selected&&<Choices {...selected} shift={shift} lv={(rows as any).detail} finish={e=>{select(undefined);if(e)edit(e)}}/>}
  <div className="track score" ref={rail} dir="ltr">
  <table aria-label={grid?.beats.length?'טבלת פעימות':'אקורדים לפי סדר הנגינה'}><tbody>{lines.map((line,r)=>

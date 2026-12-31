@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: openmusictools/chord-lab
-          ref: 9c4b8f4d188fd32ce2f809e7b46f37cabb2f98ec
+          ref: c9d8100cab4ed4e6833f9f480fe8be526e7e1894
           path: upstream/lab
           persist-credentials: false
       - name: Verify and prepare the pinned Chord Lab UI
