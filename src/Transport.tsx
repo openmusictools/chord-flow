@@ -1,3 +1,4 @@
+import Button from '@mui/material/Button'
 import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useEffect,useState,type RefObject} from 'react'
 import type {Segment} from './music'
@@ -42,16 +43,16 @@ export function Transport({player,rows,index,seek}:{player:PlayerRef,rows:Segmen
    return ()=>{p.removeEventListener("unloop",unloop);p.removeEventListener('systemseek',systemSeek);cancelAnimationFrame(frame);p.removeEventListener('play',play);document.removeEventListener('keydown',key)}
  },[a,b,seek])
  return <nav dir="ltr" aria-label="ניווט ולולאה">
- <button disabled={index<=0} onClick={()=>jump(rows[index-1][0])}>הקודם</button>
- <button onClick={()=>jump(player.current!.currentTime-5)}>−5s</button>
- <button onClick={()=>jump(player.current!.currentTime+5)}>+5s</button>
- <button disabled={!rows[index+1]} onClick={()=>jump(rows[index+1][0])}>הבא</button>
- <button onClick={()=>{start(player.current!.currentTime);end(undefined)}}>A {a?.toFixed(2)}</button>
- <button disabled={a==null} onClick={()=>{
+ <Button disabled={index<=0} onClick={()=>jump(rows[index-1][0])}>הקודם</Button>
+ <Button onClick={()=>jump(player.current!.currentTime-5)}>−5s</Button>
+ <Button onClick={()=>jump(player.current!.currentTime+5)}>+5s</Button>
+ <Button disabled={!rows[index+1]} onClick={()=>jump(rows[index+1][0])}>הבא</Button>
+ <Button onClick={()=>{start(player.current!.currentTime);end(undefined)}}>A {a?.toFixed(2)}</Button>
+ <Button disabled={a==null} onClick={()=>{
    const t=player.current!.currentTime
    if(a!=null&&t>a+0.1){end(t);jump(a)}
    else alert('יש לקבוע את סוף הלולאה אחרי ההתחלה')
- }}>B {b?.toFixed(2)}</button>
- {a!=null&&<button onClick={()=>{start(undefined);end(undefined)}}>ניקוי לולאה</button>}
+ }}>B {b?.toFixed(2)}</Button>
+ {a!=null&&<Button onClick={()=>{start(undefined);end(undefined)}}>ניקוי לולאה</Button>}
  </nav>
 }

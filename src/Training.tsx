@@ -1,3 +1,5 @@
+import {Finish} from './Finish'
+import NativeSelect from '@mui/material/NativeSelect'
 import LinearProgress from '@mui/material/LinearProgress'
 import Switch from '@mui/material/Switch'
 import Button from '@mui/material/Button'
@@ -46,7 +48,7 @@ import {high,record,result} from './quiz.js'
 import {degree} from './rhythm.js'
 import {rootIndex} from './music'
 const percent=(n:number)=>Number(n.toFixed(2))+'%'
-export function Training({digest,rows,player,grid,source,close,degrees,override}:any){
+export function Training({finishVariant,digest,rows,player,grid,source,close,degrees,override}:any){
  const [list,setList]=useState<string[][]>(),[q,setQ]=useState(-1)
  const [offset,shift]=useState(0),[msg,say]=useState('')
  const [auto,toggle]=useState(false),[waiting,wait]=useState(false)
@@ -124,16 +126,16 @@ export function Training({digest,rows,player,grid,source,close,degrees,override}
   if(p.paused&&!p.ended)play()
  }
  return <section className="setup2 practice2">
- <nav><strong>אימון שמיעה</strong><button onClick={()=>leave()}>סיום</button></nav>
+ <nav><strong>אימון שמיעה</strong><Button onClick={()=>leave()}>סיום</Button></nav>
  {error&&<p role="alert">{error}</p>}
  {done?<div className="quizResult" role="status">
  {score==null?'האימון הסתיים ללא שאלות לניקוד':<>
- <div style={{background:'conic-gradient(#0c9683 '+score+'%,var(--line) 0)'}}><b dir="ltr">{percent(score)}</b></div>
+ <Finish score={score} variant={finishVariant}>{percent(score)}</Finish>
  <strong>{best==null?'שיא ראשון':score>best?'שיא חדש!':'האימון הסתיים'}</strong>
  <p>{stats.current.hits} מתוך {stats.current.count} נכונות בניסיון הראשון</p>
  {best!=null&&<p>{score>best?'שיא קודם':'שיא אישי'} · {percent(best)}</p>}</>}</div>
  :!row?<><p>{best==null?'עדיין אין שיא לשיר הזה':'השיא לשיר הזה · '+percent(best)}</p>
- <label>סולם לתשובות בלבד <select value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{move(source,i)}</option>)}</select></label>
+ <label>סולם לתשובות בלבד <NativeSelect disableUnderline value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{move(source,i)}</option>)}</NativeSelect></label>
  <Button variant="contained" className="primary" disabled={!list||!questions.length} onClick={()=>{p.currentTime=0;setQ(0);play()}}>{!questions.length?'אין אקורדים לאימון':list?'התחלת אימון':'מכין אפשרויות…'}</Button></>:<>
  <label>שאלה {q+1} מתוך {questions.length} <LinearProgress aria-label="התקדמות באימון" variant="determinate" value={100*(q+Number(solved))/questions.length} sx={{height:7,borderRadius:6,mt:1}}/></label>
  <Rhythm {...{rows,grid,player,degrees,override}} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}

@@ -1,3 +1,6 @@
+import Checkbox from '@mui/material/Checkbox'
+import Switch from '@mui/material/Switch'
+import Button from '@mui/material/Button'
 import {Tip} from './Practice'
 import React,{useEffect,useState} from 'react'
 import {night,nativeQueue,background,windows,hot,installed,sources,readSource,isCharging,notify,type Source} from './platform'
@@ -213,43 +216,43 @@ export function Queue({failed,showFailed}:{failed:boolean,showFailed:(v:boolean)
  }
  return <>
  {!failed&&<Tip id="queue">לחצו על הוסף לבחירת כמה שירים. אפשר להתחיל מיד או לחכות לחיבור למטען.</Tip>}
- <nav>{failed?<button onClick={()=>{set([]);showFailed(false)}}>חזרה לתור</button>:<>
- <button onClick={add}>הוסף</button>
- <button onClick={()=>{set([]);showFailed(true)}}>שירים שהניתוח שלהם נכשל ({failures.length})</button></>}</nav>
+ <nav>{failed?<Button onClick={()=>{set([]);showFailed(false)}}>חזרה לתור</Button>:<>
+ <Button onClick={add}>הוסף</Button>
+ <Button onClick={()=>{set([]);showFailed(true)}}>שירים שהניתוח שלהם נכשל ({failures.length})</Button></>}</nav>
  {failed&&<nav>
- <button disabled={!failures.length} onClick={()=>retry(failures)}>נסה שוב הכול</button>
- <button disabled={!selected.length} onClick={()=>retry(selected)}>נסה שוב בחירה</button></nav>}
+ <Button disabled={!failures.length} onClick={()=>retry(failures)}>נסה שוב הכול</Button>
+ <Button disabled={!selected.length} onClick={()=>retry(selected)}>נסה שוב בחירה</Button></nav>}
  {!failed&&<>
- <label><input type="checkbox" role="switch" checked={charging} onChange={e=>{
+ <label><Switch checked={charging} onChange={e=>{
   charging=e.target.checked;localStorage.setItem('charging',charging?'yes':'no')
   if(!charging&&automatic&&nativeQueue)pauseQueue()
   if(!charging)automatic=false
   paused=false;localStorage.removeItem('queue-paused')
   update();void resumeChargingQueue()
  }}/> הפעלה אוטומטית בחיבור למטען</label>
- {windows&&<label><input type="checkbox" role="switch" checked={preventSleep} onChange={e=>{
+ {windows&&<label><Switch checked={preventSleep} onChange={e=>{
   preventSleep=e.target.checked;localStorage.setItem('flow-awake',preventSleep?'yes':'no')
   if(held)void background(true,preventSleep)
   update()
  }}/> מניעת שינה בזמן עיבוד בלבד</label>}
- <button className="primary queueAction" disabled={!running&&!entries.some(e=>e.state===pending)}
+ <Button className="primary queueAction" disabled={!running&&!entries.some(e=>e.state===pending)}
  onClick={()=>running?pauseQueue():startQueue()}>
  <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
  {running?<path d="M4 3h4v14H4zM12 3h4v14h-4z"/>:<path d="M5 2l13 8-13 8z"/>}</svg>
- {running?'השהה':'הפעל ניתוח כעת'}</button>
+ {running?'השהה':'הפעל ניתוח כעת'}</Button>
  {charging&&<small>{running?(automatic?'הופעל אוטומטית · יושהה בניתוק המטען':'הופעל ידנית · ימשיך גם ללא מטען'):paused?'מושהה עד להפעלה ידנית או חיבור מחדש':!connected?'אפשר להפעיל ידנית גם ללא מטען':''}</small>}
  <p aria-live="polite">{summary()} · {foreground?'ממתין לסיום ניתוח השיר':progress}</p>
  <small>שירים שהושלמו עוברים לניתוחים שמורים</small></>}
  {!!visible.length&&<nav>
- <button onClick={()=>set(selected.length?[]:visible.map(e=>e.path))}>{selected.length?'בטל בחירה':'בחר הכול'}</button>
- <button disabled={!selected.length||nativeQueue&&running} onClick={()=>{
+ <Button onClick={()=>set(selected.length?[]:visible.map(e=>e.path))}>{selected.length?'בטל בחירה':'בחר הכול'}</Button>
+ <Button disabled={!selected.length||nativeQueue&&running} onClick={()=>{
   if(active&&selected.includes(active))controller?.abort()
   entries=entries.filter(e=>!selected.includes(e));set([]);update()
- }}>מחק מהתור</button></nav>}
+ }}>מחק מהתור</Button></nav>}
  <table className="data"><tbody>{visible.map((e,i)=><tr key={e.path}>
-  <td><label><input type="checkbox" checked={checked.includes(e.path)} onChange={ev=>set(ev.target.checked?[...checked,e.path]:checked.filter(p=>p!==e.path))}/><bdi>{e.name}</bdi></label>
+  <td><label><Checkbox checked={checked.includes(e.path)} onChange={ev=>set(ev.target.checked?[...checked,e.path]:checked.filter(p=>p!==e.path))}/><bdi>{e.name}</bdi></label>
   <small> · {active===e?'מנתח':e.state}</small>
-  {!failed&&i>0&&!(nativeQueue&&running)&&<button onClick={()=>{entries.splice(entries.indexOf(e),1);entries.unshift(e);update()}}>לראש התור</button>}</td>
+  {!failed&&i>0&&!(nativeQueue&&running)&&<Button onClick={()=>{entries.splice(entries.indexOf(e),1);entries.unshift(e);update()}}>לראש התור</Button>}</td>
  </tr>)}</tbody></table>
  </>
 }

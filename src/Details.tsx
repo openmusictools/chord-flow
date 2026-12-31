@@ -1,3 +1,7 @@
+import Slider from "@mui/material/Slider"
+import NativeSelect from '@mui/material/NativeSelect'
+import Checkbox from '@mui/material/Checkbox'
+import Button from '@mui/material/Button'
 import {high} from './quiz.js'
 import {Sheet} from './Sheet'
 import {meterText} from './meter.js'
@@ -32,7 +36,7 @@ function Frames({lv,beat,rows,time}:{lv:any,beat:any,rows:Segment[],time:number}
  const ch=rows[Math.max(0,activeIndex(rows.map(r=>r[0]),at))][2]
  return <>
  <p>נתוני מקור לפני טרנספוזיציה. הערכים מתארים את פלט המודל בכל רגע ואינם מדד לדיוק הזיהוי.</p>
- <label>מיקום · {at.toFixed(2)} שניות<input dir="ltr" type="range" min="0" step=".01" max={lv.durationSeconds} value={at} onChange={e=>set(+e.target.value)}/></label>
+ <label>מיקום · {at.toFixed(2)} שניות<Slider aria-label="מיקום הניתוח" min={0} step={.01} max={lv.durationSeconds} value={at} onChange={(_,v)=>set(Number(v))}/></label>
  <p>אקורד לאחר פענוח <bdi dir="ltr">{label(ch,0)}</bdi> · {ch}</p>
  {heads.map((key,h)=>{
   if(lv.native&&!scores?.lv)return null
@@ -65,12 +69,12 @@ export function Details({left,digest,source,guitar,audioShift,annotations,file,t
  <h3>{tags.title||file.name}</h3><p>{[tags.artist,tags.album].filter(Boolean).join(' · ')}</p>
  <div className="metrics">{metrics.map(([k,v])=><div key={k}><small>{k}</small><strong dir="ltr">{v}</strong></div>)}</div>
  {!!grid?.runs?.length&&<details><summary>שינויי משקל</summary>
- {grid.runs.map(r=><button key={r.time} onClick={()=>player.current.currentTime=r.time}>{r.time.toFixed(1)}s · {meterText(r)}</button>)}</details>}
+ {grid.runs.map(r=><Button key={r.time} onClick={()=>player.current.currentTime=r.time}>{r.time.toFixed(1)}s · {meterText(r)}</Button>)}</details>}
  {grid?.bars.length>0&&<Sheet left={left} {...{file,grid,rows,shift,annotations,source,simple,guitar,audioShift}}/>}
- {format==='json'&&high(digest)!=null&&<label><input type="checkbox" checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>}
- <nav><select aria-label="פורמט ייצוא" value={format} onChange={e=>choose(e.target.value)}>{['json','csv','txt','lab'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</select>
- <button className="primary" onClick={save}>ייצוא</button></nav>
- {raw&&!raw.accents&&!busy&&<button onClick={refresh}>ניתוח מחדש לזיהוי חלוקת הפעימות</button>}
+ {format==='json'&&high(digest)!=null&&<label><Checkbox checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>}
+ <nav><NativeSelect disableUnderline inputProps={{'aria-label':'פורמט ייצוא'}} value={format} onChange={e=>choose(e.target.value)}>{['json','csv','txt','lab'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</NativeSelect>
+ <Button className="primary" onClick={save}>ייצוא</Button></nav>
+ {raw&&!raw.accents&&!busy&&<Button onClick={refresh}>ניתוח מחדש לזיהוי חלוקת הפעימות</Button>}
  <details><summary>משך האקורדים והיפוכים</summary>
  {[...durations].sort((x,y)=>y[1]-x[1]).map(([ch,t])=><div className="distribution" key={ch} dir="ltr"><bdi>{label(ch,shift,false)}</bdi><meter min={0} max={length} value={t}/><span>{t.toFixed(1)}s · {Math.round(t/length*100)}%</span></div>)}
  <p>התו שאחרי הלוכסן הוא צליל הבס. האחוזים מציינים חלק ממשך השיר.</p></details>
@@ -80,7 +84,7 @@ export function Details({left,digest,source,guitar,audioShift,annotations,file,t
  <p>כל הפעימות</p><div dir="ltr">{raw.beats.map((t:number)=>t.toFixed(2)).join(' · ')}</div></details>}
  {lv&&<p>סטיית כיוון משוערת <bdi dir="ltr">{Math.round(lv.tuning*100)} ¢</bdi></p>}
  <details onToggle={e=>expand(e.currentTarget.open)}><summary>פלט המודלים לפי זמן</summary>
- {!busy&&(!lv||!raw?.detail)&&<button onClick={refresh}>ניתוח מחדש להשלמת נתונים חסרים</button>}
+ {!busy&&(!lv||!raw?.detail)&&<Button onClick={refresh}>ניתוח מחדש להשלמת נתונים חסרים</Button>}
  {busy&&<p>הניתוח מתבצע…</p>}
  {technical&&(lv?<Frames lv={lv} beat={raw?.detail} rows={rows} time={player.current.currentTime}/>:<p>בניתוח שמור זה אין נתוני מודל מפורטים.</p>)}</details>
  </div>

@@ -1,3 +1,4 @@
+import Button from '@mui/material/Button'
 import React,{useEffect,useRef,useState} from 'react'
 import {night} from './platform'
 import {choices} from './choices.js'
@@ -25,12 +26,12 @@ export function Choices({a,b,c,start,end,count,lv,shift,finish}:{a:number,b:numb
   return ()=>{live=false;window.removeEventListener('flow-back',back)}
  },[from,to,lv])
  return <dialog ref={dialog} className="choices" onClose={()=>finish()}>
-  <nav><button aria-label="סגירה" onClick={()=>finish()}>×</button><strong>בחירת אקורד</strong></nav>
-  <nav>{[false,true].map(v=><button key={String(v)} disabled={v&&count===1} aria-pressed={group===v} onClick={()=>{
+  <nav><Button aria-label="סגירה" onClick={()=>finish()}>×</Button><strong>בחירת אקורד</strong></nav>
+  <nav>{[false,true].map(v=><Button key={String(v)} disabled={v&&count===1} aria-pressed={group===v} onClick={()=>{
    if(v!==group){set([]);msg('מחשב התאמה…');scope(v)}
-  }}>{v?'לקבוצה ('+count+' פעימות)':'לפעימה'}</button>)}</nav>
+  }}>{v?'לקבוצה ('+count+' פעימות)':'לפעימה'}</Button>)}</nav>
   <p>כעת <b dir="ltr">{label(c,shift)}</b> · האחוזים מציגים התאמה יחסית. האקורד בטבלה מתחשב גם ברצף השיר.</p>
   {notice&&<p>{notice}</p>}
-  {result.map(({name,percent})=><button className="candidate" aria-pressed={c===name} dir="ltr" key={name} onClick={()=>finish([from,to,name])}><b>{label(name,shift)}</b><meter min={0} max={100} value={percent}/><span>{percent.toFixed(1)}%</span></button>)}
+  {result.map(({name,percent})=><Button className="candidate" aria-pressed={c===name} dir="ltr" key={name} onClick={()=>finish([from,to,name])}><b>{label(name,shift)}</b><meter min={0} max={100} value={percent}/><span>{percent.toFixed(1)}%</span></Button>)}
  </dialog>
 }

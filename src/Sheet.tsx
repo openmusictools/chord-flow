@@ -1,3 +1,6 @@
+import NativeSelect from '@mui/material/NativeSelect'
+import Checkbox from '@mui/material/Checkbox'
+import Button from '@mui/material/Button'
 import React,{useState} from 'react'
 import {move} from './preference.js'
 import {beatCells,linesOf,measures} from './rhythm.js'
@@ -112,8 +115,8 @@ export function Sheet(props:any){
   finally{working(false)}
  }
  return <details><summary>הדפסה ושמירת PDF</summary><div className="paperOptions">
- {Object.entries({title:'שם השיר',key:'סולם',tempo:'קצב',meter:'משקל',hint:'קאפו או טרנספוזיציה',words:'מילים שהוזנו',diagrams:'אצבועים או תווי האקורד',original:'חזרה לאקורדים המקוריים ללא התאמות סולם ופישוט'}).map(([key,title])=><label key={key}><input type="checkbox" checked={opts[key]} onChange={e=>set({...opts,[key]:e.target.checked})}/> {title}</label>)}
- <label>רווח לכתיבה <select value={opts.gap} onChange={e=>set({...opts,gap:+e.target.value})}><option value="0">צפוף</option><option value="1">שורה</option><option value="2">שתי שורות</option></select></label>
- <nav><button disabled={busy} onClick={()=>run('save')}>שמירת PDF</button><button disabled={busy} onClick={()=>run('print')}>הדפסה</button>
- {(window as any).FlowFiles&&<button disabled={busy} onClick={()=>run('share')}>שמירה ושיתוף</button>}</nav>{busy&&<span>מכין מסמך…</span>}</div></details>
+ {Object.entries({title:'שם השיר',key:'סולם',tempo:'קצב',meter:'משקל',hint:'קאפו או טרנספוזיציה',words:'מילים שהוזנו',diagrams:'אצבועים או תווי האקורד',original:'חזרה לאקורדים המקוריים ללא התאמות סולם ופישוט'}).map(([key,title])=><label key={key}><Checkbox checked={opts[key]} onChange={e=>set({...opts,[key]:e.target.checked})}/> {title}</label>)}
+ <label>רווח לכתיבה <NativeSelect disableUnderline value={opts.gap} onChange={e=>set({...opts,gap:+e.target.value})}><option value="0">צפוף</option><option value="1">שורה</option><option value="2">שתי שורות</option></NativeSelect></label>
+ <nav><Button disabled={busy} onClick={()=>run('save')}>שמירת PDF</Button><Button disabled={busy} onClick={()=>run('print')}>הדפסה</Button>
+ {(window as any).FlowFiles&&<Button disabled={busy} onClick={()=>run('share')}>שמירה ושיתוף</Button>}</nav>{busy&&<span>מכין מסמך…</span>}</div></details>
 }

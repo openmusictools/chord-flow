@@ -1,3 +1,4 @@
+import Checkbox from '@mui/material/Checkbox'
 import ListItemButton from '@mui/material/ListItemButton'
 import IconButton from '@mui/material/IconButton'
 import Switch from '@mui/material/Switch'
@@ -27,24 +28,24 @@ function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
  }
  return <>
  <Tip id="saved">חפשו שיר שכבר פתחתם. אם קובץ השמע עבר למקום אחר, פתחו אותו שוב מהמכשיר.</Tip>
- <label><input type="checkbox" checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>
- <nav><button onClick={download}>ייצוא ללא נתיבים</button>
+ <label><Checkbox checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>
+ <nav><Button onClick={download}>ייצוא ללא נתיבים</Button>
  <label className="import">ייבוא<input type="file" accept=".json" onChange={async e=>{
   const file=e.target.files?.[0];e.target.value=''
   if(!file)return
   try{if(file.size>32e6)throw Error();await importLibrary(JSON.parse(await file.text()));warn('הייבוא הושלם');await refresh()}
   catch{warn('הייבוא נכשל. יש לבחור קובץ ניתוחים תקין עד 32MB')}
  }}/></label>
- <button onClick={async()=>{await manage();await refresh()}}>ניקוי מטמון</button></nav>
+ <Button onClick={async()=>{await manage();await refresh()}}>ניקוי מטמון</Button></nav>
  <p>{error||(!list.length?'עדיין אין ניתוחים שמורים':'בחרו שיר לפתיחה. קובצי השמע אינם כלולים בייצוא.')}</p>
  {list.length>0&&<input className="search" type="search" placeholder="חיפוש לפי שם השיר" aria-label="חיפוש לפי שם השיר" value={query} onChange={e=>search(e.target.value)}/>}
  {query&&!list.some(x=>x.name.toLowerCase().includes(query.trim().toLowerCase()))&&<p>לא נמצאו שירים בשם הזה</p>}
- {list.filter(x=>x.name.toLowerCase().includes(query.trim().toLowerCase())).map(({digest,name,paths})=><button key={digest} onClick={async()=>{
+ {list.filter(x=>x.name.toLowerCase().includes(query.trim().toLowerCase())).map(({digest,name,paths})=><Button key={digest} onClick={async()=>{
   for(const path of paths){
    try{open(await readSource({path,name}));return}catch{}
   }
   alert('קובץ השמע אינו זמין. יש לפתוח אותו ידנית דרך פתיחת שיר.')
- }}>{name}</button>)}
+ }}>{name}</Button>)}
  </>
 }
 const tips:Record<string,string>={
@@ -92,7 +93,7 @@ export function Menu({settings,start,training,open,manage,sol,change,info,hidden
  },[view])
  const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['פרטי השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה','עדכונים','רישיונות קוד פתוח']
  function close(){direct.current=false;d.current?.close();set('')}
- return <><button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span/></button>
+ return <><Button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span/></Button>
  <dialog className="drawer" ref={d} onClose={()=>{if(!d.current?.open)set('')}}>
  <nav><IconButton onClick={close} aria-label="סגירת תפריט">×</IconButton>{view&&<Button onClick={back}>חזרה</Button>}<strong>{view||'Chord Flow'}</strong></nav>
  {!view&&<><ListItemButton component="button" onClick={()=>present('הגדרות נגינה')}>הגדרות נגינה</ListItemButton>
@@ -113,10 +114,10 @@ export function Menu({settings,start,training,open,manage,sol,change,info,hidden
  {view==='עדכונים'&&<Updates/>}
  {view==='עזרה'&&<>
  <Guide/>
- <button onClick={()=>{
+ <Button onClick={()=>{
   Object.keys(localStorage).filter(k=>k.startsWith('tip-1-')).forEach(k=>localStorage.removeItem(k))
   window.dispatchEvent(new Event('tips-reset'));close()
- }}>הצגת הטיפים מחדש</button>
+ }}>הצגת הטיפים מחדש</Button>
  <h3>איך מתחילים?</h3>
  <p>פתחו שיר מהמכשיר ולחצו על נגינה. האקורדים יופיעו תחילה ואחריהם הפעימות. קראו משמאל לימין. / ממשיך את האקורד הקודם, ומקף מציין שאין אקורד.</p>
  <h3>איך מתרגלים מעבר?</h3>
@@ -158,7 +159,7 @@ function Permissions(){
   {p==='battery'&&state.restricted&&<p role="alert">המערכת מגבילה פעילות ברקע. פתחו הגדרות ובחרו שימוש בסוללה ללא הגבלה.</p>}
   <p>{tips[p]}</p>
   {p==='notifications'&&state[p]&&<p>מתנגן כעת · {state.playing?'פעיל':'כבוי'} | קובץ · {state.item?'פעיל':'כבוי'} | תור · {state.queue?'פעיל':'כבוי'}</p>}
-  {!state[p]&&<button onClick={()=>ask(p)}>{p==='battery'?'הגדרות חיסכון בסוללה':'בקשת הרשאה'}</button>}
-  <button onClick={()=>ask(p==='notifications'&&state[p]?p:'settings')}>הגדרות</button>
+  {!state[p]&&<Button onClick={()=>ask(p)}>{p==='battery'?'הגדרות חיסכון בסוללה':'בקשת הרשאה'}</Button>}
+  <Button onClick={()=>ask(p==='notifications'&&state[p]?p:'settings')}>הגדרות</Button>
  </td></tr>)}</tbody></table>{problem&&<p role="alert">{problem}</p>}</>
 }

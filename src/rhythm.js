@@ -109,3 +109,25 @@ export function linesOf(bars,max){
  }
  return lines
 }
+
+// Keep each measure intact. Only the pickup and the last line reserve empty slots.
+export function scoreLines(bars,columns,grid){
+ const meter=grid?.meter||1
+ const first=bars[0]?.length||0
+ const pickup=grid?.bars?.length&&grid.bars[0]>grid.beats[0]&&first<meter?meter-first:0
+ const lines=linesOf(pickup?[[...Array(pickup).fill(-1),...bars[0]],...bars.slice(1)]:bars,columns)
+ const last=lines.at(-1)
+ if(last){
+  const endMeter=grid?.runs?.at(-1)?.meter||meter
+  const capacity=grid?.bars?.length?Math.max(endMeter,Math.floor(columns/endMeter)*endMeter):columns
+  while(last.length<capacity)last.push(-1)
+ }
+ return lines
+}
+
+export function questionSpan(cell,quiz){
+ if(!quiz||cell.b<=cell.a)return null
+ const start=Math.max(cell.a,quiz.start),end=Math.min(cell.b,quiz.end)
+ if(end<=start)return null
+ return {left:100*(start-cell.a)/(cell.b-cell.a),width:100*(end-start)/(cell.b-cell.a)}
+}

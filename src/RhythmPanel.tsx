@@ -1,9 +1,11 @@
+import NativeSelect from '@mui/material/NativeSelect'
+import Button from '@mui/material/Button'
 import {owner} from './quiz.js'
 import {Choices} from './ChordPicker'
 import {meterText} from './meter.js'
 import {LocalPlayer,type PlayerRef} from './Player'
 import React,{useMemo,useEffect,useRef} from 'react'
-import {meterAt,measures,linesOf,activeIndex,beatCells,degree} from './rhythm.js'
+import {meterAt,measures,scoreLines,questionSpan,activeIndex,beatCells,degree} from './rhythm.js'
 import {notation,label,estimate,rootIndex,type Segment} from './music'
 
 type Props={quiz?:{start:number,end:number,until:number},target:string,words:any,write:any,
@@ -33,17 +35,20 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
  const signature=grid?.runs?.length?meterAt(grid.runs,time):grid
  const cells=useMemo(()=>{
 
-  return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c})=>{
+  return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c},i)=>{
+   if(quiz&&i===0)a=0
+   const span=questionSpan({a,b},quiz)
+   if(span)c=rows[index][2]
    if(quiz&&c==='N')return {a,b,c,name:'𝄽',number:''}
-   const masked=quiz&&owner(rows,a,b,c)>quiz.until
+   const masked=quiz&&(span?index:owner(rows,a,b,c))>quiz.until
    if(masked)return {a,b,c:'?',name:'?',number:degrees?'?':''}
    return {a,b,c,name:label(c,shift,simple),number:degrees?degree(target,rootIndex(c,shift)):''}
   })
- },[rows,grid,shift,simple,degrees,target,quiz?.start,quiz?.until])
+ },[rows,grid,shift,simple,degrees,target,quiz?.start,quiz?.end,quiz?.until,quiz?index:null])
  const bars=useMemo(()=>measures(grid,cells.length),[grid,cells.length])
  const starts=useMemo(()=>new Map(bars.map(b=>[b[0],b.length])),[bars])
- const lines=useMemo(()=>linesOf(bars,columns),[bars,columns])
- const active=grid?.beats.length?activeIndex(grid.beats,time):index
+ const lines=useMemo(()=>scoreLines(bars,columns,grid),[bars,columns,grid])
+ const active=grid?.beats.length?Math.max(quiz?0:-1,activeIndex(grid.beats,time)):index
  useEffect(()=>{
   const el=rail.current!
   const observer=new ResizeObserver(()=>resize(el.clientWidth))
@@ -58,14 +63,14 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
   const buttons=el.querySelectorAll<HTMLElement>('.chord')
   const tr=el.querySelectorAll('tr')
   el.style.paddingBottom=''
-  if(tr.length>2)el.style.paddingBottom=Math.max(0,el.clientHeight-tr[0].offsetHeight*2)+'px'
+  if(tr.length>2&&el.scrollHeight>el.clientHeight)el.style.paddingBottom=Math.max(0,el.clientHeight-tr[0].offsetHeight*2)+'px'
   function draw(){
    cancelAnimationFrame(frame)
    const t=audio.currentTime,k=activeIndex(times,t)
-   const button=buttons[k]
+   const button=quiz && (t>=quiz.end||t<quiz.start) ? el.querySelector<HTMLElement>('.asking') : buttons[k]
    if(button){
-    const {a,b}=cells[k]
-    if(!reduced.matches)button.style.setProperty('--fill',Math.min(100,100*(t-a)/(b-a))+'%')
+    const {a,b}=cells[k]||cells[0]
+    if(!reduced.matches)button.style.setProperty('--fill',Math.max(0,Math.min(100,100*(t-a)/(b-a)))+'%')
     if(prev!==k&&performance.now()>hold){
      const row=button.closest('tr')!
      const before=row.previousElementSibling as HTMLElement|null
@@ -91,12 +96,12 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
  return <>
  {grid&&!quiz&&<div className="rhythm">{grid.bpm?<nav aria-label="קצב ומשקל">
   <b dir="ltr">≈ {grid.bpm} BPM</b>
-  <select aria-label="משקל" value={override} onChange={e=>setMeter(Number(e.target.value))}>
+  <NativeSelect disableUnderline inputProps={{'aria-label':'משקל'}} value={override} onChange={e=>setMeter(Number(e.target.value))}>
    <option value="0">{override?'משקל אוטומטי':(signature.denominator?'משקל משוער ':'')+meterText(signature)}</option>
    {[2,3,4,5,7].map(n=><option key={n} value={n}>{n}/4</option>)}
    {[6,9,12].map(n=><option key={n} value={n}>{n}/8</option>)}
-  </select>
-  {!!override&&<button onClick={()=>setMeter(0)}>איפוס</button>}
+  </NativeSelect>
+  {!!override&&<Button onClick={()=>setMeter(0)}>איפוס</Button>}
  {signature.denominator===8&&<small>{signature.meter} פעימות בתיבה · 3 שמיניות בפעימה</small>}
  </nav>:<span>לא זוהו מספיק פעימות להערכת הקצב</span>}</div>}
  {selected&&<Choices {...selected} shift={shift} lv={(rows as any).detail} finish={e=>{select(undefined);if(e)edit(e)}}/>}
@@ -105,10 +110,11 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
   <React.Fragment key={r}>
  <tr>{line.map((k,j)=>{
    const cell=cells[k]
-   if(!cell)return <td key={j}/>
-   const repeat=cell.c!=="?"&&cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.name===cell.name
+   if(!cell)return <td aria-hidden="true" className="gap" key={j}/>
+   const span=questionSpan(cell,quiz)
+   const repeat=!span&&cell.c!=="?"&&cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.name===cell.name
    return <td key={j} className={j&&starts.has(k)?'measure':''}>
-   <button className={quiz&&cell.b>quiz.start&&cell.a<quiz.end?"chord asking":"chord"} aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b} onPointerDown={e=>{
+   <button className={span?"chord asking":"chord"} aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b&&(!quiz||time>=quiz.start&&time<quiz.end)} onPointerDown={e=>{
      if(quiz)return
      cancel();pressed.current=false
      if(e.button===0)timer.current=window.setTimeout(()=>choose(cell),520)
@@ -117,12 +123,15 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
     onContextMenu={e=>{e.preventDefault();choose(cell)}}
     onKeyDown={e=>{if(e.key==='F2'){e.preventDefault();choose(cell)}}}
     onClick={e=>{if(!quiz&&(!pressed.current||e.detail===0))jump(cell.a);pressed.current=false}}>
+   {span&&<i className="questionBand" aria-hidden style={{left:span.left+"%",width:span.width+"%"}}/>}
    {!repeat&&cell.number&&<small>{cell.number}</small>}
-   <span style={{fontSize:Math.min(22,Math.max(9,width/columns/Math.max(3,cell.name.replace(/[\u2067\u2069]/g,'').length)*1.23))}}>{repeat?'/':cell.name}</span>
+   <span style={{fontSize:repeat?20:Math.min(22,Math.max(9,width/line.length/Math.max(3,cell.name.replace(/[\u2067\u2069]/g,'').length)*1.23))}}>{repeat?'/':cell.name}</span>
    </button></td>
   })}</tr>
- {words&&grid?.bars.length>0&&<tr>{line.filter(i=>starts.has(i)).map(i=>{
+ {words&&grid?.bars.length>0&&<tr>{line.map((i,j)=>{
+  if(i<0)return <td className="gap" key={"gap"+j}/>
+  if(!starts.has(i))return null
   const k=String(Math.round(1000*(cells[Math.max(0,i)]?.a||0)))
-  return <td className="word2" key={i} colSpan={starts.get(i)}>{i<cells.length&&<input dir="auto" aria-label="מילים לתיבה" placeholder="מילים…" value={words[k]||''} onChange={e=>write(k,e.target.value)}/>}</td>
+  return <td className="word2" style={{flexGrow:starts.get(i)}} key={i} colSpan={starts.get(i)}>{i<cells.length&&<input dir="auto" aria-label="מילים לתיבה" placeholder="מילים…" value={words[k]||''} onChange={e=>write(k,e.target.value)}/>}</td>
  })}</tr>}</React.Fragment>)}</tbody></table></div></>
 }

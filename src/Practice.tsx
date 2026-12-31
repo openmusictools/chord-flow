@@ -13,7 +13,7 @@ export function Tip({id,children}:{id:string,children:React.ReactNode}){
   window.addEventListener('tips-reset',reset)
   return ()=>window.removeEventListener('tips-reset',reset)
  },[])
- return seen?null:<div className="hint"><span>{children}</span><button onClick={()=>{localStorage.setItem(key,'1');set(true)}}>הבנתי</button></div>
+ return seen?null:<div className="hint"><span>{children}</span><Button onClick={()=>{localStorage.setItem(key,'1');set(true)}}>הבנתי</Button></div>
 }
 export function useDisplay(on:boolean){
  useEffect(()=>{
@@ -49,12 +49,12 @@ export function Keys({source,rows,shift,change}:{source:string,rows:Segment[],sh
    <Button aria-label="העלאה בחצי טון" onClick={()=>change(shift===6?-5:shift+1)}>+</Button>
   </ButtonGroup>
   <dialog dir="rtl" className="choices" ref={ref}>
-   <nav><button aria-label="סגירה" onClick={()=>ref.current?.close()}>×</button><strong>בחירת סולם יעד</strong></nav>
+   <nav><Button aria-label="סגירה" onClick={()=>ref.current?.close()}>×</Button><strong>בחירת סולם יעד</strong></nav>
    <p>המרחק מסולם המקור בחצאי טונים</p>
    <div className="keyGrid" dir="ltr">{Array.from({length:12},(_,i)=>i<6?i:i===6&&shift>=0?6:i-12).map(n=>
-    <button key={n} aria-pressed={n===shift} onClick={()=>{change(n);ref.current?.close()}}>
+    <Button key={n} aria-pressed={n===shift} onClick={()=>{change(n);ref.current?.close()}}>
      {move(source,n)} <small>{n===0?'מקור':(n>0?'+':'')+n}</small>
-    </button>)}</div>
+    </Button>)}</div>
   </dialog>
  </div>
 }
