@@ -4,7 +4,7 @@ for line in Path('guides/sections.txt').read_text().splitlines():
     device,words=line.split('|',1)
     print(device,flush=True)
     if Path(device+'.wav').exists(): continue
-    time_delay=20 if parts or any(Path('.').glob('*.wav')) else 0
+    time_delay=21 if any(Path('.').glob('*.wav')) else 0
     parts=[]
     import re,time
     time.sleep(time_delay)
@@ -19,9 +19,9 @@ for line in Path('guides/sections.txt').read_text().splitlines():
                         audio=json.load(result)['candidates'][0]['content']['parts'][0]['inlineData']['data']
                     cache.write_bytes(base64.b64decode(audio))
                     break
-                except Exception:
+                except urllib.error.HTTPError as error:
+                    print(error.code, error.reason,flush=True)
                     raise
-
         parts.append(cache.read_bytes())
     with wave.open(device+'.wav','wb') as f:
         f.setparams((1,2,24000,0,'NONE','NONE'))
