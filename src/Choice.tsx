@@ -13,8 +13,10 @@ export function Choice(props:SelectProps){
    e.stopImmediatePropagation()
    setOpen(false)
   }
+  function escape(e:KeyboardEvent){if(e.key==='Escape')back(e)}
+  window.addEventListener('keydown',escape,true)
   window.addEventListener('flow-back',back,true)
-  return ()=>window.removeEventListener('flow-back',back,true)
+  return ()=>{window.removeEventListener('keydown',escape,true);window.removeEventListener('flow-back',back,true)}
  },[open])
  return <Select {...props} size="small" ref={host} open={open}
   onOpen={()=>setOpen(true)} onClose={()=>setOpen(false)}

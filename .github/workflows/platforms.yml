@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: openmusictools/chord-lab
-          ref: 5ca8f4310fea0af624947373b363dfa2b00b9b60
+          ref: 07f45c450ebb0149db328dc0281fa041d0a4c973
           path: upstream/lab
           persist-credentials: false
       - name: Verify and prepare the pinned Chord Lab UI
@@ -39,6 +39,13 @@ jobs:
           npm test
           npm run build:ui
       - run: python assets.py upstream/lv upstream/lab
+      - name: Embed Hebrew desktop and mobile guides
+        run: |
+          mkdir -p public/guides
+          for device in desktop phone; do
+            test -s "guides/media/Chord-Flow-$device.mp4"
+            cp "guides/media/Chord-Flow-$device.mp4" public/guides/
+          done
       - run: npm run build:web
       - run: |
           echo "74b5d843cf6ace5fd67045b3fa3825a1ed1d4c04ccc6063631484efa2455846d  web-dist/beat/small.onnx" | sha256sum -c -
