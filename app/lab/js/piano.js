@@ -75,7 +75,7 @@
       const midi = Number(key.dataset.midi), pc = midi % 12;
       const hit = lit.get(midi), isWhite = WHITE[pc] !== undefined;
       const outside = midi < low || midi > high;
-      key.className = 'pk ' + (isWhite ? 'w' : 'b') + (hit ? ' hl' : '') + (hit && hit.isRoot ? ' root' : '');
+      key.className = 'pk ' + (isWhite ? 'w' : 'b') + (hit ? ' hl' : '') + (hit && hit.isRoot ? ' root' : '') + (hit && hit.isBass ? ' bass' : '');
       key.setAttribute('aria-hidden', 'true');
       const lbl = key.firstChild;
       lbl.textContent = '';
@@ -85,7 +85,7 @@
       else if (isWhite) lbl.textContent = E.noteLabel(WHITE[pc], mode);
       else BLACK[pc].forEach(n => lbl.appendChild(el('', E.noteLabel(n, mode))));
     }
-    container.setAttribute('aria-label', 'מקלדת פסנתר. תווי האקורד: ' + chord.notes.map(E.noteHebrewFull).join(', '));
+    container.setAttribute('aria-label', 'מקלדת פסנתר. תווי האקורד: ' + chord.keys.map(k => E.noteHebrewFull(k.note)).join(', '));
     }
     function settle() {
       if (state.revision !== revision) return;

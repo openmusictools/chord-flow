@@ -91,7 +91,7 @@
   }
 
   /** Build everything we show for a chord, given a spelled root ("C#", "Bbb") and a Tonal alias. */
-  function build(rootName, tonalAlias) {
+  function build(rootName, tonalAlias, bassName = '') {
     const root = Note.get(rootName);
     if (root.empty) return null;
     const c = Chord.getChord(tonalAlias, root.pc);
@@ -106,6 +106,22 @@
 
       return { midi, note: c.notes[i], degree: degreeLabel(iv), isRoot: i === 0 };
     });
+    if (bassName && !/^[A-G](?:##|bb|#|b)?$/.test(bassName)) return null;
+    const bassPc = Note.get(bassName || root.pc).chroma;
+    const bass = bassPc === root.chroma ? '' : bassName;
+    const slash = bass ? '/' + bass : '';
+    if (bass) {
+      // The nearest occurrence of each pitch class above this bass minimizes the span.
+      const floor = KEY_LOW + bassPc;
+      for (const key of keys) key.midi = floor + (key.midi % 12 - bassPc + 12) % 12;
+      keys.sort((a, b) => a.midi - b.midi);
+      if (keys[0].midi === floor) {
+        keys[0].note = bass;
+        keys[0].isBass = true;
+      } else {
+        keys.unshift({midi: floor, note: bass, isBass: true, isRoot: false, degree: ''});
+      }
+    }
     // Same keys, different spelling (B# major sounds like C major but its notes are B# D## F##).
     const enharmonic = [];
     for (const l of LETTERS) for (const a of ACCIDENTALS) {
@@ -113,18 +129,18 @@
       if (r === root.pc || Note.get(r).chroma !== root.chroma) continue;
       const alt = Chord.getChord(canonical, r);
       if (alt.empty || alt.notes.some((n) => accCount(n) > 2)) continue;
-      enharmonic.push({ name: r + suffix, root: r, notes: alt.notes });
+      enharmonic.push({ name: r + suffix + slash, root: r, notes: alt.notes });
     }
     enharmonic.sort((x, y) => accCount(x.root) - accCount(y.root));
     return {
-      name: root.pc + suffix, root: root.pc, letter: root.letter, acc: root.acc, suffix, tonal: canonical,
+      name: root.pc + suffix + slash, bass, root: root.pc, letter: root.letter, acc: root.acc, suffix, tonal: canonical,
       notes: c.notes, intervals: c.intervals, degrees: c.intervals.map(degreeLabel), keys,
       typeHe: known ? known.he : c.name || suffix,
       explain: known ? known.explain : null,
       known: !!known,
-      aliases: [...new Set(c.aliases.map((a) => root.pc + a))].filter((n) => n !== root.pc + suffix).slice(0, 6),
+      aliases: [...new Set(c.aliases.map((a) => root.pc + a + slash))].filter((n) => n !== root.pc + suffix + slash).slice(0, 6),
       enharmonic,
-      keyLow: Math.min(...keys.map(k => k.midi)) - (root.chroma === 1 || root.chroma === 3 || root.chroma === 6 || root.chroma === 8 || root.chroma === 10 ? 1 : 0),
+      keyLow: Math.min(...keys.map(k => k.midi)) - ([1,3,6,8,10].includes(bassPc) ? 1 : 0),
       keyHigh: (() => { const high = Math.max(...keys.map(k => k.midi)); return [1,3,6,8,10].includes(high % 12) ? high + 1 : high; })(),
       exotic: c.notes.some((n) => accCount(n) > 2)
     };
@@ -142,12 +158,14 @@
     const m = normalize(raw).match(/^([A-Ga-g])(##|bb|#|b)?(.*)$/);
     if (!m) return { ok: false, error: 'האקורד חייב להתחיל באות A–G (למשל C#m7).' };
     const rootName = m[1].toUpperCase() + (m[2] || '');
-    const q = m[3].trim();
-    if (/\/[A-Ga-g](?:bb|##|b|#)?$/.test(q)) return { ok: false, error: 'אקורדי בס (למשל C/E) עדיין לא נתמכים.' };
+    const tail = m[3].trim();
+    const match = /\/\s*([A-Ga-g])(##|bb|#|b)?$/.exec(tail);
+    const bass = match ? match[1].toUpperCase() + (match[2] || '') : '';
+    const q = match ? tail.slice(0, match.index).trim() : tail;
     for (const cand of [q, q.toLowerCase()]) {
       const c = Chord.getChord(cand, rootName);
       if (!c.empty) {
-        const chord = build(rootName, c.aliases[0]);
+        const chord = build(rootName, c.aliases[0], bass);
         if (chord) return { ok: true, chord };
       }
     }
@@ -155,9 +173,9 @@
   }
 
   /** Build from the button state: letter, accidental, type suffix. */
-  function fromParts(letter, acc, suffix) {
+  function fromParts(letter, acc, suffix, bass) {
     const t = TYPE_BY_SUFFIX.get(suffix);
-    return build(letter + acc, t ? t.tonal : suffix);
+    return build(letter + acc, t ? t.tonal : suffix, bass);
   }
 
   return { TYPES, CATALOG, LETTERS, ACCIDENTALS, ACC_SYM, KEY_LOW, KEY_HIGH, build, parse, fromParts, noteLabel, noteHebrewFull };
