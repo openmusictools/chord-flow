@@ -108,7 +108,7 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  },[view])
  const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['פרטי השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה','עדכונים','רישיונות קוד פתוח']
  function close(){direct.current=false;d.current?.close();set('')}
- return <><Button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span/></Button>
+ return <><Button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span className="menuGlyph" aria-hidden="true"/></Button>
  <dialog className="drawer" ref={d} onCancel={e=>{e.preventDefault();back()}} onClose={()=>{if(!d.current?.open)set('')}}>
  <nav><IconButton onClick={close} aria-label="סגירת תפריט">×</IconButton>{view&&<Button onClick={back}>חזרה</Button>}<strong>{view||'Chord Flow'}</strong></nav>
  {!view&&<><ListItemButton component="button" onClick={()=>present('הגדרות')}>הגדרות</ListItemButton>
@@ -172,7 +172,7 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  <Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>מה עושים אם הניתוח נעצר?</AccordionSummary><AccordionDetails>
  <p>אם האקורדים כבר זמינים, בחרו ״ניסיון נוסף לזיהוי הקצב״. אם השיר כולו לא נותח, נסו ״ניתוח במקטעים״. חלוקה למקטעים עשויה להשפיע על הדיוק.</p>
  <p>כדי לראות שוב את ההסברים הקצרים במסכי האפליקציה, פתחו ״הגדרות״ ובחרו ״הצגת הטיפים מחדש״.</p></AccordionDetails></Accordion>
- <p dir="ltr">Chord Flow 2.1.0</p></>}
+ <p dir="ltr">Chord Flow 2.1.0.1</p></>}
  {view==='רישיונות קוד פתוח'&&<Licenses/>}
  </dialog></>
 }

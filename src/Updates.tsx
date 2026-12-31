@@ -4,6 +4,7 @@ import Button from '@mui/material/Button'
 import {android,windows,installed} from './platform'
 import {stableUpdate,releases} from './releases.js'
 import config from '../src-tauri/tauri.conf.json'
+const version=config.version.replace('+','.')
 export function Updates(){
  const [busy,set]=useState(false),[result,show]=useState<any>(),[failed,error]=useState(false)
  async function check(){
@@ -12,10 +13,10 @@ export function Updates(){
   try{
    const response=await fetch('https://api.github.com/repos/openmusictools/chord-flow/releases/latest',{signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'})
    if(!response.ok)throw Error()
-   show(stableUpdate(await response.json(),config.version,android?'android':windows?installed()?'windows':'portable':'web'))
+   show(stableUpdate(await response.json(),version,android?'android':windows?installed()?'windows':'portable':'web'))
   }catch{error(true)}finally{clearTimeout(timer);set(false)}
  }
- return <section><p>גרסה מותקנת · <bdi>{config.version}</bdi></p>
+ return <section><p>גרסה מותקנת · <bdi>{version}</bdi></p>
  <p>לחיצה על בדיקה תפנה ל־GitHub לקבלת הגרסה היציבה האחרונה. קבצים ונתוני ניתוח יישארו במכשיר.</p>
  <Button variant="contained" disabled={busy} onClick={check}>{busy?'בודק…':'בדיקת עדכונים'}</Button>
  <div role="status">{failed&&<Alert severity="warning">הבדיקה נכשלה. אפשר לנסות שוב או לפתוח את דף הגרסאות.</Alert>}

@@ -22,7 +22,8 @@ const gradle=dir+'/../../build.gradle.kts'
 const original=readFileSync(gradle,'utf8')
 if(!original.includes('onnxruntime-android')){
  const updated=original.replace('applicationId = "org.openmusictools.chordflow"','applicationId = "org.openmusictools.chordflow.native03"')
-  .replace(/versionCode = .*/, 'versionCode = 201000')
+  .replace(/versionCode = .*/, 'versionCode = 201001')
+  .replace(/versionName = .*/, 'versionName = "2.1.0.1"')
   .replace('dependencies {','dependencies {\n    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")\n    implementation("androidx.webkit:webkit:1.12.1")')
  if(!updated.includes('chordflow.native03"'))throw Error('Unexpected Gradle app ID')
  writeFileSync(gradle,updated)

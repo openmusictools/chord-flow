@@ -2,7 +2,7 @@
 from pathlib import Path
 import re, json, hashlib, subprocess, concurrent.futures, sys, shutil
 lv,lab=map(Path,sys.argv[1:])
-for folder,ref in [(lv,'91f77c5f829cf5839b7a28af84728153eebd7a53'),(lab,'07f45c450ebb0149db328dc0281fa041d0a4c973')]:
+for folder,ref in [(lv,'91f77c5f829cf5839b7a28af84728153eebd7a53'),(lab,'ed8d1cd5b36ce1bb986808fe3c9bb8e25c1b26a2')]:
     assert subprocess.check_output(['git','-C',folder,'rev-parse','HEAD']).decode().strip()==ref
 # Keep the printable diagrams in sync with the pinned interactive dictionary.
 for name in ['voicing.js', 'shapes.json']:
