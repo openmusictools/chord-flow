@@ -7,7 +7,8 @@ import {beatCells,linesOf,measures} from './rhythm.js'
 import {meterText} from './meter.js'
 import {label} from './music'
 import {saveText,sendSheet} from './platform'
-import {guitarShapes,voicing,pitches} from './voicing.js'
+import {drawKeyboard,keyboardEngine} from './printPiano.js'
+import {guitarShapes} from './voicing.js'
 import shapes from './shapes.json'
 
 // All streams are ASCII so PDF byte offsets survive the existing UTF-8 save bridges.
@@ -46,7 +47,9 @@ async function sheet({left,file,grid,rows,shift,annotations,source,simple,guitar
  const diagrams=opts.diagrams?[...new Set(names.filter(n=>n!=='—'))]:[]
  const info=[opts.key&&(opts.original?source:move(source,shift)),opts.tempo&&grid.bpm&&grid.bpm+' BPM',opts.meter&&meterText(grid),opts.hint&&!opts.original&&!audioShift&&shift&&(guitar?'Capo '+(12-shift)%12:'Transpose '+(-shift))].filter(Boolean).join('    ·    ')
  const per=Math.floor(1460/h)
- const total=Math.ceil(lines.length/per)+Math.ceil(diagrams.length/30)
+ const engine=!guitar&&diagrams.length?await keyboardEngine():null
+ const columns=guitar?5:3,capacity=columns*6
+ const total=Math.ceil(lines.length/per)+Math.ceil(diagrams.length/capacity)
  for(let page=0;page<total;page++){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,1240,1754)
   ctx.drawImage(logo,60,48,70,70)
@@ -78,19 +81,28 @@ async function sheet({left,file,grid,rows,shift,annotations,source,simple,guitar
    })
   })
   const index=page-Math.ceil(lines.length/per)
-  if(index>=0)diagrams.slice(index*30,index*30+30).forEach((name,i)=>{
-   const x=166+i%5*225,y=230+Math.floor(i/5)*240
+  if(index>=0&&!guitar){
+   ctx.direction='rtl';ctx.font='21px sans-serif'
+   ctx.fillText('◎ שורש האקורד     ● צליל נוסף     ▼ בס שונה מהשורש',620,1650)
+   ctx.direction='ltr'
+  }
+  if(index>=0)diagrams.slice(index*capacity,(index+1)*capacity).forEach((name,i)=>{
+   const x=guitar?166+i%5*225:250+i%3*370,y=230+Math.floor(i/columns)*240
    ctx.fillStyle='#19194b';ctx.font='bold 25px sans-serif';ctx.fillText(name,x,y)
-   const frets=guitarShapes(name,shapes)[0]?.[0],tones=voicing(name)
+   if(!guitar){
+    const parsed=engine.parse(name)
+    if(parsed.ok)drawKeyboard(ctx,parsed.chord,x,y+22)
+    else ctx.fillText('אין אצבוע',x,y+70)
+    return
+   }
+   const frets=guitarShapes(name,shapes)[0]?.[0]
    ctx.font='19px sans-serif'
-   if(guitar&&frets){
+   if(frets){
     const start=Math.max(...frets)<=5?1:Math.min(...frets.filter(n=>n>0))
     ctx.strokeStyle='#32364b'
     for(let j=0;j<5;j++)for(let k=0;k<5;k++)ctx.strokeRect(x-65+26*j,y+50+26*k,26,26)
     ctx.fillText(String(start),left?x+87:x-87,y+69)
     frets.forEach((v,j)=>ctx.fillText(v<0?'×':v===0?'○':'●',x-65+26*(left?5-j:j),y+(v<1?37:70+26*(v-start))))
-   }else if(!guitar&&tones.length){
-    tones.forEach((v,j)=>ctx.fillText(pitches[v%12],x,y+35+28*j))
    }else ctx.fillText('אין אצבוע',x,y+70)
   })
   const raw=atob(canvas.toDataURL('image/jpeg',.9).split(',')[1])
@@ -115,7 +127,7 @@ export function Sheet(props:any){
   finally{working(false)}
  }
  return <details><summary>הדפסה ושמירת PDF</summary><div className="paperOptions">
- {Object.entries({title:'שם השיר',key:'סולם',tempo:'קצב',meter:'משקל',hint:'קאפו או טרנספוזיציה',words:'מילים שהוזנו',diagrams:'אצבועים או תווי האקורד',original:'חזרה לאקורדים המקוריים ללא התאמות סולם ופישוט'}).map(([key,title])=><label key={key}><Checkbox checked={opts[key]} onChange={e=>set({...opts,[key]:e.target.checked})}/> {title}</label>)}
+ {Object.entries({title:'שם השיר',key:'סולם',tempo:'קצב',meter:'משקל',hint:'קאפו או טרנספוזיציה',words:'מילים שהוזנו',diagrams:props.guitar?'אצבועים לגיטרה':'אצבועים לפסנתר',original:'חזרה לאקורדים המקוריים ללא התאמות סולם ופישוט'}).map(([key,title])=><label key={key}><Checkbox checked={opts[key]} onChange={e=>set({...opts,[key]:e.target.checked})}/> {title}</label>)}
  <label>רווח לכתיבה <Choice inputProps={{'aria-label':'רווח לכתיבה'}} value={opts.gap} onChange={e=>set({...opts,gap:+e.target.value})}><Option value="0">צפוף</Option><Option value="1">שורה</Option><Option value="2">שתי שורות</Option></Choice></label>
  <nav><Button disabled={busy} onClick={()=>run('save')}>שמירת PDF</Button><Button disabled={busy} onClick={()=>run('print')}>הדפסה</Button>
  {(window as any).FlowFiles&&<Button disabled={busy} onClick={()=>run('share')}>שמירה ושיתוף</Button>}</nav>{busy&&<span>מכין מסמך…</span>}</div></details>
