@@ -7,7 +7,8 @@ import {Updates} from './Updates'
 import {Tip} from './Practice'
 import {Licenses} from './Licenses'
 import React,{useEffect,useRef,useState} from 'react'
-import {Queue} from './Queue'
+import {Setup} from './Setup'
+import {Queue,QueueSettings} from './Queue'
 import {android,windows,saveText,installed,permissions,permission,readSource} from './platform'
 import {library,importLibrary,exportLibrary} from './cache.js'
 
@@ -53,19 +54,23 @@ const tips:Record<string,string>={
  battery:'חיסכון בסוללה עלול לעצור תור ארוך. בהגדרות הסוללה בחרו את Chord Flow והתירו פעילות ברקע. הפעולה עשויה להגביר צריכת חשמל.',
  notifications:'לאישור עדכונים על סיום שיר ועל סיום התור לחצו על ״אפשר״. ניתן להשתיק כל ערוץ בנפרד בהגדרות ההתראות.'
 }
-export function Menu({settings,start,training,open,manage,sol,change,info,hidden,hide,theme,dict,light,degrees,setDegrees}:any){
+export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,training,open,manage,sol,change,info,hidden,hide,theme,dict,light,degrees,setDegrees}:any){
  const [view,set]=useState('')
  const d=useRef<HTMLDialogElement>(null)
  const [,refreshInstall]=useState(0)
  const direct=useRef(false)
- function present(page:string,fromPlayer=false){
+ const viaSettings=useRef(false)
+ function present(page:string,fromPlayer=false,settingsLink=false){
+  viaSettings.current=settingsLink
+  if(page==='הגדרות נגינה')page='הגדרות'
   direct.current=fromPlayer
   set(page)
   if(!d.current?.open)d.current?.showModal()
   d.current?.scrollTo(0,0)
  }
  function back(){
-  if(view==='כשלים בתור')present('תור ניתוח')
+  if(viaSettings.current)present('הגדרות')
+  else if(view==='כשלים בתור')present('תור ניתוח')
   else if(view&&!direct.current)present('')
   else close()
  }
@@ -96,17 +101,31 @@ export function Menu({settings,start,training,open,manage,sol,change,info,hidden
  return <><Button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span/></Button>
  <dialog className="drawer" ref={d} onClose={()=>{if(!d.current?.open)set('')}}>
  <nav><IconButton onClick={close} aria-label="סגירת תפריט">×</IconButton>{view&&<Button onClick={back}>חזרה</Button>}<strong>{view||'Chord Flow'}</strong></nav>
- {!view&&<><ListItemButton component="button" onClick={()=>present('הגדרות נגינה')}>הגדרות נגינה</ListItemButton>
+ {!view&&<><ListItemButton component="button" onClick={()=>present('הגדרות')}>הגדרות</ListItemButton>
  {info&&!training&&<ListItemButton component="button" disabled={!start} onClick={()=>{close();start()}}>{start?'אימון שמיעה':'אימון זמין לאחר זיהוי תיבות'}</ListItemButton>}{items.map(x=><ListItemButton component="button" key={x} onClick={()=>present(x)}>{x}</ListItemButton>)}
- <label><Switch checked={sol} onChange={()=>change(!sol)}/> שמות תווים · {sol?'דו רה מי':'ABC'}</label>
+ <ListItemButton component="button" onClick={()=>{close();dict()}}>מילון אקורדים</ListItemButton></>}
+ {view==='הגדרות'&&<div className="preferences">
+ <Setup prefs={prefs} update={update}
+ playback={<label><Switch checked={audioShift} onChange={e=>sound(e.target.checked)}/> שינוי גובה השמע עם הסולם</label>}
+ display={<>
+ <label><Switch checked={!light} onChange={theme}/> מצב כהה</label> <label><Switch checked={sol} onChange={()=>change(!sol)}/> שמות תווים · {sol?'דו רה מי':'ABC'}</label>
  <label><Switch checked={degrees} onChange={()=>setDegrees(!degrees)}/> הצגת דרגות</label>
+ <label><Switch checked={!collapsed} onChange={e=>collapse(!e.target.checked)}/> הצגת האקורד המתנגן והאצבוע</label>
+ </>}
+ analysis={installed()?<QueueSettings/>:null}/>
+ <div className="setup2"><h3>מסך ופרטיות</h3>
  <label><Switch checked={hidden} onChange={e=>hide(e.target.checked)}/> הסתרת פרטי השיר בפקדי המערכת</label>
  <label><Switch defaultChecked={localStorage.keepScreen!=='off'} onChange={e=>{
   localStorage.keepScreen=e.target.checked?'on':'off'
   window.dispatchEvent(new Event('screen-setting'))
  }}/> השארת המסך דולק בתצוגת האקורדים</label>
- <label><Switch checked={!light} onChange={theme}/> מצב כהה</label><ListItemButton component="button" onClick={()=>{close();dict()}}>מילון אקורדים</ListItemButton></>}
- {view==='הגדרות נגינה'&&settings}
+ {!!permissions.length&&<Button onClick={()=>present('הרשאות',false,true)}>הרשאות המכשיר</Button>}
+ <h3>טיפים</h3>
+ <Button onClick={()=>{
+  Object.keys(localStorage).filter(k=>k.startsWith('tip-1-')).forEach(k=>localStorage.removeItem(k))
+  window.dispatchEvent(new Event('tips-reset'));close()
+ }}>הצגת הטיפים מחדש</Button>
+ </div></div>}
  {view==='ניתוחים שמורים'&&<Saved manage={manage} open={f=>{close();open(f)}}/>}
  {(view==='תור ניתוח'||view==='כשלים בתור')&&installed()&&<Queue failed={view==='כשלים בתור'} showFailed={v=>present(v?'כשלים בתור':'תור ניתוח')}/>}
  {view==='פרטי השיר'&&info}
@@ -114,10 +133,6 @@ export function Menu({settings,start,training,open,manage,sol,change,info,hidden
  {view==='עדכונים'&&<Updates/>}
  {view==='עזרה'&&<>
  <Guide/>
- <Button onClick={()=>{
-  Object.keys(localStorage).filter(k=>k.startsWith('tip-1-')).forEach(k=>localStorage.removeItem(k))
-  window.dispatchEvent(new Event('tips-reset'));close()
- }}>הצגת הטיפים מחדש</Button>
  <h3>איך מתחילים?</h3>
  <p>פתחו שיר מהמכשיר ולחצו על נגינה. האקורדים יופיעו תחילה ואחריהם הפעימות. קראו משמאל לימין. / ממשיך את האקורד הקודם, ומקף מציין שאין אקורד.</p>
  <h3>איך מתרגלים מעבר?</h3>

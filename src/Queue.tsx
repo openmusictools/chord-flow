@@ -192,14 +192,36 @@ async function pump(){
   }
  }catch{running=false;progress='בדיקת מצב המכשיר נכשלה'}finally{processing=false;if(!foreground)hold(false);update()}
 }
-export function Queue({failed,showFailed}:{failed:boolean,showFailed:(v:boolean)=>void}){
+export function QueueSettings(){
+ useQueueRefresh()
+ return <>
+ <label><Switch checked={charging} onChange={e=>{
+  charging=e.target.checked;localStorage.setItem('charging',charging?'yes':'no')
+  if(!charging&&automatic&&nativeQueue)pauseQueue()
+  if(!charging)automatic=false
+  paused=false;localStorage.removeItem('queue-paused')
+  update();void resumeChargingQueue()
+ }}/> הפעלה אוטומטית בחיבור למטען</label>
+ {windows&&<label><Switch checked={preventSleep} onChange={e=>{
+  preventSleep=e.target.checked;localStorage.setItem('flow-awake',preventSleep?'yes':'no')
+  if(held)void background(true,preventSleep)
+  update()
+ }}/> מניעת שינה בזמן עיבוד בלבד</label>}
+ </>
+}
+
+function useQueueRefresh(){
  const [,refresh]=useState(0)
- const [checked,set]=useState<string[]>([])
  useEffect(()=>{
   const change=()=>refresh(n=>n+1)
   window.addEventListener('queue-change',change)
   return ()=>window.removeEventListener('queue-change',change)
  },[])
+}
+
+export function Queue({failed,showFailed}:{failed:boolean,showFailed:(v:boolean)=>void}){
+ useQueueRefresh()
+ const [checked,set]=useState<string[]>([])
  async function add(){
   try{
    await enqueue(await sources('pick',true))
@@ -223,18 +245,6 @@ export function Queue({failed,showFailed}:{failed:boolean,showFailed:(v:boolean)
  <Button disabled={!failures.length} onClick={()=>retry(failures)}>נסה שוב הכול</Button>
  <Button disabled={!selected.length} onClick={()=>retry(selected)}>נסה שוב בחירה</Button></nav>}
  {!failed&&<>
- <label><Switch checked={charging} onChange={e=>{
-  charging=e.target.checked;localStorage.setItem('charging',charging?'yes':'no')
-  if(!charging&&automatic&&nativeQueue)pauseQueue()
-  if(!charging)automatic=false
-  paused=false;localStorage.removeItem('queue-paused')
-  update();void resumeChargingQueue()
- }}/> הפעלה אוטומטית בחיבור למטען</label>
- {windows&&<label><Switch checked={preventSleep} onChange={e=>{
-  preventSleep=e.target.checked;localStorage.setItem('flow-awake',preventSleep?'yes':'no')
-  if(held)void background(true,preventSleep)
-  update()
- }}/> מניעת שינה בזמן עיבוד בלבד</label>}
  <Button className="primary queueAction" disabled={!running&&!entries.some(e=>e.state===pending)}
  onClick={()=>running?pauseQueue():startQueue()}>
  <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
