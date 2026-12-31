@@ -231,9 +231,6 @@ dialog.choices{width:min(92%,420px);height:fit-content;max-height:84vh;overflow:
 .setup2 nav{display:flex;flex-wrap:wrap;gap:6px}
 .score .word2{padding:2px}
 .word2 input{width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:0;border-bottom:1px dashed currentColor;font:inherit;text-align:center}
-.guitar2{display:grid;justify-items:center;gap:6px}
-.guitar2 strong{font:700 32px var(--mono)}
-.guitar2 svg{width:min(100%,230px);text-anchor:middle;direction:ltr;font:600 15px var(--mono)}
 .practice2{min-width:0;grid-template-columns:minmax(0,1fr)}
 .practice2 nav{justify-content:space-between}
 .practice2 .track.score{margin:0;max-height:38vh}
@@ -310,7 +307,6 @@ button.primary,.playbar button:first-child,.track.score .chord[aria-current=true
 @media(max-width:355px),(max-height:540px){.brand img,.nowTitle,.nextChord{display:none}.playbar{gap:4px;padding-inline:5px}.playbar .timeline{height:30px}.track.score .chord{min-height:35px}header button.primary{font-size:12px;padding:6px 8px}.songTitle{padding:6px 10px}}
 .track.score .chord:not([aria-current=true]){color:var(--ink)}
 .grid aside:has(.nowTitle){overflow:hidden}
-.grid aside .guitar2{padding-block:12px}
 main>.playbar .timeline:focus-within{outline-offset:2px}
 .timeline.accents input:focus-visible{opacity:1}
 @media(max-width:550px){.hint{display:flex;align-items:center;gap:4px;padding:7px;font-size:12px}.hint button{padding:5px 9px;flex:none}.options button,.options select{padding:6px 9px}.options{gap:4px}}

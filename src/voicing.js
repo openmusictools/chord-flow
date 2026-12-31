@@ -44,3 +44,13 @@ export function fingering(name,tones){
  }
  return best
 }
+
+// Tonal and the guitar catalogue use different names for the same qualities.
+export function guitarShapes(name, catalogue){
+ const key=canonicalName(name).replace(/^([A-G]#?)(6add9|7#5|Madd9)(?=\/|$)/,
+  (_,root,type)=>root+({'6add9':'69','7#5':'aug7','Madd9':'add9'})[type])
+ const variants=/^[A-G]#?sus4?$/.test(key)?[key.replace(/sus4?$/, 'sus4'),key.replace(/sus4?$/, 'sus')]:[key]
+ const entries=variants.flatMap(k=>catalogue[k]||[])
+ // Equal frets with different fingers are valid alternatives.
+ return [...new Map(entries.map(entry=>[JSON.stringify(entry),entry])).values()]
+}
