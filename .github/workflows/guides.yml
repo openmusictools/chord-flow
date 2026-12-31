@@ -2,8 +2,8 @@ name: Hebrew tutorial narration
 on:
   workflow_dispatch:
   push:
-    branches: [dev/flow-1]
-    paths: ['guides/voice.py', '.github/workflows/guides.yml']
+    branches: [dev/release-2-prep]
+    paths: ['guides/sections.txt', 'guides/voice.py', '.github/workflows/guides.yml']
 permissions:
   contents: read
 jobs:

@@ -4,14 +4,14 @@ for line in Path('guides/sections.txt').read_text().splitlines():
     device,words=line.split('|',1)
     print(device,flush=True)
     if Path(device+'.wav').exists(): continue
-    time_delay=19
+    time_delay=20 if parts or any(Path('.').glob('*.wav')) else 0
     parts=[]
     import re,time
     time.sleep(time_delay)
     for section in [words]:
         cache=Path('/tmp',str(hash(section))+'.pcm')
         if not cache.exists():
-            for attempt in range(5):
+            for attempt in range(1):
                 try:
                     payload={'contents':[{'parts':[{'text':'קרא בעברית ישראלית ברורה וחברותית, בקצב נינוח. אמור רק את הטקסט הבא. '+section}]}],'generationConfig':{'responseModalities':['AUDIO'],'speechConfig':{'voiceConfig':{'prebuiltVoiceConfig':{'voiceName':'Kore'}}}}}
                     request=urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',json.dumps(payload).encode(),{'Content-Type':'application/json','x-goog-api-key':os.environ['GEMINI'].strip()})
@@ -20,8 +20,8 @@ for line in Path('guides/sections.txt').read_text().splitlines():
                     cache.write_bytes(base64.b64decode(audio))
                     break
                 except Exception:
-                    if attempt==4:raise
-                    time.sleep(20*(attempt+1))
+                    raise
+
         parts.append(cache.read_bytes())
     with wave.open(device+'.wav','wb') as f:
         f.setparams((1,2,24000,0,'NONE','NONE'))
