@@ -1,5 +1,6 @@
 import Switch from '@mui/material/Switch'
 import LinearProgress from '@mui/material/LinearProgress'
+import {trackPlayback,previewMeter,mainChords} from './preview.js'
 import {assess} from './music'
 import {Setup,Source,defaults} from './Setup'
 import {preferred,move} from './preference.js'
@@ -105,8 +106,9 @@ function App(){
  const index=pos>=0&&time<rows[pos][1]?pos:-1
  useDisplay(!!rows.length)
  const [held,hold]=useState('')
- const earlyKey=useRef('')
+ const [draftMeter,setDraftMeter]=useState('')
  const [preview,draft]=useState<Segment[]>([])
+ const topChords=React.useMemo(()=>mainChords(preview),[preview])
  const [practiceNote,note]=useState('')
  const [training,train]=useState(false)
  const [prefs,setPrefs]=useState(()=>JSON.parse(localStorage.flowPreferences||'null')||defaults)
@@ -150,7 +152,9 @@ function App(){
  async function load(f?:File,compact=false,retry=false,refresh=false){
   if(!f)return
   if(training&&!window.dispatchEvent(new Event('quiz-exit',{cancelable:true})))return
-  draft([]);note('');hold('');earlyKey.current=''
+  draft([]);note('');setDraftMeter('')
+  if(!retry&&!refresh)hold('')
+  let earlyKey='',received=false
   returnTo.current=''
   let started=false
   job.current?.abort()
@@ -164,6 +168,8 @@ function App(){
    setRaw(null);setMeter(0);warn('');markLimited(false)
    select(f);set([]);seek(0);lock('');train(false)
   }
+  const quick=prefs.quick&&!retry&&!refresh
+  const playback=quick?trackPlayback(player.current,signal):null
   let stage='',cached=false
   function update(text:string){
    if(job.current===controller){stage=text;msg(text)}
@@ -174,7 +180,9 @@ function App(){
    if(absent.length)throw Error('יש לעדכן את הדפדפן או Android System WebView · '+absent.join(', '))
    update('בודק ניתוחים שמורים…')
    const result=await analyze(f,signal,update,rows=>{
-    if(!signal.aborted){if(earlyKey.current&&earlyKey.current!=='—'&&player.current&&!player.current.paused)hold(earlyKey.current)
+    if(!signal.aborted){received=true
+     if(playback)hold(playback.retain(earlyKey))
+     draft([]);note('')
      set(rows);markLimited(compact)}
    },compact,retry?chordKey.current:'',key=>{if(!signal.aborted){
      chordKey.current=key
@@ -188,7 +196,12 @@ function App(){
    error=>{if(!signal.aborted)warn(error)},()=>cached=true,refresh,()=>{
     signal.throwIfAborted()
     if(!started){started=true;foregroundAnalysis(true)}
-   },prefs.quick&&!retry&&!refresh?early=>{if(!signal.aborted){earlyKey.current=estimate(early,0);draft(early)}}:undefined)
+   },quick?(early,rhythm)=>{
+    if(signal.aborted||received||!early.length)return
+    earlyKey=estimate(early,0)
+    draft(early)
+    if(rhythm)setDraftMeter(previewMeter(rhythm))
+   }:undefined)
    if(!signal.aborted){if(nativeFiles&&!nativeQueue&&!cached)void notify('item',(hidden?'Chord Flow':f.name)+' · הניתוח הושלם');msg('');setRaw(result);if(compact)markLimited(true)}
   }catch(e){
    if(job.current!==controller)return
@@ -202,6 +215,7 @@ function App(){
      'Compact: '+compact,stage,String(e)].join('\n'))
    }
   }finally{
+   playback?.stop()
    if(job.current===controller){job.current=null;loading(false);foregroundAnalysis(false)}
   }
  }
@@ -319,7 +333,8 @@ function App(){
  <><div className="songTitle"><h2>{file.name}</h2>{info&&<Button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</Button>}</div>{!training&&<PlayBar raw={raw} {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <Button onClick={()=>saveEdits([])}>ביטול כל תיקוני האקורדים</Button></nav>}<p role="status" aria-busy={busy}>{status}{busy&&<Button onClick={()=>job.current?.abort()}>ביטול ניתוח</Button>}</p>{busy&&<LinearProgress aria-label="ניתוח השיר" sx={{borderRadius:3,mb:2}}/>}
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
- <nav dir="ltr">{Array.from(new Set(preview.map(r=>r[2]))).sort((a,b)=>preview.filter(r=>r[2]===b).length-preview.filter(r=>r[2]===a).length).slice(0,6).map(c=><Button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</Button>)}</nav>
+ {draftMeter&&<small>משקל מהניתוח השמור · <bdi>{draftMeter}</bdi></small>}
+ <nav dir="ltr">{topChords.map(c=><Button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</Button>)}</nav>
  {practiceNote&&(<Lab guitar={guitar} left={prefs.left} chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
  {failure&&<details><summary>פרטים לצורך דיווח על התקלה</summary><pre dir="ltr">{failure}</pre>
  <Button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת פרטי התקלה</Button></details>}
@@ -332,7 +347,7 @@ function App(){
  <nav className="options">{shift!==0&&<>סולם יעד <b dir="ltr">{target}</b></>}
  {song.source?'סולם מקור מתוקן':shift?'סולם מקור (משוער)':'סולם משוער'} <b dir="ltr">{source}</b>
  {!song.source&&analysis.weak&&<small>רמת ביטחון נמוכה</small>}
- {!song.source&&held&&held!==fullKey&&fullKey!=='—'&&<Button onClick={()=>hold('')}>עדכון לסולם מהניתוח המלא · <bdi>{fullKey}</bdi></Button>}
+ {!song.source&&held&&held!==fullKey&&fullKey!=='—'&&<Button onClick={()=>hold('')}>מעבר לסולם שזוהה בניתוח המלא · <bdi>{fullKey}</bdi></Button>}
  {guitar&&!audioShift&&song[instrument]==null&&!automatic&&preferred(source,prefs,true)!==0&&<small>אין סולם מועדף בטווח הקאפו שנבחר. סולם המקור נשמר.</small>}
  <Keys source={source} rows={rows} shift={shift} change={transpose}/>
  <Button onClick={()=>toggle(!simple)} aria-pressed={simple}>{simple?'הצגת אקורדים מלאים':'פישוט אקורדים'}</Button>

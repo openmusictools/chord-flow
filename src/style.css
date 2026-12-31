@@ -404,3 +404,12 @@ main details[open]>summary:before{transform:rotate(-90deg)}
 }
 .answers2 .hit:before{content:'✓';font-size:.8em}
 @media(prefers-reduced-motion:reduce){.MuiTouchRipple-root{display:none!important}}
+
+/* Keep the gradient translucent so the base colour can interpolate. */
+body,body.light{background-color:var(--bg)}
+@media(prefers-reduced-motion:no-preference){
+ body,main :is(section,aside,dialog,.brand strong,.brand small,.MuiListItemButton-root,.preferences h3,.songTitle,.playbar,.home,.drop,.hint,.draft2){
+  transition:background-color .22s ease,color .18s ease,border-color .18s ease,box-shadow .22s ease
+ }
+ .draft2{animation:flowIn .2s ease-out}
+}

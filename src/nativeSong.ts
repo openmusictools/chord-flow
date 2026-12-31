@@ -7,9 +7,13 @@ import type {Segment} from './music'
 // listeners are only observers. No browser event is needed to finish a song.
 export async function nativeSong(file:File&{source:Source,digest:string},signal:AbortSignal,
  msg:(s:string)=>void,show:(rows:Segment[])=>void,remember:(key:string)=>void,
- storage:(s:string)=>void,refresh:boolean,beforeWork:()=>void,preview?:(rows:Segment[])=>void){
+ storage:(s:string)=>void,refresh:boolean,beforeWork:()=>void,preview?:(rows:Segment[],rhythm?:any)=>void){
  const {source,digest:hash}=file
- const cached=await savedSong(hash).catch(()=>null)
+ let prior
+ const cached=await savedSong(hash,(hasChords,raw)=>{
+  if(hasChords)preview=undefined
+  prior=raw
+ }).catch(()=>null)
  signal.throwIfAborted()
  const key=version+':'+hash
  if(cached&&!refresh){
@@ -39,7 +43,7 @@ export async function nativeSong(file:File&{source:Source,digest:string},signal:
     const item=status.singleJobs[0]
     if(item?.hash!==hash)throw Error('הקובץ הוחלף')
     if(!displayed&&preview&&status.quick?.hash===hash){
-     preview(predict(status.quick.frames) as Segment[])
+     preview(predict(status.quick.frames) as Segment[],prior)
      preview=undefined
     }
     const complete=!status.singleActive

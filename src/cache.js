@@ -39,7 +39,7 @@ export async function lookup(bytes, analyze, engine=version,signal,refresh=false
   const digest=typeof bytes==='string'&&/^[0-9a-f]{64}$/.test(bytes)?bytes:
     Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
   const key=engine+':'+digest
-  const r=await cachedResult(key,analyze,valid,signal,refresh)
+  const r=await cachedResult(key,()=>analyze(digest),valid,signal,refresh)
   return {...r,chords:r.value}
 }
 export function lookupRhythm(chordKey,analyze,signal,compact=false,refresh=false){
@@ -197,12 +197,23 @@ export async function acceptNightResult(digest,source,value){
  await associate(version+':'+digest,{name:source.name,source})
 }
 
-export async function savedSong(digest){
+// Read only an existing, matching analysis. Never start a rhythm job for a preview.
+export async function savedRhythm(digest,compact=false){
+ const engine=compact?rhythmVersion+'-window-400-80':rhythmVersion
+ return database(async db=>{
+  const raw=unpack(await read(db,engine+':'+digest))
+  return validRhythm(raw)?raw:null
+ })
+}
+
+export async function savedSong(digest,partial=undefined){
  const key=version+':'+digest
  return database(async db=>{
   const rows=unpack(await read(db,key))
   const raw=unpack(await read(db,rhythmVersion+':'+digest))
-  return valid(rows)&&validRhythm(raw)?{rows,raw,key}:null
+  if(valid(rows)&&validRhythm(raw))return {rows,raw,key}
+  if(partial)partial(valid(rows),validRhythm(raw)?raw:null)
+  return null
  })
 }
 

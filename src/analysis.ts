@@ -1,7 +1,7 @@
 import {chroma,predict} from './quick.js'
 import {nativeSong} from './nativeSong'
 import {nativeQueue,readSource,type Source} from './platform'
-import {lookup,lookupRhythm,associate} from './cache.js'
+import {lookup,lookupRhythm,associate,savedRhythm} from './cache.js'
 import type {Segment} from './music'
 
 const stages:Record<string,string>={
@@ -81,7 +81,7 @@ function decode(bytes:ArrayBuffer,signal:AbortSignal){
 }
 
 export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,show:(rows:Segment[])=>void,
- compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{},fromCache=()=>{},refresh=false,beforeWork=()=>{},preview?:(rows:Segment[])=>void){
+ compact=false,retryKey='',remember=(key:string)=>{},storage=(error:string)=>{},fromCache=()=>{},refresh=false,beforeWork=()=>{},preview?:(rows:Segment[],rhythm?:any)=>void){
  const sourceFile=file as File&{source:Source,digest:string}
  if(nativeQueue&&sourceFile.source&&!compact)return nativeSong(sourceFile,signal,msg,show,remember,storage,refresh,beforeWork,preview)
  if(nativeQueue&&sourceFile.source&&compact&&!file.size)file=await readSource(sourceFile.source,false)
@@ -92,11 +92,18 @@ export async function analyze(file:File,signal:AbortSignal,msg:(s:string)=>void,
   const digest=(file as File&{digest?:string}).digest
   const bytes=typeof digest==='string'&&/^[0-9a-f]{64}$/.test(digest)?digest:await file.arrayBuffer()
   signal.throwIfAborted()
-  const result=await lookup(bytes,async()=>{
+  const result=await lookup(bytes,async(digest:string)=>{
    beforeWork()
+   const prior=preview?savedRhythm(digest,compact).catch(()=>null):null
    msg('מכין את השיר לניתוח…')
    const pcm=await decode(typeof bytes==='string'?await file.arrayBuffer():bytes,signal)
-   if(preview)preview(predict(chroma(pcm)) as Segment[])
+   if(preview){
+    signal.throwIfAborted()
+    const early=predict(chroma(pcm)) as Segment[]
+    preview(early)
+    // Do not delay inference for storage. A late response cannot replace the full result.
+    prior?.then(raw=>{if(raw&&!signal.aborted)preview(early,raw)})
+   }
    const duration=pcm.length/22050
    msg('מתחיל לזהות אקורדים…')
    const data=await run('./worker.js',pcm,signal,compact,s=>msg('אקורדים · '+s))
