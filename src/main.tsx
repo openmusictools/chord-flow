@@ -1,7 +1,5 @@
 import LinearProgress from '@mui/material/LinearProgress'
 import {assess} from './music'
-import {Keyboard} from './Keyboard'
-import {Guitar} from './Guitar'
 import {Setup,Source,defaults} from './Setup'
 import {preferred,move} from './preference.js'
 import {Training} from './Training'
@@ -29,7 +27,7 @@ import {themes} from './material'
 import {Transport} from './Transport'
 import {Details} from './Details'
 
-function PianoLab({chord,full,light,sol,left}:{left?:boolean,chord:string,full:boolean,light:boolean,sol:boolean}){
+function Lab({chord,full,light,sol,left,guitar}:{guitar?:boolean,left?:boolean,chord:string,full:boolean,light:boolean,sol:boolean}){
  const initial=useRef(chord)
  const frame=useRef<HTMLIFrameElement>(null)
  function sync(){
@@ -50,14 +48,18 @@ function PianoLab({chord,full,light,sol,left}:{left?:boolean,chord:string,full:b
  w.document.querySelectorAll<HTMLElement>('header,footer,section[aria-labelledby=h-pick]').forEach(el=>el.hidden=true)
  w.document.querySelector('main')!.style.display='block'
  w.history.replaceState(null,'','?c='+encodeURIComponent(chord)+'&sol='+(sol?1:0))
+ const label=doc.getElementById('chord-name')
+ if(label){
+   label.dataset.instrument=guitar?'guitar':'keys'
+   label.dataset.left=String(!!left)
+   doc.dispatchEvent(new Event('flow-instrument'))
+ }
  w.dispatchEvent(new PopStateEvent('popstate'))
  }
- useEffect(sync,[chord,light,sol,left])
+ useEffect(sync,[chord,light,sol,left,guitar])
  return <iframe ref={frame} title="מילון אקורדים" src={"./lab/index.html?c="+encodeURIComponent(initial.current)+'&sol='+(sol?1:0)+'&full='+(full?1:0)} onLoad={sync}/>
 }
-function Lab(props:any){
- return !props.full&&props.chord.includes('/')?<Keyboard name={props.chord}/>:<PianoLab {...props}/>
-}
+
 function App(){
  const [sol,change]=useState(localStorage.getItem('notation')==='sol')
  useEffect(()=>{localStorage.setItem('notation',sol?'sol':'abc')},[sol])
@@ -317,7 +319,7 @@ function App(){
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
  <nav dir="ltr">{Array.from(new Set(preview.map(r=>r[2]))).sort((a,b)=>preview.filter(r=>r[2]===b).length-preview.filter(r=>r[2]===a).length).slice(0,6).map(c=><button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</button>)}</nav>
- {practiceNote&&(guitar?<Guitar left={prefs.left} key={practiceNote} name={practiceNote}/>:<Lab chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
+ {practiceNote&&(<Lab guitar={guitar} left={prefs.left} chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
  {failure&&<details><summary>פרטי התקלה</summary><pre dir="ltr">{failure}</pre>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(failure);alert('הדוח הועתק')}catch{prompt('העתקת דוח',failure)}}}>העתקת דוח אבחון</button></details>}
  {storage&&<details><summary>הניתוח זמין · בעיה במטמון המקומי</summary><pre>{storage}</pre></details>}
@@ -349,7 +351,7 @@ function App(){
  <p className="accuracy">ייתכנו טעויות בזיהוי האקורדים ובזמני המעבר.</p></section>
  <aside>{!collapsed&&<div className="nowTitle">{pin?'אקורד נעוץ':'האקורד המתנגן'}</div>}<nav>{!collapsed&&<button onClick={()=>lock(pin?'':current)}>{pin?'חזרה למעקב':'נעיצת אקורד'}</button>}
  <button onClick={()=>{lock('');collapse(!collapsed)}}>{collapsed?'הצג אקורד מתנגן':'הסתר אקורד מתנגן'}</button></nav>
- {!collapsed&&(pin||current)!=='—'&&(guitar?<Guitar left={prefs.left} key={pin||current} name={pin||current}/>:<Lab sol={sol} light={light} chord={pin||current} full={false}/>)}{!collapsed&&!pin&&index>=0&&index+1<rows.length&&<div className="nextChord">האקורד הבא <bdi>{display(index+1)}</bdi></div>}</aside></div>}</>}
+ {!collapsed&&(pin||current)!=='—'&&(<Lab guitar={guitar} left={prefs.left} sol={sol} light={light} chord={pin||current} full={false}/>)}{!collapsed&&!pin&&index>=0&&index+1<rows.length&&<div className="nextChord">האקורד הבא <bdi>{display(index+1)}</bdi></div>}</aside></div>}</>}
  {!training&&!!rows.length&&<Transport {...{player,rows,index,seek:sync}}/>}
  <audio hidden ref={audio}/>
  {full&&<dialog open><button onClick={closeDictionary}>סגירה ×</button><Lab left={prefs.left} sol={sol} light={light} chord="" full/></dialog>}

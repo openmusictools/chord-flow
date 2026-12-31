@@ -16,3 +16,8 @@
 .embedded .notes-row{margin:10px 0;padding:5px}
 .embedded .piano-box{padding:0}
 .embedded .piano-wrap{height:118px}
+.embedded .card:has(#guitar-diagram:not([hidden])) :is(.notes-row,.chord-type-lbl){display:none}
+.embedded .card:has(#guitar-diagram:not([hidden])) .chord-hero{padding:2px}
+.embedded .guitar2{padding:0;gap:4px}
+.embedded .guitar2 svg{max-height:160px}
+.embedded .guitar2 button{padding:5px 14px}

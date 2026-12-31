@@ -2,8 +2,12 @@
 from pathlib import Path
 import re, json, hashlib, subprocess, concurrent.futures, sys, shutil
 lv,lab=map(Path,sys.argv[1:])
-for folder,ref in [(lv,'91f77c5f829cf5839b7a28af84728153eebd7a53'),(lab,'3deeb8df67f8ab360f94d53554881b7986536530')]:
+for folder,ref in [(lv,'91f77c5f829cf5839b7a28af84728153eebd7a53'),(lab,'cb89a1151d3e9543e7ab1df9fc9389d546b44de7')]:
     assert subprocess.check_output(['git','-C',folder,'rev-parse','HEAD']).decode().strip()==ref
+# Keep the printable diagrams in sync with the pinned interactive dictionary.
+for name in ['voicing.js', 'shapes.json']:
+    if (lab/'src'/name).read_bytes() != (Path('src')/name).read_bytes():
+        raise ValueError(f'Chord Lab diagram mismatch: {name}')
 out=Path('public/lv')
 (out/'dsp').mkdir(exist_ok=True,parents=True)
 for path in [*lv.glob('js/*.js'),lv/'LICENSE',lv/'js/THIRD_PARTY_NOTICES.md',lv/'js/COPYING.LESSER',lv/'js/LICENSE.soxr']:

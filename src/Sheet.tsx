@@ -4,7 +4,7 @@ import {beatCells,linesOf,measures} from './rhythm.js'
 import {meterText} from './meter.js'
 import {label} from './music'
 import {saveText,sendSheet} from './platform'
-import {voicing,pitches} from './voicing.js'
+import {canonicalName,voicing,pitches} from './voicing.js'
 import shapes from './shapes.json'
 
 // All streams are ASCII so PDF byte offsets survive the existing UTF-8 save bridges.
@@ -78,7 +78,7 @@ async function sheet({left,file,grid,rows,shift,annotations,source,simple,guitar
   if(index>=0)diagrams.slice(index*30,index*30+30).forEach((name,i)=>{
    const x=166+i%5*225,y=230+Math.floor(i/5)*240
    ctx.fillStyle='#19194b';ctx.font='bold 25px sans-serif';ctx.fillText(name,x,y)
-   const frets=shapes[name]?.[0]?.[0],tones=voicing(name)
+   const frets=shapes[canonicalName(name)]?.[0]?.[0],tones=voicing(name)
    ctx.font='19px sans-serif'
    if(guitar&&frets){
     const start=Math.max(...frets)<=5?1:Math.min(...frets.filter(n=>n>0))
