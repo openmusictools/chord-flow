@@ -1,3 +1,4 @@
+import TextField from '@mui/material/TextField'
 import Checkbox from '@mui/material/Checkbox'
 import ListItemButton from '@mui/material/ListItemButton'
 import IconButton from '@mui/material/IconButton'
@@ -31,15 +32,15 @@ function Saved({open,manage}:{open:(f:File)=>void,manage:()=>Promise<void>}){
  <Tip id="saved">חפשו שיר שכבר פתחתם. אם קובץ השמע עבר למקום אחר, פתחו אותו שוב מהמכשיר.</Tip>
  <label><Checkbox checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>
  <nav><Button onClick={download}>ייצוא ללא נתיבים</Button>
- <label className="import">ייבוא<input type="file" accept=".json" onChange={async e=>{
+ <Button component="label" variant="outlined">ייבוא<input hidden type="file" accept=".json" onChange={async e=>{
   const file=e.target.files?.[0];e.target.value=''
   if(!file)return
   try{if(file.size>32e6)throw Error();await importLibrary(JSON.parse(await file.text()));warn('הייבוא הושלם');await refresh()}
   catch{warn('הייבוא נכשל. יש לבחור קובץ ניתוחים תקין עד 32MB')}
- }}/></label>
+ }}/></Button>
  <Button onClick={async()=>{await manage();await refresh()}}>ניקוי מטמון</Button></nav>
  <p>{error||(!list.length?'עדיין אין ניתוחים שמורים':'בחרו שיר לפתיחה. קובצי השמע אינם כלולים בייצוא.')}</p>
- {list.length>0&&<input className="search" type="search" placeholder="חיפוש לפי שם השיר" aria-label="חיפוש לפי שם השיר" value={query} onChange={e=>search(e.target.value)}/>}
+ {list.length>0&&<TextField fullWidth size="small" margin="normal" type="search" label="חיפוש לפי שם השיר" value={query} onChange={e=>search(e.target.value)}/>}
  {query&&!list.some(x=>x.name.toLowerCase().includes(query.trim().toLowerCase()))&&<p>לא נמצאו שירים בשם הזה</p>}
  {list.filter(x=>x.name.toLowerCase().includes(query.trim().toLowerCase())).map(({digest,name,paths})=><Button key={digest} onClick={async()=>{
   for(const path of paths){
@@ -63,6 +64,11 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  function present(page:string,fromPlayer=false,settingsLink=false){
   viaSettings.current=settingsLink
   if(page==='הגדרות נגינה')page='הגדרות'
+  const drawer=d.current
+  if(drawer?.open&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const x=page?14:-14
+   drawer.animate([{opacity:.82,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],{duration:165,easing:'ease-out'})
+  }
   direct.current=fromPlayer
   set(page)
   if(!d.current?.open)d.current?.showModal()

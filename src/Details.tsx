@@ -1,5 +1,5 @@
 import Slider from "@mui/material/Slider"
-import NativeSelect from '@mui/material/NativeSelect'
+import {Choice,Option} from './Choice'
 import Checkbox from '@mui/material/Checkbox'
 import Button from '@mui/material/Button'
 import {high} from './quiz.js'
@@ -72,7 +72,7 @@ export function Details({left,digest,source,guitar,audioShift,annotations,file,t
  {grid.runs.map(r=><Button key={r.time} onClick={()=>player.current.currentTime=r.time}>{r.time.toFixed(1)}s · {meterText(r)}</Button>)}</details>}
  {grid?.bars.length>0&&<Sheet left={left} {...{file,grid,rows,shift,annotations,source,simple,guitar,audioShift}}/>}
  {format==='json'&&high(digest)!=null&&<label><Checkbox checked={scores} onChange={e=>include(e.target.checked)}/> לכלול שיאי מבחן בייצוא</label>}
- <nav><NativeSelect disableUnderline inputProps={{'aria-label':'פורמט ייצוא'}} value={format} onChange={e=>choose(e.target.value)}>{['json','csv','txt','lab'].map(f=><option key={f} value={f}>{f.toUpperCase()}</option>)}</NativeSelect>
+ <nav><Choice inputProps={{'aria-label':'פורמט ייצוא'}} value={format} onChange={e=>choose(String(e.target.value))}>{['json','csv','txt','lab'].map(f=><Option key={f} value={f}>{f.toUpperCase()}</Option>)}</Choice>
  <Button className="primary" onClick={save}>ייצוא</Button></nav>
  {raw&&!raw.accents&&!busy&&<Button onClick={refresh}>ניתוח מחדש לזיהוי חלוקת הפעימות</Button>}
  <details><summary>משך האקורדים והיפוכים</summary>

@@ -1,4 +1,4 @@
-import NativeSelect from '@mui/material/NativeSelect'
+import {Choice,Option} from './Choice'
 import Button from '@mui/material/Button'
 import {owner} from './quiz.js'
 import {Choices} from './ChordPicker'
@@ -14,6 +14,21 @@ type Props={quiz?:{start:number,end:number,until:number},target:string,words:any
  rows:Segment[], index:number, shift:number, simple:boolean,
  time:number, jump:(t:number)=>void, override:number, setMeter:(meter:number)=>void
 }
+function tap(node:HTMLButtonElement,event?:React.PointerEvent){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const rect=node.getBoundingClientRect()
+ const x=event?(event.clientX-rect.left)/rect.width:.5
+ const y=event?(event.clientY-rect.top)/rect.height:.5
+ node.style.setProperty('--tap-x',100*x+'%')
+ node.style.setProperty('--tap-y',100*y+'%')
+ node.classList.remove('tapped')
+ void node.offsetWidth
+ node.classList.add('tapped')
+ const clear=()=>node.classList.remove('tapped')
+ node.onanimationend=clear
+ node.onanimationcancel=clear
+}
+
 export default function Rhythm({quiz,target,words,write,grid,time,jump,override,setMeter,rows,index,shift,simple,player,edit,degrees}:Props){
  const [selected,select]=React.useState<{a:number,b:number,c:string,start:number,end:number,count:number}>()
  const timer=useRef(0),pressed=useRef(false)
@@ -96,11 +111,11 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
  return <>
  {grid&&!quiz&&<div className="rhythm">{grid.bpm?<nav aria-label="קצב ומשקל">
   <b dir="ltr">≈ {grid.bpm} BPM</b>
-  <NativeSelect disableUnderline inputProps={{'aria-label':'משקל'}} value={override} onChange={e=>setMeter(Number(e.target.value))}>
-   <option value="0">{override?'משקל אוטומטי':(signature.denominator?'משקל משוער ':'')+meterText(signature)}</option>
-   {[2,3,4,5,7].map(n=><option key={n} value={n}>{n}/4</option>)}
-   {[6,9,12].map(n=><option key={n} value={n}>{n}/8</option>)}
-  </NativeSelect>
+  <Choice inputProps={{'aria-label':'משקל'}} value={override} onChange={e=>setMeter(Number(e.target.value))}>
+   <Option value="0">{override?'משקל אוטומטי':(signature.denominator?'משקל משוער ':'')+meterText(signature)}</Option>
+   {[2,3,4,5,7].map(n=><Option key={n} value={n}>{n}/4</Option>)}
+   {[6,9,12].map(n=><Option key={n} value={n}>{n}/8</Option>)}
+  </Choice>
   {!!override&&<Button onClick={()=>setMeter(0)}>איפוס</Button>}
  {signature.denominator===8&&<small>{signature.meter} פעימות בתיבה · 3 שמיניות בפעימה</small>}
  </nav>:<span>לא זוהו מספיק פעימות להערכת הקצב</span>}</div>}
@@ -117,12 +132,21 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
    <button className={span?"chord asking":"chord"} aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b&&(!quiz||time>=quiz.start&&time<quiz.end)} onPointerDown={e=>{
      if(quiz)return
      cancel();pressed.current=false
-     if(e.button===0)timer.current=window.setTimeout(()=>choose(cell),520)
+     if(e.button===0){
+      tap(e.currentTarget,e)
+      timer.current=window.setTimeout(()=>choose(cell),520)
+     }
     }}
     onPointerUp={cancel} onPointerLeave={cancel} onPointerCancel={cancel}
     onContextMenu={e=>{e.preventDefault();choose(cell)}}
     onKeyDown={e=>{if(e.key==='F2'){e.preventDefault();choose(cell)}}}
-    onClick={e=>{if(!quiz&&(!pressed.current||e.detail===0))jump(cell.a);pressed.current=false}}>
+    onClick={e=>{
+     if(!quiz&&(!pressed.current||e.detail===0)){
+      if(e.detail===0)tap(e.currentTarget)
+      jump(cell.a)
+     }
+     pressed.current=false
+    }}>
    {span&&<i className="questionBand" aria-hidden style={{left:span.left+"%",width:span.width+"%"}}/>}
    {!repeat&&cell.number&&<small>{cell.number}</small>}
    <span style={{fontSize:repeat?20:Math.min(22,Math.max(9,width/line.length/Math.max(3,cell.name.replace(/[\u2067\u2069]/g,'').length)*1.23))}}>{repeat?'/':cell.name}</span>

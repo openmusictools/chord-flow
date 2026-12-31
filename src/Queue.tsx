@@ -259,7 +259,7 @@ export function Queue({failed,showFailed}:{failed:boolean,showFailed:(v:boolean)
   if(active&&selected.includes(active))controller?.abort()
   entries=entries.filter(e=>!selected.includes(e));set([]);update()
  }}>מחק מהתור</Button></nav>}
- <table className="data"><tbody>{visible.map((e,i)=><tr key={e.path}>
+ <table className="data"><tbody>{visible.map((e,i)=><tr className="queueEntry" key={e.path}>
   <td><label><Checkbox checked={checked.includes(e.path)} onChange={ev=>set(ev.target.checked?[...checked,e.path]:checked.filter(p=>p!==e.path))}/><bdi>{e.name}</bdi></label>
   <small> · {active===e?'מנתח':e.state}</small>
   {!failed&&i>0&&!(nativeQueue&&running)&&<Button onClick={()=>{entries.splice(entries.indexOf(e),1);entries.unshift(e);update()}}>לראש התור</Button>}</td>

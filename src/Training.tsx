@@ -1,5 +1,5 @@
 import {Finish} from './Finish'
-import NativeSelect from '@mui/material/NativeSelect'
+import {Choice,Option} from './Choice'
 import LinearProgress from '@mui/material/LinearProgress'
 import Switch from '@mui/material/Switch'
 import Button from '@mui/material/Button'
@@ -74,7 +74,7 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
   return ()=>{ctrl.abort();p.pause()}
  },[])
  useEffect(()=>{
-  function back(e){if(e.defaultPrevented||document.querySelector('dialog[open]'))return;e.preventDefault();leave()}
+  function back(e){if(e.defaultPrevented||document.querySelector('dialog[open],[role=listbox]'))return;e.preventDefault();leave()}
   window.addEventListener('flow-back',back,true)
   window.addEventListener('quiz-exit',leave)
   return ()=>{window.removeEventListener('flow-back',back,true);window.removeEventListener('quiz-exit',leave)}
@@ -135,7 +135,7 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
  <p>{stats.current.hits} מתוך {stats.current.count} נכונות בניסיון הראשון</p>
  {best!=null&&<p>{score>best?'שיא קודם':'שיא אישי'} · {percent(best)}</p>}</>}</div>
  :!row?<><p>{best==null?'עדיין אין שיא לשיר הזה':'השיא לשיר הזה · '+percent(best)}</p>
- <label>סולם לתשובות בלבד <NativeSelect disableUnderline value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{move(source,i)}</option>)}</NativeSelect></label>
+ <label>סולם לתשובות בלבד <Choice inputProps={{'aria-label':'סולם לתשובות בלבד'}} value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><Option key={i} value={i}>{move(source,i)}</Option>)}</Choice></label>
  <Button variant="contained" className="primary" disabled={!list||!questions.length} onClick={()=>{p.currentTime=0;setQ(0);play()}}>{!questions.length?'אין אקורדים לאימון':list?'התחלת אימון':'מכין אפשרויות…'}</Button></>:<>
  <label>שאלה {q+1} מתוך {questions.length} <LinearProgress aria-label="התקדמות באימון" variant="determinate" value={100*(q+Number(solved))/questions.length} sx={{height:7,borderRadius:6,mt:1}}/></label>
  <Rhythm {...{rows,grid,player,degrees,override}} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}

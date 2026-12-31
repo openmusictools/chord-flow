@@ -1,5 +1,5 @@
 import Slider from '@mui/material/Slider'
-import NativeSelect from '@mui/material/NativeSelect'
+import {Choice,Option} from './Choice'
 import React from 'react'
 import Switch from '@mui/material/Switch'
 import Button from '@mui/material/Button'
@@ -30,7 +30,7 @@ export function Setup({prefs:p,update,first,display,playback,analysis}:{display?
 export function Source({source,save,manual}:any){
  const i=keys.indexOf(source)
  return <details><summary>תיקון סולם המקור</summary><p>התיקון משנה את זיהוי הסולם והדרגות בלבד. להעברת האקורדים או השמע עברו ל<Button onClick={()=>document.querySelector<HTMLDialogElement>('.keyButtons dialog')?.showModal()}>טרנספוזיציה</Button></p>
- <NativeSelect disableUnderline inputProps={{'aria-label':'סולם מקור'}} value={source} onChange={e=>save(e.target.value)}>{keys.map(k=><option key={k}>{k}</option>)}</NativeSelect>
+ <Choice inputProps={{'aria-label':'סולם מקור'}} value={source} onChange={e=>save(String(e.target.value))}>{keys.map(k=><Option key={k} value={k}>{k}</Option>)}</Choice>
  {i>=0&&<Button onClick={()=>save(notes[(i+(i<12?9:3))%12]+(i<12?'m':''))}>סולם יחסי</Button>}
  {manual&&<Button onClick={()=>save('')}>חזרה לזיהוי אוטומטי</Button>}</details>
 }

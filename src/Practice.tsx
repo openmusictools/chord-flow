@@ -45,7 +45,7 @@ export function Keys({source,rows,shift,change}:{source:string,rows:Segment[],sh
  return <div className="keyButtons" dir="ltr">
   <ButtonGroup size="small" aria-label="טרנספוזיציה">
    <Button aria-label="הורדה בחצי טון" onClick={()=>change(shift===-6?5:shift-1)}>−</Button>
-   <Tooltip title="בחירת סולם יעד" describeChild><Button aria-label="בחירת סולם יעד" onClick={()=>ref.current?.showModal()}>{shift}</Button></Tooltip>
+   <Tooltip title="בחירת סולם יעד" describeChild><Button aria-label="בחירת סולם יעד" onClick={()=>ref.current?.showModal()}><span className="shiftValue" key={shift}>{shift}</span></Button></Tooltip>
    <Button aria-label="העלאה בחצי טון" onClick={()=>change(shift===6?-5:shift+1)}>+</Button>
   </ButtonGroup>
   <dialog dir="rtl" className="choices" ref={ref}>
