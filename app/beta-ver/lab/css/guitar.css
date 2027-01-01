@@ -1,0 +1,106 @@
+:root{--bg:#f5f4fc;--cream:#272340;--gold:#6049d8;--gold-hi:#5036c0;--border:#e9e6f2;--muted:#675f80;--rs:16px;--r:26px}
+body{background:radial-gradient(ellipse at right top,#5ee1c322,transparent 45%),var(--bg)}
+.app{max-width:1130px}
+header{border:0;padding-bottom:0;flex-wrap:wrap}
+.logo h1{font:800 25px Arial;letter-spacing:-1px}
+.logo-icon{color:white;background:#624adb;border:0;border-radius:14px}
+.card{min-width:0;border-radius:26px;box-shadow:0 5px 18px #32246208}
+.card-hdr{background:var(--card);padding:16px 20px}
+.card-hdr .dot{box-shadow:0 0 0 4px #18b69d22}
+.card-hdr h2{font-size:17px;color:var(--cream)}
+.sec-lbl,.info-lbl{font-size:14px}
+.sel-btn,.txt-input,.go-btn,.close-btn,.ghost-btn{border-radius:20px;min-height:40px}
+.sel-btn{font-weight:600;background:var(--card);color:var(--cream)}
+.sel-btn.on,.go-btn,.close-btn{background:#624adb;color:white}
+.chord-hero{background:linear-gradient(108deg,#8762ff0a,#ad94ff1a);padding:17px 8px}
+.chord-name{font:750 clamp(36px,6vw,66px) Arial;letter-spacing:-1px;-webkit-text-fill-color:var(--gold);overflow-wrap:anywhere}
+.chord-name,.guitar2 svg{direction:ltr}
+.notes-row{margin:16px;border-radius:18px}
+.note-chip{border-radius:12px}
+.info-sections{border-top:1px solid var(--border)}
+.instruments{display:flex;justify-content:center;gap:10px;align-items:center;flex-wrap:wrap;padding:4px 8px}
+.guitar2 button{padding:8px 22px;border-radius:28px;font-weight:650;cursor:pointer;border:none}
+.instruments [aria-pressed=true],.guitar2 button{color:white;background:#6048d9}
+#hand{font-size:14px;cursor:pointer}
+#left-guitar{accent-color:var(--gold)}
+.guitar2{display:grid;justify-items:center;gap:10px;text-align:center;padding:10px 8px 20px}
+.guitar2 strong,.embedded .instruments,.embedded .bass-picker,[hidden]{display:none!important}
+.guitar2 svg{width:min(100%,240px);text-anchor:middle;direction:ltr;font:600 15px monospace}
+#licenses{padding:20px;max-height:82dvh;overflow:auto;width:min(94vw,620px)}
+#licenses summary{padding:14px;cursor:pointer;border-bottom:1px solid var(--border)}
+#licenses pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace}
+#license-close{margin-top:14px}
+footer{justify-content:center}
+@media(max-width:560px){body{padding:12px 9px}header{margin-bottom:12px;gap:10px}.card-body{gap:12px;padding:14px}.card-hdr{padding:11px 15px}.sel-btn{min-height:37px}.hdr-actions{gap:5px}.hdr-actions .pill-btn{font-size:12px;padding-inline:9px}.app main{gap:12px}.instruments button{padding:8px 15px}}
+.instruments .MuiToggleButtonGroup-root{direction:ltr}
+.instruments .MuiFormControlLabel-root{margin:0}
+.instruments .MuiSwitch-root{direction:ltr}
+.btn-row .MuiButton-root{min-width:38px;padding:6px 11px;color:var(--cream);border-color:var(--border-hi);font-size:14px}
+.btn-row .MuiButton-root.on{color:white;background:#6049d8}
+.btn-row .MuiButton-root:focus-visible{outline:3px solid #159d8b}
+
+.bass-picker{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px}
+.bass-picker>*{border:1px solid currentColor;background:transparent;color:inherit;font:inherit;border-radius:20px;padding:6px 16px;cursor:pointer}
+.pk.hl.bass{background:#00796b!important;color:white!important}
+.embedded .guitar2 svg{max-height:185px}
+body :is(.ghost-btn,.pill-btn,.link-btn,.bass-picker button,.download-btn,#bass-options,.close-btn){background:var(--gold-glow);color:var(--gold);border:1px solid transparent;text-decoration:none}
+body :is(.ghost-btn,.link-btn,.pill-btn,.bass-picker button,.download-btn,.close-btn):hover{border-color:var(--gold)}
+body .go-btn,body #bass-toggle[aria-expanded=true],body .pill-btn[aria-pressed=true]{background:#6049d8;color:white}
+body #bass-options{border-color:var(--border-hi);background:var(--card);color:var(--cream)}
+body :is(.txt-input,textarea,dialog input:not([type=radio]),dialog select){border:1px solid var(--border-hi);border-radius:15px;background:var(--card);color:var(--cream);padding:11px;min-width:0}
+body .star{border-radius:50%;padding:6px}
+body .star[aria-checked=true]{background:var(--gold-glow)}
+body .btn-row .MuiButton-root{border-radius:14px;min-height:39px}
+body .btn-row .MuiButton-root.on{box-shadow:0 3px 9px #624adb33}
+body .instruments{padding:10px 0}
+body .instruments .MuiToggleButtonGroup-root{background:var(--gold-glow);padding:4px;border-radius:24px}
+body .instruments .MuiToggleButton-root{border:0;border-radius:22px!important;padding:7px 22px}
+body #copy-link{font-size:14px}
+body .card-hdr{gap:6px;flex-wrap:wrap}
+body .guitar2 .MuiButton-root{border-radius:22px}
+@media(max-width:390px){body .hdr-actions{flex-wrap:wrap;gap:4px}body .card-hdr{padding:9px}body .btn-row .MuiButton-root{padding:5px 9px}}
+.bass-picker{align-items:center}
+body #bass-options{display:grid;flex:1 0 100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:8px}
+body #bass-options button{border:0;border-radius:12px;min-width:0;padding:7px 0;background:var(--gold-glow);color:var(--cream);cursor:pointer}
+body #bass-options button:first-child{grid-column:span 2}
+body #bass-options [aria-pressed=true]{background:#6049d8;color:white}
+body :is(.txt-input,textarea):focus{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-glow)}
+body details>summary{cursor:pointer;background:var(--gold-glow);padding:12px;border-radius:14px;margin:4px 0}
+@media(prefers-reduced-motion:no-preference){
+ button.ink{position:relative;overflow:hidden}
+ button.ink::after{content:'';position:absolute;pointer-events:none;top:var(--press-y);left:var(--press-x);width:230%;aspect-ratio:1;background:currentColor;border-radius:50%;animation:labInk .38s ease-out both}
+ @keyframes labInk{from{transform:translate(-50%,-50%) scale(.02);opacity:.23}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+ body dialog[open],#bass-options:not([hidden]),.piano-box:not([hidden]),#guitar-diagram:not([hidden]){animation:labEnter .18s ease-out}
+ @keyframes labEnter{from{opacity:.35;transform:translateY(5px)}}
+}
+@media(prefers-reduced-motion:reduce){.MuiTouchRipple-root{display:none!important}body button:active{transform:none!important}}
+#notes-row{direction:ltr;flex-flow:row nowrap;justify-content:flex-start;overflow-x:auto;padding:8px;gap:4px}
+#notes-row .note-chip{flex:none;min-width:32px;padding:4px 6px}
+#notes-row .note-chip:first-child{margin-left:auto}
+#notes-row .note-chip:last-child{margin-right:auto}
+#notes-row .note-chip i{white-space:nowrap}
+@media(max-width:420px){
+ #notes-row{margin-inline:6px;gap:3px;padding:6px}
+ #notes-row .note-chip{min-width:26px;padding-inline:3px}
+ #notes-row .note-sep{display:none}
+}
+.night{--bg:#14162a;--card:#20233b;--border:#393e5a;--border-hi:#59587d;--gold:#c2b6ff;--gold-hi:#dbd3ff;--cream:#f3f3ff;--muted:#b8c1de;--gold-glow:#373259;--gold-dim:#7164ad;color-scheme:dark}
+.night body{background-image:none}
+.night :is(.pill-btn,.sel-btn,.txt-input,.note-chip,.card-hdr,.toast){background:#292d48}
+.night .chord-hero{background:linear-gradient(135deg,#38315c,#193f43)}
+.night .chord-name{-webkit-text-fill-color:#c5baff}
+.night .notes-row{background:#193f43;border-color:#306563}
+.night :is(.info-val,.enh-row,.info-explain,.dlg-body p){color:var(--muted)}
+.night :is(.go-btn,.close-btn,.sel-btn.on){background:#6554dc}
+#manual-field{flex:1;min-width:0}
+#manual-field .MuiOutlinedInput-root{border-radius:16px;color:var(--cream)}
+#manual-field [aria-invalid=true]~fieldset{border-color:#c13251}
+body dialog[open]{max-height:90dvh;overflow:auto;max-width:94vw}
+@media(prefers-reduced-motion:reduce){body *,body *::after{transition-duration:0s!important;animation-duration:0s!important}}
+.night #manual-msg.err{color:#ffb4bd}
+.night #manual-field [aria-invalid=true]~fieldset{border-color:#ffb4bd}
+#fb-stars .star{flex:1;min-width:0;padding:5px 0;line-height:1.2}
+.night #fb-stars .star:not(.on){color:var(--muted)}
+.night #fb-dialog{--fb-paper:var(--card);--fb-ink:var(--cream);--fb-soft:#373259;--fb-accent:#c2b6ff}
+.night #fb-dialog :is(.go-btn,.close-btn){color:#201933}
+.night #fb-dialog .fb-note{color:var(--muted)}
