@@ -1,3 +1,5 @@
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Slider from '@mui/material/Slider'
 import {Choice,Option} from './Choice'
 import React from 'react'
@@ -5,7 +7,7 @@ import Switch from '@mui/material/Switch'
 import Button from '@mui/material/Button'
 import Chip from "@mui/material/Chip"
 import {preferredPairs,pairs,keys,notes,move} from './preference.js'
-export const defaults={instrument:'',level:4,manual:false,chosen:[9,2,4],capo:5,lyrics:false}
+export const defaults={quick:true,instrument:'',level:4,manual:false,chosen:[9,2,4],capo:5,lyrics:false}
 function Instrument({id}:{id:string}){
  return <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round">
  {id==='piano'?<>
@@ -20,7 +22,12 @@ function Instrument({id}:{id:string}){
 }
 export function Setup({prefs:p,update,first,display,playback,analysis}:{display?:React.ReactNode,playback?:React.ReactNode,analysis?:React.ReactNode,prefs:any,update:any,first?:boolean}){
  return <div className="setup2"><strong>באיזה כלי אתם מנגנים?</strong>
- <nav>{[['piano','קלידים'],['guitar','גיטרה']].map(([id,title])=><Button variant={p.instrument===id?'contained':'outlined'} key={id} className={p.instrument===id?'primary':''} onClick={()=>update({instrument:id})}>{first&&<Instrument id={id}/>}{title}</Button>)}</nav>
+ {first?<nav>{[['piano','קלידים'],['guitar','גיטרה']].map(([id,title])=><Button variant={p.instrument===id?'contained':'outlined'} key={id} className={p.instrument===id?'primary':''} onClick={()=>update({instrument:id})}><Instrument id={id}/>{title}</Button>)}</nav>:
+ <ToggleButtonGroup className="instrumentSwitch" exclusive fullWidth aria-label="כלי נגינה" value={p.instrument}
+  onChange={(_,instrument)=>{if(instrument)update({instrument})}}>
+  <ToggleButton value="piano"><Instrument id="piano"/>קלידים</ToggleButton>
+  <ToggleButton value="guitar"><Instrument id="guitar"/>גיטרה</ToggleButton>
+ </ToggleButtonGroup>}
  {first?<small>אפשר להחליף כלי בכל עת דרך ״הגדרות״</small>:<>
  {p.instrument==='guitar'&&<label><Switch checked={!!p.left} onChange={()=>update({left:!p.left})}/> תרשימים לשמאליים</label>}
  {p.instrument==='guitar'&&<label>הסריג הגבוה ביותר לקאפו · {p.capo}<Slider min={0} max={11} value={p.capo} onChange={(_,value)=>update({capo:Number(value)})}/></label>}
@@ -38,7 +45,7 @@ export function Setup({prefs:p,update,first,display,playback,analysis}:{display?
  {display}
  <label><Switch checked={p.lyrics} onChange={()=>update({lyrics:!p.lyrics})}/> כתיבת מילים לפי תיבות</label>
  <h3>ניתוח שירים</h3>
- <label><Switch checked={!!p.quick} onChange={()=>update({quick:!p.quick})}/> הצגת סולם ואקורדים ראשוניים בזמן הניתוח (ניסיוני)</label>
+ <label><Switch checked={!!p.quick} onChange={()=>update({quick:!p.quick})}/> הצגת סולם ואקורדים ראשוניים בזמן הניתוח</label>
  {analysis}
  </>}</div>
 }

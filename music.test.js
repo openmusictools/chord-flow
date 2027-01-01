@@ -14,3 +14,12 @@ test('exports retain silence, times and untransposed JSON source',()=>{
  assert.match(save('txt'),/Cm/)
  assert.match(save('csv'),/0,1,"Cm"/)
 })
+
+import {chordRuns} from './src/rhythm.js'
+test('training groups adjacent simplified names and preserves rests across all transpositions',()=>{
+ const cells=['A:min7','A:min/b3','N','A:min','C:maj7','C:maj'].map((c,a)=>({a,b:a+1,c}))
+ for(let i=0;i<12;i++){
+  assert.equal(chordRuns(cells,c=>label(c,i,false)).length,6)
+  assert.deepEqual(chordRuns(cells,c=>label(c,i,true)),[[0,2,'A:min7'],[2,3,'N'],[3,4,'A:min'],[4,6,'C:maj7']])
+ }
+})

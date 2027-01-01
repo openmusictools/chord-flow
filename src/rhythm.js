@@ -110,11 +110,11 @@ export function linesOf(bars,max){
  return lines
 }
 
-export function chordRuns(cells){
+export function chordRuns(cells,identity=c=>c){
  const runs=[]
  for(const {a,b,c} of cells){
   const last=runs.at(-1)
-  if(last&&last[2]===c&&last[1]===a)last[1]=b
+  if(last&&identity(last[2])===identity(c)&&last[1]===a)last[1]=b
   else runs.push([a,b,c])
  }
  return runs

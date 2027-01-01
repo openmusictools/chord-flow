@@ -430,3 +430,8 @@ dialog.instrumentIntro{width:min(410px,94vw);height:fit-content;max-height:92dvh
 
 .track.score .chord.asking{box-shadow:inset 0 0 0 2px #8974ff}
 .track.score .chord.asking:not([aria-current=true]){background:#8974ff22}
+
+.setup2 .instrumentSwitch{direction:ltr}
+.setup2 .instrumentSwitch .MuiToggleButton-root{direction:rtl;gap:6px;padding:8px 2px;color:var(--ink);border-color:var(--line)}
+.setup2 .instrumentSwitch .MuiToggleButton-root.Mui-selected{background:#6049d8;color:white}
+.instrumentSwitch svg{width:28px;height:28px}

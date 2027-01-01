@@ -114,7 +114,7 @@ function App(){
  const topChords=React.useMemo(()=>mainChords(preview),[preview])
  const [practiceNote,note]=useState('')
  const [training,train]=useState(false)
- const [prefs,setPrefs]=useState(()=>JSON.parse(localStorage.flowPreferences||'null')||defaults)
+ const [prefs,setPrefs]=useState(()=>({...defaults,...JSON.parse(localStorage.flowPreferences||'null')}))
  const [revision,refreshSong]=useState(0)
  useEffect(()=>{document.documentElement.style.zoom=String((prefs.scale??100)/100)},[prefs.scale])
  const dictionary=useRef<HTMLDialogElement>(null)
@@ -347,6 +347,7 @@ function App(){
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
  {draftMeter&&<small>משקל מהניתוח השמור · <bdi>{draftMeter}</bdi></small>}
+ {topChords.length>0&&<strong>אקורדים מרכזיים בשיר</strong>}
  <nav dir="ltr">{topChords.map(c=><Button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</Button>)}</nav>
  {practiceNote&&(<Lab guitar={guitar} left={prefs.left} chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
  {failure&&<details><summary>פרטים לצורך דיווח על התקלה</summary><pre dir="ltr">{failure}</pre>
