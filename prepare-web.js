@@ -12,7 +12,7 @@ for(const path of ['lab/index.html','lv/lv_chordia.onnx','lv/assets/soxr.wasm'])
   accessSync('web-dist/'+path)
 
 import {createHash} from 'node:crypto'
-import {readdirSync,writeFileSync} from 'node:fs'
+import {statSync,readdirSync,writeFileSync} from 'node:fs'
 const dir='web-dist/'
 const manifest={
   name:'Chord Flow',short_name:'Chord Flow',lang:'he',dir:'rtl',
@@ -28,6 +28,10 @@ writeFileSync(page,readFileSync(page,'utf8').replace('</head>','<link rel="manif
 const files=readdirSync(dir,{recursive:true,withFileTypes:true})
   .filter(entry=>entry.isFile()).map(entry=>entry.parentPath.replaceAll('\\','/').replace(/^web-dist\/?/,'')+'/'+entry.name)
   .map(path=>path.replace(/^\//,'')).sort()
+// Count the actual offline manifest, including the size tag itself.
+const placeholder='<meta name="offline-bytes" content="000000000000">'
+const size=files.reduce((n,file)=>n+statSync(dir+file).size,Buffer.byteLength(placeholder))
+writeFileSync(page,readFileSync(page,'utf8').replace('</head>',placeholder.replace('000000000000',String(size).padStart(12,'0'))+'</head>'))
 const hash=createHash('sha256')
 for(const file of files)hash.update(file).update(readFileSync(dir+file))
 const worker=readFileSync('offline-worker.js','utf8')

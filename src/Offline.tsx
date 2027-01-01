@@ -7,6 +7,7 @@ export function Offline(){
    if(navigator.serviceWorker?.controller?.scriptURL===new URL('./sw.js',location.href).href)set('ready')
  },[])
  if(!document.querySelector('link[rel=manifest]')||!navigator.serviceWorker)return null
+ const bytes=Number(document.querySelector<HTMLMetaElement>('meta[name="offline-bytes"]')?.content)
  async function install(){
    set('loading')
    try{
@@ -24,6 +25,6 @@ export function Offline(){
  }
  return <div className="offline" role="status">
  {status==='ready'?'אפשר להשתמש באפליקציה ללא אינטרנט':status==='waiting'?'העדכון יופעל לאחר סגירת כל חלונות היישום':status==='loading'?'מכין את האפליקציה לשימוש ללא אינטרנט…':
- <Button onClick={install}>{status==='error'?'תקלה בהורדה, אפשר לנסות שוב':'שמירה לשימוש ללא אינטרנט (כ־48 מ״ב)'}</Button>}
+ <Button onClick={install}>{status==='error'?'תקלה בהורדה, אפשר לנסות שוב':'שמירה לשימוש ללא אינטרנט'+(bytes?' ('+(bytes/1e6).toFixed(2)+' MB)':'')}</Button>}
  </div>
 }

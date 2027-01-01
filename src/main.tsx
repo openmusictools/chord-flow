@@ -342,12 +342,12 @@ function App(){
  <Button className="primary" variant="contained" onClick={pick}>בחירת קובץ שמע</Button>
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
- <p className="privacy">השיר נשאר במכשיר שלכם. הניתוח יישמר לפתיחה הבאה.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
+ <p className="privacy">השיר נשאר במכשיר שלכם. הניתוח יישמר לפתיחה הבאה.</p><Offline/><footer><a href="https://openmusictools.github.io/chord-flow/#downloads" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
  <><div className="songTitle"><h2>{file.name}</h2>{info&&<Button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</Button>}</div>{!training&&<PlayBar {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <Button onClick={()=>saveEdits([])}>ביטול כל תיקוני האקורדים</Button></nav>}{failure?<Alert severity="error">{status}</Alert>:<p role="status" aria-busy={busy}>{busy&&<CircularProgress size={18} aria-hidden sx={{verticalAlign:"middle",marginInlineEnd:1}}/>}{status}{busy&&<Button onClick={()=>job.current?.abort()}>ביטול ניתוח</Button>}</p>}{busy&&<LinearProgress aria-label="ניתוח השיר" sx={{borderRadius:3,mb:2}}/>}
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
- {draftMeter&&<small>משקל מהניתוח השמור · <bdi>{draftMeter}</bdi></small>}
- {topChords.length>0&&<strong>אקורדים מרכזיים בשיר</strong>}
+ {draftMeter&&<small> · משקל מהניתוח השמור · <bdi>{draftMeter}</bdi></small>}
+ {topChords.length>0&&<span> · אקורדים מרכזיים בשיר:</span>}
  <nav dir="ltr">{topChords.map(c=><Button key={c} onClick={()=>note(practiceNote===label(c)?'':label(c))}>{label(c)}</Button>)}</nav>
  {practiceNote&&(<Lab guitar={guitar} left={prefs.left} chord={practiceNote} full={false} light={light} sol={sol}/>)}</section>}
  {failure&&<details><summary>פרטים לצורך דיווח על התקלה</summary><pre dir="ltr">{failure}</pre>

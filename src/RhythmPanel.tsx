@@ -121,7 +121,7 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
  <tr>{line.map((k,j)=>{
    const cell=cells[k]
    if(!cell)return <td aria-hidden="true" className="gap" key={j}/>
-   const span=questionSpan(cell,quiz)
+   const span=quiz&&time>=quiz.start&&cells[active]?.c!=='N'&&questionSpan(cell,quiz)
    const repeat=cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.identity===cell.identity
    return <td key={j} className={j&&starts.has(k)?'measure':''}>
    <button className={span?"chord asking":"chord"} aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b&&(!quiz||cell.c==='N'||time>=quiz.start&&time<quiz.end)} onPointerDown={e=>{
