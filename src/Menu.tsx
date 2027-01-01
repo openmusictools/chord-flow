@@ -174,7 +174,7 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  <Accordion disableGutters elevation={0}><AccordionSummary expandIcon={<span aria-hidden>⌄</span>}>מה עושים אם הניתוח נעצר?</AccordionSummary><AccordionDetails>
  <p>אם האקורדים כבר זמינים, בחרו ״ניסיון נוסף לזיהוי הקצב״. אם השיר כולו לא נותח, נסו ״ניתוח במקטעים״. חלוקה למקטעים עשויה להשפיע על הדיוק.</p>
  <p>כדי לראות שוב את ההסברים הקצרים במסכי האפליקציה, פתחו ״הגדרות״ ובחרו ״הצגת הטיפים מחדש״.</p></AccordionDetails></Accordion>
- <p dir="ltr">Chord Flow 2.1.1-beta.1</p></>}
+ <p dir="ltr">Chord Flow 2.1.1</p></>}
  {view==='רישיונות קוד פתוח'&&<Licenses/>}
  </dialog></>
 }
