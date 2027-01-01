@@ -69,7 +69,7 @@ export function Details({left,digest,source,guitar,audioShift,annotations,file,t
  }
  return <div className="songDetails">
  <h3>{tags.title||file.name}</h3><p>{[tags.artist,tags.album].filter(Boolean).join(' · ')}</p>
- <div className="metrics">{metrics.map(([k,v])=><div key={k}><small>{k}</small><strong dir="ltr">{v}</strong></div>)}</div>
+ <div className="metrics">{metrics.map(([k,v])=><div key={k}><small>{k}</small><strong dir={k.includes('משקל')?'auto':'ltr'} className={k.includes('משקל')?'meterValue':undefined}>{v}</strong></div>)}</div>
  {!!grid?.runs?.length&&<details><summary>שינויי משקל</summary>
  {grid.runs.map(r=><Button key={r.time} onClick={()=>player.current.currentTime=r.time}>{r.time.toFixed(1)}s · {meterText(r)}</Button>)}</details>}
  {grid?.bars.length>0&&<Sheet left={left} {...{file,grid,rows,shift,annotations,source,simple,guitar,audioShift}}/>}

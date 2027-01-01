@@ -1,3 +1,4 @@
+import {beatCells,chordRuns} from './rhythm.js'
 import {ask} from './Feedback'
 import {Finish} from './Finish'
 import {Choice,Option} from './Choice'
@@ -58,8 +59,10 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
  const [best]=useState(()=>high(digest))
  const stats=React.useRef({hits:0,count:0,answered:false})
  const p=player.current
- const questions=React.useMemo(()=>rows.flatMap((r,i)=>r[2]==='N'?[]:[i]),[rows])
- const position=questions[q],row=rows[position],done=q===questions.length&&q>=0
+ const beatMap=React.useMemo(()=>beatCells(rows,grid),[rows,grid])
+ const runs=React.useMemo(()=>chordRuns(beatMap),[beatMap])
+ const questions=React.useMemo(()=>runs.flatMap((r,i)=>r[2]==='N'?[]:[i]),[runs])
+ const position=questions[q],row=runs[position],done=q===questions.length&&q>=0
  const choices=list?.[position]||[]
  const single=choices.length===1
  const score=result(stats.current.hits,stats.current.count)
@@ -75,7 +78,7 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
  useEffect(()=>{
   const ctrl=new AbortController()
   p.pause()
-  alternatives(rows,rows.detail,ctrl.signal).then(setList).catch(()=>{if(!ctrl.signal.aborted)setList(rows.map(r=>[r[2]]))})
+  alternatives(runs,rows.detail,ctrl.signal).then(setList).catch(()=>{if(!ctrl.signal.aborted)setList(runs.map(r=>[r[2]]))})
   return ()=>{ctrl.abort();p.pause()}
  },[])
  useEffect(()=>{
@@ -106,7 +109,7 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
     }
     return
    }
-   const next=rows[questions[q+1]]
+   const next=runs[questions[q+1]]
    if(next&&t>=next[0]){
     hide([]);solve(false);say('');setQ(q+1)
    }else if(!next&&(p.ended||t>=p.duration&&p.duration>0)){
@@ -139,12 +142,12 @@ export function Training({finishVariant,digest,rows,player,grid,source,close,deg
  <strong>{best==null?'שיא ראשון':score>best?'שיא חדש!':'האימון הסתיים'}</strong>
  <p>{stats.current.hits} מתוך {stats.current.count} נכונות בניסיון הראשון</p>
  {best!=null&&<p>{score>best?'שיא קודם':'שיא אישי'} · {percent(best)}</p>}</>}</div>
- :!row?<><p>האזינו לקטע המסומן ובחרו את האקורד ששמעתם. רק תשובה נכונה בניסיון הראשון מזכה בנקודה. בחירת הסולם כאן משנה רק את שמות התשובות.</p><p>{best==null?'עדיין אין שיא לשיר הזה':'השיא לשיר הזה · '+percent(best)}</p>
+ :!row?<><p>האימון יעזור לכם לשפר את השמיעה המוזיקלית ולזכור אקורדים של שירים אהובים.</p><p>האזינו לקטע המסומן ובחרו את האקורד ששמעתם. רק תשובה נכונה בניסיון הראשון מזכה בנקודה. בחירת הסולם כאן משנה רק את שמות התשובות.</p><p>{best==null?'עדיין אין שיא לשיר הזה':'השיא לשיר הזה · '+percent(best)}</p>
  <label>סולם להצגת התשובות <Choice inputProps={{'aria-label':'סולם להצגת התשובות'}} value={offset} onChange={e=>shift(+e.target.value)}>{Array.from({length:12},(_,i)=><Option key={i} value={i}>{move(source,i)}</Option>)}</Choice></label>
  <Button variant="contained" className="primary" disabled={!list||!questions.length} onClick={()=>{p.currentTime=0;setQ(0);play()}}>{!questions.length?'אין אקורדים לאימון':list?'התחלת אימון':'מכין אפשרויות…'}</Button></>:<>
  <label>שאלה {q+1} מתוך {questions.length} <LinearProgress aria-label="התקדמות באימון" variant="determinate" value={100*(q+Number(solved))/questions.length} sx={{height:7,borderRadius:6,mt:1}}/></label>
  <Rhythm {...{rows,grid,player,degrees,override}} target={move(source,offset)} time={clock} shift={offset} simple={false} words={null} write={()=>{}} edit={()=>{}} setMeter={()=>{}} jump={()=>{}} index={position}
- quiz={{start:row[0],end:row[1],until:position-Number(!solved)}}/>
+ quiz={{start:row[0],end:row[1],score:beatMap,until:solved?row[1]:row[0]}}/>
  <div className="answers2" dir="ltr">{choices.map(c=><Button variant="outlined" key={q+':'+c} disabled={solved||wrong.includes(c)||clock<row[0]&&!waiting} className={wrong.includes(c)?'miss':solved&&c===row[2]?'hit':''} onClick={()=>answer(c)}>
  {single&&!solved?'גילוי האקורד ללא ניקוד':<>{label(c,offset)}{degrees&&<small> · {degree(move(source,offset),rootIndex(c,offset))}</small>}</>}</Button>)}</div>
  <nav><span key={q+':'+wrong.length+msg} role="status" className={'answerFeedback '+(solved?'yes':'no')}>{msg}</span><Button variant="outlined" onClick={replay}>השמעה חוזרת</Button></nav></>}

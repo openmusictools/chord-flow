@@ -23,6 +23,6 @@ export function Choice(props:SelectProps){
   sx={{maxWidth:'100%',borderRadius:3,fontSize:15}}
   MenuProps={{container:()=>host.current?.closest('dialog')||document.body,
    transitionDuration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:160,
-   slotProps:{paper:{sx:{maxHeight:'min(55vh,380px)',borderRadius:3}},
-    list:{sx:{padding:0.75,'& .MuiMenuItem-root':{borderRadius:2,minHeight:42,justifyContent:'center'}}}}}}/>
+   slotProps:{paper:{sx:{maxHeight:'min(55vh,380px)',borderRadius:'14px'}},
+    list:{sx:{padding:0.75,'& .MuiMenuItem-root':{borderRadius:"9px",minHeight:42,justifyContent:'center'}}}}}}/>
 }

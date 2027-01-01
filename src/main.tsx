@@ -1,3 +1,4 @@
+import CircularProgress from '@mui/material/CircularProgress'
 import Alert from '@mui/material/Alert'
 import {notifyUI,ask,Feedback} from './Feedback'
 import Switch from '@mui/material/Switch'
@@ -213,7 +214,7 @@ function App(){
    if(signal.aborted)msg(rhythm?'ניתוח הקצב בוטל':'הניתוח בוטל')
    else{
     msg(rhythm?'ניתוח הקצב נכשל · האקורדים זמינים':'ניתוח האקורדים נכשל')
-    report([nativeEngine?'Chord Flow 2.1.0.1 · App':'Chord Flow 2.1.0.1 · Web',navigator.userAgent,
+    report([nativeEngine?'Chord Flow 2.1.1-beta.1 · App':'Chord Flow 2.1.1-beta.1 · Web',navigator.userAgent,
      'RAM estimate (GB): '+((navigator as any).deviceMemory??'unknown'),
      'Duration (s): '+player.current?.duration+' / PCM 22050 Hz',
      'Compact: '+compact,stage,String(e)].join('\n'))
@@ -328,7 +329,7 @@ function App(){
    return old
  }),[starts,grid])
  return <ThemeProvider theme={themes[+light]}><main className={android?"android":undefined} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();load(e.dataTransfer.files[0])}}>
- {!instrument&&<dialog ref={firstDialog} onCancel={e=>e.preventDefault()}><Setup first prefs={prefs} update={update}/></dialog>}
+ {!instrument&&<dialog className="instrumentIntro" aria-label="בחירת כלי נגינה" ref={firstDialog} onCancel={e=>e.preventDefault()}><Setup first prefs={prefs} update={update}/></dialog>}
  <header><div className="brand"><img src="./flow.svg" width="46" height="46" alt=""/><div><strong dir="ltr">Chord Flow</strong><small>זיהוי אקורדים בשירים</small></div></div><Button variant="outlined" onClick={()=>show(true)}>מילון אקורדים</Button>
  <Switch checked={!light} slotProps={{input:{"aria-label":light?"מצב כהה":"מצב בהיר"}}} onChange={()=>setLight(!light)}/>
 
@@ -342,7 +343,7 @@ function App(){
  <p>או גררו שיר לכאן</p>
  <small dir="ltr">MP3 · WAV · FLAC · M4A · OGG · Opus</small></div>
  <p className="privacy">השיר נשאר במכשיר שלכם. הניתוח יישמר לפתיחה הבאה.</p><Offline/><footer><a href="https://github.com/openmusictools/chord-flow/releases" target="_blank" rel="noopener noreferrer">הורדות ל־Windows ול־Android</a><a href="https://github.com/openmusictools/chord-flow" target="_blank" rel="noopener noreferrer">GitHub</a></footer></section>:
- <><div className="songTitle"><h2>{file.name}</h2>{info&&<Button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</Button>}</div>{!training&&<PlayBar raw={raw} {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <Button onClick={()=>saveEdits([])}>ביטול כל תיקוני האקורדים</Button></nav>}{failure?<Alert severity="error">{status}</Alert>:<p role="status" aria-busy={busy}>{status}{busy&&<Button onClick={()=>job.current?.abort()}>ביטול ניתוח</Button>}</p>}{busy&&<LinearProgress aria-label="ניתוח השיר" sx={{borderRadius:3,mb:2}}/>}
+ <><div className="songTitle"><h2>{file.name}</h2>{info&&<Button onClick={()=>window.dispatchEvent(new Event('flow-details'))}>פרטי השיר</Button>}</div>{!training&&<PlayBar {...{player,file,seek}}/>}{!!edits.length&&<nav>בוצעו שינויים באקורדים <Button onClick={()=>saveEdits([])}>ביטול כל תיקוני האקורדים</Button></nav>}{failure?<Alert severity="error">{status}</Alert>:<p role="status" aria-busy={busy}>{busy&&<CircularProgress size={18} aria-hidden sx={{verticalAlign:"middle",marginInlineEnd:1}}/>}{status}{busy&&<Button onClick={()=>job.current?.abort()}>ביטול ניתוח</Button>}</p>}{busy&&<LinearProgress aria-label="ניתוח השיר" sx={{borderRadius:3,mb:2}}/>}
  {!rows.length&&busy&&preview.length>0&&<section className="draft2">
  <strong>ניתוח ראשוני · סולם משוער <bdi>{estimate(preview,0)}</bdi></strong>
  {draftMeter&&<small>משקל מהניתוח השמור · <bdi>{draftMeter}</bdi></small>}

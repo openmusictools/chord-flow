@@ -1,6 +1,5 @@
 import {Choice,Option} from './Choice'
 import Button from '@mui/material/Button'
-import {owner} from './quiz.js'
 import {Choices} from './ChordPicker'
 import {meterText} from './meter.js'
 import {LocalPlayer,type PlayerRef} from './Player'
@@ -8,7 +7,7 @@ import React,{useMemo,useEffect,useRef} from 'react'
 import {meterAt,measures,scoreLines,questionSpan,activeIndex,beatCells,degree} from './rhythm.js'
 import {notation,label,estimate,rootIndex,type Segment} from './music'
 
-type Props={quiz?:{start:number,end:number,until:number},target:string,words:any,write:any,
+type Props={quiz?:{score:{a:number,b:number,c:string}[],start:number,end:number,until:number},target:string,words:any,write:any,
  degrees:boolean,player:PlayerRef,edit:(e:Segment)=>void,
  grid:{runs?:any[],beats:number[],bars:number[],duration:number,bpm:number|null,meter:number,numerator:number,denominator:number}|null,
  rows:Segment[], index:number, shift:number, simple:boolean,
@@ -50,16 +49,12 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
  const signature=grid?.runs?.length?meterAt(grid.runs,time):grid
  const cells=useMemo(()=>{
 
-  return (beatCells(rows,grid) as {a:number,b:number,c:string}[]).map(({a,b,c},i)=>{
-   if(quiz&&i===0)a=0
-   const span=questionSpan({a,b},quiz)
-   if(span)c=rows[index][2]
-   if(quiz&&c==='N')return {a,b,c,name:'𝄽',number:''}
-   const masked=quiz&&(span?index:owner(rows,a,b,c))>quiz.until
-   if(masked)return {a,b,c:'?',name:'?',number:degrees?'?':''}
-   return {a,b,c,name:label(c,shift,simple),number:degrees?degree(target,rootIndex(c,shift)):''}
+  return (quiz?.score??beatCells(rows,grid)).map(({a,b,c})=>{
+   const identity=label(c,shift,simple)
+   const masked=quiz&&a>=quiz.until&&c!=='N'
+   return {a,b,c,identity,name:masked?'?':identity,number:!masked&&degrees?degree(target,rootIndex(c,shift)):''}
   })
- },[rows,grid,shift,simple,degrees,target,quiz?.start,quiz?.end,quiz?.until,quiz?index:null])
+ },[rows,grid,shift,simple,degrees,target,quiz?.score,quiz?.until])
  const bars=useMemo(()=>measures(grid,cells.length),[grid,cells.length])
  const starts=useMemo(()=>new Map(bars.map(b=>[b[0],b.length])),[bars])
  const lines=useMemo(()=>scoreLines(bars,columns,grid),[bars,columns,grid])
@@ -85,7 +80,7 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
    const button=quiz && (t>=quiz.end||t<quiz.start) ? el.querySelector<HTMLElement>('.asking') : buttons[k]
    if(button){
     const {a,b}=cells[k]||cells[0]
-    if(!reduced.matches)button.style.setProperty('--fill',Math.max(0,Math.min(100,100*(t-a)/(b-a)))+'%')
+    if(button===buttons[k]&&!reduced.matches)button.style.setProperty('--fill',Math.max(0,Math.min(100,100*(t-a)/(b-a)))+'%')
     if(prev!==k&&performance.now()>hold){
      const row=button.closest('tr')!
      const before=row.previousElementSibling as HTMLElement|null
@@ -107,7 +102,7 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
    for(const event of ['play','seeked','pause','ended'])audio.removeEventListener(event,resume)
    for(const event of ['pointerdown','touchmove','wheel'])el.removeEventListener(event,suspend)
   }
- },[cells,lines,player])
+ },[cells,lines,player,quiz?.start,quiz?.end])
  return <>
  {grid&&!quiz&&<div className="rhythm">{grid.bpm?<nav aria-label="קצב ומשקל">
   <b dir="ltr">≈ {grid.bpm} BPM</b>
@@ -127,7 +122,7 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
    const cell=cells[k]
    if(!cell)return <td aria-hidden="true" className="gap" key={j}/>
    const span=questionSpan(cell,quiz)
-   const repeat=!span&&cell.c!=="?"&&cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.name===cell.name
+   const repeat=cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.identity===cell.identity
    return <td key={j} className={j&&starts.has(k)?'measure':''}>
    <button className={span?"chord asking":"chord"} aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b&&(!quiz||time>=quiz.start&&time<quiz.end)} onPointerDown={e=>{
      if(quiz)return
@@ -147,7 +142,6 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
      }
      pressed.current=false
     }}>
-   {span&&<i className="questionBand" aria-hidden style={{left:span.left+"%",width:span.width+"%"}}/>}
    {!repeat&&cell.number&&<small>{cell.number}</small>}
    <span style={{fontSize:repeat?20:Math.min(22,Math.max(9,width/line.length/Math.max(3,cell.name.replace(/[\u2067\u2069]/g,'').length)*1.23))}}>{repeat?'/':cell.name}</span>
    </button></td>

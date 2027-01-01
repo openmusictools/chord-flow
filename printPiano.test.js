@@ -27,3 +27,13 @@ test('piano diagrams stay within the PDF column and label each pressed key',()=>
   for(const k of keys)assert.ok(labels.includes(k.note))
  }
 })
+
+test('half black keys appear only at adjacent semitones, inside both edges',()=>{
+ for(const [keyLow,keyHigh,want] of [[62,67,[0,4]],[60,64,[]],[64,72,[0,6]]]){
+  const hits=[]
+  drawKeyboard({save(){},restore(){},strokeRect(){},fillRect(x,y,w,h){
+   if(h===85&&w<20)hits.push(Math.round(x/48+want[1]/2))
+  }},{keyLow,keyHigh,keys:[]},0,0)
+  assert.deepEqual(hits,want)
+ }
+})

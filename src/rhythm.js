@@ -110,18 +110,24 @@ export function linesOf(bars,max){
  return lines
 }
 
-// Keep each measure intact. Only the pickup and the last line reserve empty slots.
+export function chordRuns(cells){
+ const runs=[]
+ for(const {a,b,c} of cells){
+  const last=runs.at(-1)
+  if(last&&last[2]===c&&last[1]===a)last[1]=b
+  else runs.push([a,b,c])
+ }
+ return runs
+}
+
+// Reserve a fixed number of slots even when only one beat remains.
 export function scoreLines(bars,columns,grid){
  const meter=grid?.meter||1
  const first=bars[0]?.length||0
  const pickup=grid?.bars?.length&&grid.bars[0]>grid.beats[0]&&first<meter?meter-first:0
- const lines=linesOf(pickup?[[...Array(pickup).fill(-1),...bars[0]],...bars.slice(1)]:bars,columns)
- const last=lines.at(-1)
- if(last){
-  const endMeter=grid?.runs?.at(-1)?.meter||meter
-  const capacity=grid?.bars?.length?Math.max(endMeter,Math.floor(columns/endMeter)*endMeter):columns
-  while(last.length<capacity)last.push(-1)
- }
+ const capacity=grid?.bars?.length?Math.max(meter,Math.floor(columns/meter)*meter):columns
+ const lines=linesOf(pickup?[[...Array(pickup).fill(-1),...bars[0]],...bars.slice(1)]:bars,capacity)
+ for(const line of lines)while(line.length<capacity)line.push(-1)
  return lines
 }
 

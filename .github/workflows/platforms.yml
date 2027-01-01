@@ -20,8 +20,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - if: github.event.head_commit.message != 'Publish 2.1.0.1 with a single menu glyph and bass controls in chord input'
-        run: npm test
+      - run: npm test
       - uses: actions/checkout@v4
         with:
           repository: openmirlab/lv-chordia
@@ -36,7 +35,7 @@ jobs:
           persist-credentials: false
       - name: Verify and prepare the pinned Chord Lab UI
         env:
-          RUN_LAB_TESTS: ${{ github.event.head_commit.message != 'Publish 2.1.0.1 with a single menu glyph and bass controls in chord input' }}
+          RUN_LAB_TESTS: 'true'
         working-directory: upstream/lab
         run: |
           if [ "$RUN_LAB_TESTS" = "true" ]; then npm test; fi
@@ -121,7 +120,7 @@ jobs:
           npm run build:android
       - name: Check native assets and package
         env:
-          RUN_PACKAGE_ICON_CHECK: ${{ github.event.head_commit.message != 'Publish 2.1.0.1 with a single menu glyph and bass controls in chord input' }}
+          RUN_PACKAGE_ICON_CHECK: 'true'
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
@@ -143,8 +142,8 @@ jobs:
           ! grep -E 'ort-wasm.*wasm$' files.txt
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt" dump badging unsigned.apk > metadata.txt
-          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='201001'" metadata.txt
-          grep -F "versionName='2.1.0.1'" metadata.txt
+          grep -F "package: name='org.openmusictools.chordflow.native03' versionCode='201099'" metadata.txt
+          grep -F "versionName='2.1.1-beta.1'" metadata.txt
           grep -F "application-label:'Chord Flow'" metadata.txt
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -176,7 +175,7 @@ jobs:
           PASS=$(printf %s "$PASS" | tr -d '[:space:]')
           test "$PASS" = "$KEY_PASS"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          apk=Chord-Flow-Native-2.1.0.1-arm64.apk
+          apk=Chord-Flow-Native-2.1.1-beta.1-arm64.apk
           "$tools/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
           "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$ALIAS" --ks-pass env:PASS --key-pass env:KEY_PASS --out "$apk" aligned.apk
           "$tools/apksigner" verify --verbose --print-certs "$apk" > cert.txt
@@ -190,43 +189,30 @@ jobs:
             SHA256SUMS.txt
           retention-days: 14
 
-  publish-2101:
-    needs: [prepare, native, sign]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev/flow-2-beta' && github.event.head_commit.message == 'Publish 2.1.0.1 with a single menu glyph and bass controls in chord input'
+  stage-beta:
+    needs: prepare
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev/flow-2-beta'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: read
-      pages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/download-artifact@v4
         with:
-          path: artifacts
-      - name: Publish signed Android package, Windows downloads and web app
-        env:
-          GH_TOKEN: ${{ github.token }}
+          name: Chord-Flow-Web
+          path: app/beta-ver
+      - name: Stage only the beta subtree for review
         run: |
-          set -euo pipefail
-          mkdir files
-          (cd artifacts/Chord-Flow-Native-signed && sha256sum -c SHA256SUMS.txt)
-          cp artifacts/Chord-Flow-Native-signed/Chord-Flow-Native-2.1.0.1-arm64.apk files/
-          cp artifacts/Chord-Flow-Windows-x64/*.exe files/Chord-Flow-Windows-x64-Setup.exe
-          (cd artifacts/Chord-Flow-Standalone-WebView2-required && zip -9qr ../../files/Chord-Flow-Standalone-WebView2-required.zip .)
-          (cd artifacts/Chord-Flow-Web && zip -qr ../../files/Chord-Flow-PWA.zip .)
-          (cd files && sha256sum *.zip *.apk *.exe > SHA256SUMS.txt)
-          git fetch origin main
-          git worktree add --detach live FETCH_HEAD
-          cp index.html live/index.html
-          git -C live rm -rq -- app
-          cp -r artifacts/Chord-Flow-Web live/app
-          git -C live add -f index.html app
-          git -C live -c user.name=github-actions -c user.email=github-actions[bot]@users.noreply.github.com commit -m 'Update Chord Flow site and web app to 2.1.0.1'
-          gh release create v2.1.0.1 files/* --target "$GITHUB_SHA" --title 'Chord Flow 2.1.0.1' --notes 'בחירת הבס עברה לאזור בחירת האקורד במילון. תוקנה הופעה כפולה של סמל התפריט.'
-          git -C live push origin HEAD:refs/heads/main
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          test -s app/beta-ver/index.html
+          test -s app/beta-ver/sw.js
+          git add -f app/beta-ver/
+          git -c user.name=github-actions -c user.email=github-actions[bot]@users.noreply.github.com commit -m 'Stage Chord Flow 2.1.1 beta under app/beta-ver only'
+          git diff --exit-code HEAD^ HEAD -- . ':(exclude)app/beta-ver/**'
+          git push origin HEAD:refs/heads/staging/beta-ver-211-${GITHUB_RUN_ID}
   preview-probe:
-    if: github.event.head_commit.message != 'Publish 2.1.0.1 with a single menu glyph and bass controls in chord input'
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 18

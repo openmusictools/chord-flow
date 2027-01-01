@@ -85,9 +85,7 @@ main{padding-top:calc(18px + env(safe-area-inset-top,0px))}
 details{margin:12px auto;overflow-wrap:anywhere}
 summary{cursor:pointer}
 pre{white-space:pre-wrap;user-select:text}
-[aria-busy=true]::before{content:'';display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--accent);border-top-color:transparent;margin-left:8px;animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){[aria-busy=true]::before{animation:none}}
+@media(prefers-reduced-motion:reduce){[aria-busy=true] .MuiCircularProgress-root,[aria-busy=true] .MuiCircularProgress-circle{animation:none!important}}
 @media(max-width:500px){.brand strong{font-size:23px}.brand{gap:10px}.brand img{width:40px;height:40px}header .primary{flex:auto}header button{font-size:13px;padding:7px}}
 .hamburger{width:42px;height:42px;display:grid;place-items:center;padding:0;flex:none}
 .hamburger>.menuGlyph{width:18px;height:2px;background:currentColor;box-shadow:0 6px,0 -6px}
@@ -154,9 +152,8 @@ pre{white-space:pre-wrap;user-select:text}
  .drawer{padding-inline:9px}
 }
 .playbar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;font:13px var(--mono);margin-block:10px;padding:6px;background:var(--soft);border-radius:18px}
-.playbar input{flex:1;min-width:0;accent-color:#6654d9}
 .playbar button{min-width:36px;padding:8px}
-@media(max-width:300px){.playbar{font-size:11px;gap:3px}.playbar span:last-of-type{display:none}}
+@media(max-width:300px){.playbar{font-size:11px;gap:3px}.playbar>span:last-of-type{display:none}}
 .songTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
 .songTitle h2{margin:0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .songTitle button{flex:none;background:var(--wash);border-color:transparent}
@@ -186,8 +183,7 @@ pre{white-space:pre-wrap;user-select:text}
 .playbar button{display:grid;place-items:center;flex-shrink:0}
 .playbar button:first-child{color:white;background:#5945cd;border-color:transparent}
 .playbar button:first-child:hover{background:#4934bb}
-.playbar span{min-width:4ch;font-variant-numeric:tabular-nums}
-.playbar input{cursor:pointer;min-height:32px}
+.playbar>span{min-width:4ch;font-variant-numeric:tabular-nums}
 .drawer>nav:first-child{position:sticky;top:-16px;background:var(--surface);z-index:1}
 .grid.wide{grid-template-columns:minmax(0,1fr);gap:6px}
 .wide aside{padding:0;border:0;background:transparent;box-shadow:none}
@@ -245,8 +241,8 @@ dialog.choices{white-space:normal;overflow-wrap:anywhere;width:min(92%,420px);he
 @media(prefers-reduced-motion:reduce){.answers2 .miss{animation:none;visibility:hidden}.answerFeedback:not(:empty){animation:none}}
 .paperOptions{display:grid;gap:8px;margin-block:10px}
 .paperOptions select{max-width:100%;min-width:0}
-.practice2 .chord.asking{box-shadow:inset 0 -4px #8974ff;background:#8974ff22}
-.practice2 .chord.asking[aria-current=true]{background:#6048d9;color:white}
+
+
 .practice2 progress{accent-color:#6850d7;max-width:40%}
 .quizResult{text-align:center;padding:1rem}
 .quizResult>div,.quizResult b{display:grid;place-items:center;border-radius:50%;direction:ltr}
@@ -273,8 +269,6 @@ button.primary,.playbar button:first-child,.track.score .chord[aria-current=true
 .playbar button:first-child{width:50px;height:50px}
 .playbar .MuiIconButton-root{border-radius:50%}
 .playbar .timeline{position:relative;flex:1;min-width:0;height:44px;display:grid;align-items:center}
-.timeline svg,.timeline input{width:100%;height:100%;margin:0;position:absolute;inset:0}
-.timeline.accents input{opacity:0}
 .timeline:focus-within{outline:2px solid var(--accent);border-radius:12px}
 .nowTitle,.nextChord{display:flex;align-items:center;font-size:17px;font-weight:650;gap:10px;margin:2px 0 14px}
 .nowTitle:before{content:"";display:block;width:9px;height:9px;border-radius:50%;background:#18b69d;box-shadow:0 0 0 5px #18b69d22;margin-inline:5px}
@@ -292,7 +286,7 @@ button.primary,.playbar button:first-child,.track.score .chord[aria-current=true
 .track.score td:first-child,.track.score td.measure{border-left:1px solid var(--line);border-radius:14px 0 0 14px}
 .track.score td:last-child,.track.score td:has(+td.measure){border-right:1px solid var(--line);border-radius:0 14px 14px 0}
 .track.score td:only-child{border-radius:14px}
-.track.score .chord.asking{box-shadow:inset 0 -4px #8974ff}
+
 .drawer>button:not(.primary){border:0;border-radius:18px}
 .setup2 label{min-height:44px}
 .setup2 .MuiSwitch-root{flex-shrink:0;direction:ltr}
@@ -308,7 +302,6 @@ button.primary,.playbar button:first-child,.track.score .chord[aria-current=true
 .track.score .chord:not([aria-current=true]){color:var(--ink)}
 .grid aside:has(.nowTitle){overflow:hidden}
 main>.playbar .timeline:focus-within{outline-offset:2px}
-.timeline.accents input:focus-visible{opacity:1}
 @media(max-width:550px){.hint{display:flex;align-items:center;gap:4px;padding:7px;font-size:12px}.hint button{padding:5px 9px;flex:none}.options button,.options select{padding:6px 9px}.options{gap:4px}}
 .drawer button.MuiListItemButton-root{display:flex;align-items:center;justify-content:space-between;text-align:right;font:600 16px Heebo,Arial;color:var(--ink);background:var(--soft);border:0;padding:12px 16px}
 .drawer button.MuiListItemButton-root:after{content:"‹";color:var(--accent);font:24px/1 Arial;direction:ltr}
@@ -324,11 +317,11 @@ main>.playbar .timeline:focus-within{outline-offset:2px}
 .track.score td{display:grid;align-items:center;min-width:0;flex:1 1 0}
 .track.score td.gap{border:0;padding:0}
 .track.score td.word2{padding:0;border:none}
-.track.score .chord.asking{box-shadow:none;background:transparent;isolation:isolate}
-.track.score .chord.asking[aria-current=true]{background:transparent;color:var(--ink)}
-.track.score .chord.asking:after{display:none}
-.questionBand{position:absolute;inset-block:0;z-index:-1;background:#8367f42e;border-bottom:4px solid #7253df;min-width:1px}
-.asking[aria-current=true] .questionBand{background:#15bca636;border-color:#009983}
+
+
+
+
+
 main.android,.android .drawer{padding-top:calc(max(env(safe-area-inset-top,0px),24px) + 12px)}
 main .MuiButton-root{min-width:0;line-height:1.4;min-height:40px;gap:5px;overflow-wrap:anywhere}
 main .MuiButton-text:not(.primary){background:var(--wash);color:var(--accent);border-radius:18px}
@@ -390,8 +383,6 @@ main details>summary{display:flex;align-items:center;gap:6px;cursor:pointer;bord
 main summary::-webkit-details-marker{display:none}
 main details>summary:before{content:'‹';font-size:20px;line-height:1;color:var(--accent)}
 main details[open]>summary:before{transform:rotate(-90deg)}
-.timeline:not(.accents) input[type=range]{appearance:none;background:linear-gradient(var(--wave),var(--wave)) center/100% 5px no-repeat}
-.timeline:not(.accents) input::-webkit-slider-thumb{appearance:none;border-radius:50%;background:var(--accent);width:17px;height:17px;box-shadow:0 0 0 4px var(--wash)}
 @media(prefers-reduced-motion:no-preference){
  .score .chord.tapped:before{content:'';position:absolute;border-radius:50%;width:220%;aspect-ratio:1;left:var(--tap-x);top:var(--tap-y);pointer-events:none;background:currentColor;animation:beatRipple .38s ease-out both}
  @keyframes beatRipple{from{transform:translate(-50%,-50%) scale(.03);opacity:.26}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
@@ -425,3 +416,17 @@ dialog.flowQuestion{height:fit-content;inset:0;margin:auto;width:min(400px,94vw)
 .choices .candidate{gap:8px;min-height:44px;max-width:100%}
 .MuiAlert-message{overflow-wrap:anywhere}
 body :is(summary,.MuiButtonBase-root):focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+
+.playbar .MuiIconButton-root{overflow:hidden;min-height:0;aspect-ratio:1;position:relative}
+.playbar .MuiIconButton-root:last-child{width:44px;height:44px}
+.metrics strong.meterValue{font:600 15px/1.45 Heebo,Arial,sans-serif;unicode-bidi:isolate}
+dialog.instrumentIntro{width:min(410px,94vw);height:fit-content;max-height:92dvh;inset:0;margin:auto;padding:clamp(8px,3vw,22px)}
+.instrumentIntro .setup2{text-align:center;padding:4px;gap:16px}
+.instrumentIntro strong{font-size:1.25rem}
+.instrumentIntro .setup2 nav{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.instrumentIntro .setup2 .MuiButton-root{min-height:124px;flex-direction:column;border-radius:20px;font-size:18px;background:var(--wash);padding:8px 3px}
+.instrumentIntro small{color:var(--muted)}
+.pairPreview .MuiChip-root{color:var(--accent);background:var(--wash);font-weight:600}
+
+.track.score .chord.asking{box-shadow:inset 0 0 0 2px #8974ff}
+.track.score .chord.asking:not([aria-current=true]){background:#8974ff22}

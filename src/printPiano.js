@@ -21,7 +21,8 @@ const black=n=>[1,3,6,8,10].includes(n%12)
 export function keyboardLayout(chord){
  const notes=new Map(chord.keys.map(key=>[key.midi,key]))
  const white=[],dark=[]
- for(let n=chord.keyLow;n<=chord.keyHigh;n++){
+ const low=chord.keyLow,high=chord.keyHigh
+ for(let n=low-Number(black(low-1));n<=high+Number(black(high+1));n++){
   const sharp=black(n)
   const key={midi:n,note:notes.get(n),center:white.length+(sharp?0:.5)}
   ;(sharp?dark:white).push(key)
@@ -40,8 +41,10 @@ export function drawKeyboard(ctx,chord,x,y){
   const note=key.note
   ctx.fillStyle=note?(note.isBass?'#00796b':sharp?'#6049d8':'#8be3c6'):sharp?'#202439':'#fff'
   ctx.strokeStyle='#202439'
-  ctx.fillRect(mid-w/2,y,w,height)
-  ctx.strokeRect(mid-w/2,y,w,height)
+  const left=Math.max(start,mid-w/2)
+  const right=Math.min(start+white.length*unit,mid+w/2)
+  ctx.fillRect(left,y,right-left,height)
+  ctx.strokeRect(left,y,right-left,height)
   if(!note)return
   // The pitch label and symbols also work on monochrome printers.
   ctx.fillStyle=sharp||note.isBass?'#fff':'#14203d'
