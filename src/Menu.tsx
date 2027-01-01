@@ -61,6 +61,8 @@ const tips:Record<string,string>={
 }
 export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,training,open,manage,sol,change,info,hidden,hide,theme,dict,light,degrees,setDegrees}:any){
  const [view,set]=useState('')
+ const [tipsReset,setTipsReset]=useState(false)
+ useEffect(()=>{if(view!=='הגדרות')setTipsReset(false)},[view])
  const d=useRef<HTMLDialogElement>(null)
  const [,refreshInstall]=useState(0)
  const direct=useRef(false)
@@ -131,10 +133,10 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  }}/> השארת המסך דולק בתצוגת האקורדים</label>
  {!!permissions.length&&<Button onClick={()=>present('הרשאות',false,true)}>הרשאות המכשיר</Button>}
  <h3>טיפים</h3>
- <Button onClick={()=>{
+ <Button style={tipsReset?{backgroundColor:"#00745f",color:"#fff"}:undefined} variant={tipsReset?'contained':'text'} color={tipsReset?'success':'primary'} onClick={()=>{
   Object.keys(localStorage).filter(k=>k.startsWith('tip-1-')).forEach(k=>localStorage.removeItem(k))
-  window.dispatchEvent(new Event('tips-reset'));close()
- }}>הצגת הטיפים מחדש</Button>
+  window.dispatchEvent(new Event('tips-reset'));setTipsReset(true)
+ }}><span aria-live="polite">{tipsReset?'הטיפים יוצגו מחדש':'הצגת הטיפים מחדש'}</span></Button>
  </div></div>}
  {view==='ניתוחים שמורים'&&<Saved manage={manage} open={f=>{close();open(f)}}/>}
  {(view==='תור ניתוח'||view==='כשלים בתור')&&installed()&&<Queue failed={view==='כשלים בתור'} showFailed={v=>present(v?'כשלים בתור':'תור ניתוח')}/>}

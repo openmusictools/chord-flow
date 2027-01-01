@@ -77,7 +77,7 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
   function draw(){
    cancelAnimationFrame(frame)
    const t=audio.currentTime,k=activeIndex(times,t)
-   const button=quiz && (t>=quiz.end||t<quiz.start) ? el.querySelector<HTMLElement>('.asking') : buttons[k]
+   const button=quiz && cells[k]?.c!=='N' && (t>=quiz.end||t<quiz.start) ? el.querySelector<HTMLElement>('.asking') : buttons[k]
    if(button){
     const {a,b}=cells[k]||cells[0]
     if(button===buttons[k]&&!reduced.matches)button.style.setProperty('--fill',Math.max(0,Math.min(100,100*(t-a)/(b-a)))+'%')
@@ -124,7 +124,7 @@ export default function Rhythm({quiz,target,words,write,grid,time,jump,override,
    const span=questionSpan(cell,quiz)
    const repeat=cell.c!=="N"&&!!grid?.beats.length&&j>0&&cells[k-1]?.identity===cell.identity
    return <td key={j} className={j&&starts.has(k)?'measure':''}>
-   <button className={span?"chord asking":"chord"} aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b&&(!quiz||time>=quiz.start&&time<quiz.end)} onPointerDown={e=>{
+   <button className={span?"chord asking":"chord"} aria-label={cell.name+' · '+(k+1)} aria-current={active===k&&time<cell.b&&(!quiz||cell.c==='N'||time>=quiz.start&&time<quiz.end)} onPointerDown={e=>{
      if(quiz)return
      cancel();pressed.current=false
      if(e.button===0){
