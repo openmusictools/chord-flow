@@ -3,7 +3,20 @@ const prefix='chord-flow:'+self.registration.scope+':'
 const name=prefix+revision
 const urls=new Set(files.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(name).then(cache=>cache.addAll([...urls].map(url=>new Request(url,{cache:'reload'})))))
+  event.waitUntil((async()=>{
+    const cache=await caches.open(name)
+    const optional=new Set(files.filter(path=>/^guides\/[^/]+\.mp4$/i.test(path))
+      .map(path=>new URL(path,self.registration.scope).href))
+    const required=[...urls].filter(url=>!optional.has(url))
+    await cache.addAll(required.map(url=>new Request(url,{cache:'reload'})))
+    // A blocked guide must not prevent activation or cancel another guide.
+    await Promise.allSettled([...optional].map(async url=>{
+      const controller=new AbortController()
+      const timeout=setTimeout(()=>controller.abort(),30000)
+      try{await cache.add(new Request(url,{cache:'reload',signal:controller.signal}))}
+      finally{clearTimeout(timeout)}
+    }))
+  })())
 })
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{

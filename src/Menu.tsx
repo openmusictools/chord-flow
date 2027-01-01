@@ -108,7 +108,7 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
   window.addEventListener('flow-back',previous)
   return ()=>window.removeEventListener('flow-back',previous)
  },[view])
- const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['פרטי השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה','עדכונים','רישיונות קוד פתוח']
+ const items=['ניתוחים שמורים',...(installed()?['תור ניתוח']:[]),...(info?['פרטי השיר']:[]),...(permissions.length?['הרשאות']:[]),'עזרה',...(android||windows?['עדכונים']:[]),'רישיונות קוד פתוח']
  function close(){direct.current=false;d.current?.close();set('')}
  return <><Button aria-label="תפריט" className="hamburger" onClick={()=>{refreshInstall(i=>i+1);present('')}}><span className="menuGlyph" aria-hidden="true"/></Button>
  <dialog className="drawer" ref={d} onCancel={e=>{e.preventDefault();back()}} onClose={()=>{if(!d.current?.open)set('')}}>
@@ -142,7 +142,7 @@ export function Menu({prefs,update,audioShift,sound,collapsed,collapse,start,tra
  {(view==='תור ניתוח'||view==='כשלים בתור')&&installed()&&<Queue failed={view==='כשלים בתור'} showFailed={v=>present(v?'כשלים בתור':'תור ניתוח')}/>}
  {view==='פרטי השיר'&&info}
  {view==='הרשאות'&&<Permissions/>}
- {view==='עדכונים'&&<Updates/>}
+ {(android||windows)&&view==='עדכונים'&&<Updates/>}
  {view==='עזרה'&&<>
  <Guide/>
  <h3>נגינה עם השיר</h3>
